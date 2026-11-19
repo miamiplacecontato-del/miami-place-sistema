@@ -4,5 +4,6 @@ const docs = require("./_seed.json");
 
 module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
+  if (await require("./_lib").soDono(req, res)) return;
   send(res, 200, { docs });
 };

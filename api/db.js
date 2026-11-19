@@ -16,6 +16,15 @@ const okColl = c => SEG.test(String(c || ""));
 
 module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
+  {
+    const L = require("./_lib"), q = new URL(req.url || "/", "http://x").searchParams, vend = await L.ehVendApp(req);
+    if (q.get("export") && await L.soDono(req, res)) return;
+    if (vend) {
+      const col = req.method === "GET" ? String(q.get("collection") || q.get("path") || "").split("/")[0] : null;
+      if (req.method === "GET" && !/^(config|fidelidade|fidelidade_tipos)$/.test(col)) return send(res, 403, { error: { code: "so_gerente", message: "Não liberado para o vendedor." } });
+      if (req.method !== "GET") { const bb = await readBody(req).catch(() => ({})); req.body = bb; const c2 = String(bb.collection || bb.path || "").split("/")[0]; if (!/^(fidelidade)$/.test(c2)) return send(res, 403, { error: { code: "so_gerente", message: "Não liberado para o vendedor." } }); }
+    }
+  }
   const db = store();
   if (!db) return send(res, 500, { error: { code: "not_configured", message: "Banco não configurado (conecte o Upstash Redis no projeto da Vercel)." } });
   try {

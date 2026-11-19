@@ -170,4 +170,7 @@ async function nomeAssinatura(req) {
   return null;
 }
 const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t.trim()) return t; const cab = "*" + nome + ":*"; return t.startsWith(cab) ? t : cab + "\n" + t; };
-module.exports = { ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store };
+// dono do sistema: Paulo / acesso GERÊNCIA (cookie de gerente) ou automação com Bearer. Equipe e vendedores não.
+const ehDono = req => ["gerente", "api"].includes(papelDe(req));
+async function soDono(req, res) { if (ehDono(req)) return false; send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } }); return true; }
+module.exports = { ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store };

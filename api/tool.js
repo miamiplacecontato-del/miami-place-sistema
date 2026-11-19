@@ -963,7 +963,10 @@ module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
   if (req.method !== "POST") return send(res, 405, { error: { code: "method", message: "Use POST" } });
   const b = await readBody(req).catch(() => ({}));
-  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar)/.test(b.op) && await require("./_lib").ehVendApp(req))
+  // chaves API e endereço do conector do Claude abrem o sistema inteiro: só o dono (nem equipe, nem vendedor)
+  if (/^(apiChave|mcpChave)/.test(String(b.op || "")) && await require("./_lib").soDono(req, res)) return;
+  // vendedor (acesso APP): só as telas dele (venda, PDV, clientes, estoque, calculadora, meu relatório)
+  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|peca|rastreio|osCriar|osSalvar|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
     return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } });
   if (/^apiChave/.test(b.op)) {
     // chaves só são criadas e apagadas por quem entrou com a senha (nunca por outra chave)
