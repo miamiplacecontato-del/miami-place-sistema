@@ -649,6 +649,7 @@ module.exports = async (req, res) => {
         const R = {}, vez = async (k, ms) => { const u = +(await db.hget("relogio", k).catch(() => 0)) || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
         await Promise.all([
           (async () => { try { R.instagram = await require("./_insta").tick(db); } catch (e) { R.instagram = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("vigia", 110000)) R.whatsapp = await require("./_vigia").tick(db); } catch (e) { R.whatsapp = { erro: e.message }; } })(),
           (async () => { try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
           (async () => { try { if (await vez("qualidade", 110000)) { const r = await qualidade(db, "mes", temMeta, { max: 10, maxMs: 40000 }); R.qualidade = { lidas: r.feitosAgora, faltam: r.pendentes }; } } catch (e) { R.qualidade = { erro: e.message }; } })()
