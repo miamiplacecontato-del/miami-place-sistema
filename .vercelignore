@@ -1,0 +1,10 @@
+backup-artefato
+scripts
+dev-db.json
+.env*
+*.md
+
+backup-planilha
+backup-icone-dourado
+
+/db

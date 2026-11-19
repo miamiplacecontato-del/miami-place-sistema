@@ -1,0 +1,541 @@
+MENU
+Minhas Faturas → FinanceiroPage
+MP → SystemProfileView
+Configurar → AtalhoHeaderList
+Nova Venda → PdvForm
+Motoboy → CadClienteHeaderList
+Consulta Estoque → EstoqueHeaderList
+Listagem → OrdemServicoHeaderList
+Central de alertas → DashboardAlertasSistema
+Itens 132 abaixo do mínimo → EstoqueMinimoReportWindow
+Rel. de aniversário → VwAniverList
+Venda - PDV → TabVendaHeaderLists
+Orçamentos → OrcamentoList
+Histórico de Vendas → HistoricoVendaList
+Trocas e devoluções → TrocaDevolucaoHeaderList
+Simulador de Upgrade → UpgradeMenuView
+Delivery → DeliveryList
+Seguros → SeguroList
+Monitoramento de garantias → MonitoramentoGarantiaList
+Despesas → FinanceiroDespesaList
+Receitas → FinanceiroReceitaList
+Caixas → CaixaList
+Saldo bancário → CadBancoHeaderList
+Movimentações Financeiras → Relatoriofluxodecaixa
+Conciliação Bancária → ConciliacaoBancariaList
+Calendário → CalendarioFormView
+Ajuda → HelpView
+Parâmetros → ConfiguracaoVendaForm
+Campos Extras → CampoExtraList
+Metas → MetaList
+Maquininhas POS → MaquinaPosHeaderList
+Histórico de Pagamentos - Maquininhas POS → ConnectTefPagamentoList
+Tags de Clientes/Pessoas → TagPessoaList
+Tipos de vendas → CadTipovendaHeaderList
+Canais de vendas → CadCanalvendaHeaderList
+Termos de Garantia/Compra → ParamEmpresaHeaderList
+Vendedores → CadVendedorHeaderList
+Tipo de entrega → TipoEntregaHeaderList
+Histórico de movimentação de crédito → CreditoHistoricoHeaderList
+Modelos de WhatsApp → WhatsappModeloList
+Estoque Atual → CadProdutoHeaderList
+Ordem de Compra → OrdemCompraList
+Histórico de IMEI → ImeiHistoricoWindow
+Movimentações de estoque → MovimentacaoEstoqueList
+Inventário → InventarioForm
+Produtos Vendidos/Sem Estoque → CadProdutosVendidos
+Etiquetas → EtiquetaHistoricoHeaderList
+Certificado de Procedência / Teste IMEI → ImeiList
+Nova → OrdemServicoForm
+Kanban → OrdemServicoKanban
+Estoque de Peças → EstoquePecaList
+Dashboard → OrdemServicoDashboard
+Ver detalhes → OrdemServicoListWindow
+Visão geral - Atalhos → ReportView
+Programa de indicação → ProgramaIndicacaoDashboard
+Perfil de Clientes → PerfilCliente
+Ranking de clientes → RankingClienteReport
+NPS Novo → NpsList
+Parâmetros Gerais → ConfiguracaoForm
+DRE gerencial → DREView
+Relatório Financeiro → FinanceiroReport
+Relatório Financeiro - Vendas → Relatoriofinanceiro
+Relatório Financeiro - Vendas + OS → RelatoriofinanceiroVendasOs
+Relatório Financeiro Multi Lojas → RelatoriofinanceiroMultiLoja
+DRE 2.0 → RelatorioDRE2
+Relatório Financeiro Vendas + OS → RelatorioDREVendaOS
+Formas de pagamento → VwFormaspgtoRel
+Formas de pagamento por dia → VwFormaspgtoRelPorDia
+Suprimentos e Sangrias → RelatorioSuprimentoSangria
+Produtos Vendidos → ItensVendidosReportPorPeriodo
+Resumo de Estoque → Relatorioresumoestoque
+Detalhes do Estoque → DetalheEstoqueReport
+Relatório de vendas → VendaReport
+Relatório Histórico de Venda → HistoricoVendaReport
+Vendas de upgrade e downgrade → RelatorioVendasUpgradeDowngrade
+Dashboard Analítico de Projeções → DashboardAnaliticoProjecao
+Detalhes de OS → DetalheOrdemServicoReport
+Relatório de OS → OrdemServicoReport
+Consulta Score → ClienteScoreConsulta
+Preços do Dia Novo → PxtPrecoDiaList
+Relatório de NFe → RelatorioNfe
+Dashboard Vendedor → DashboardVendedor
+Ranking de Vendedores → RankingVendedor
+Rel. de Comissão → VendedorComissaoReport
+Rel. de Vendedores → Relatoriovendedores
+Rel. de Vendedores Multi Empresa → RelatoriovendedoresUnits
+Vendas por vendedor (Por dia) → RelatorioVendedoresDia
+Total por vendedor e Forma de pagamento → VendedorFormaPagamentoReport
+Rel. de Comissão Técnico → TecnicoComissaoReport
+Dashboard Metas → MetaDashboard
+Relatório Recap Anual → RelatorioRecap
+Dashboard de acessos → CatalogoAcessosDashboard
+Uso da unidade por módulo → UsoUnidadeReport
+Nova meta → MetaForm
+Loja de apps → IntegracaoView
+Carteira MP → WalletBalancePayment
+Ver logs → IntegracaoLogList
+Configurar → ApiTokenList
+Configurar → WebhookList
+Cashback - (Em breve) → CashbackList
+Assinatura Digital → ESignList
+Meus arquivos → DashboardArquivoList
+Visão geral → CadastrosBasicosPage
+Notificações → TipoNotificacaoList
+Modelos de documentos → GerenciadorModeloDocumentoList
+Senhas mestras Novo → SenhaMestreList
+Gestão de Acesso → UsersHeaderList
+Atualizar Dados da Empresa → EmpresaUnitForm
+Modelos de produtos → CadAparelhoHeaderList
+Gb → CadGbHeaderList
+Estado do aparelho → CadEstadoHeaderList
+Cor → CadCorHeaderList
+Tipo de produto → CadTipoprodutosHeaderList
+Disponibilidade do produto → ProdutoDisponibilidadeList
+Formas de pagamento → CadFormapagtoHeaderList
+Configurações → ConfiguracaoOrdemServicoForm
+Serviços → ServicoHeaderList
+Modelos de checklist → ChecklistModeloHeaderList
+Situações da OS → SituacaoOrdemServicoHeaderList
+Dados da empresa → EmpresaFiscal
+Tributações → TributacaoList
+Alíquota por estado → AliquotaIcmsEstadoHeaderList
+Natureza da operação → NaturezaOperacaoList
+settings → GerenciadorModeloDocumentoForm
+Log e Auditoria → AuditoriaList
+Logs de acesso → AccessLogUnitList
+
+### 08：26：25 (11767 KB)
+Caminho: 
+Títulos: Meus Widgets | Gráfico ordem de serviço | Gráfico de vendas | Dashboard diário de Vendas
+Abas: Atalhos | Avisos | Configurar
+Colunas: Cód. da Venda | Data da Venda | Vendedor | Cliente | Produto | Valor produtos(R$) | Desconto(R$) | Valor Total (R$) | Lucro (R$)
+Rótulos: Data Inicial | Data Final
+Botões: Configurações | Filtrar
+Campos: selected_unit_id,search_term,data_inicial,data_final
+
+### 08：30：32 (1102 KB)
+Caminho: 
+Títulos: Listagem de pessoas
+Abas: 
+Colunas: Cód. | Nome | CPF/CNPJ | Telefone | Email | Último Produto Comprado
+Rótulos: Cliente | Fornecedor | Técnico | Motoboy
+Botões: Cadastrar | Ferramentas | Modelo de lista | Limpar filtros | Buscar
+Campos: selected_unit_id,search_term,categoria_cliente[],id,nome,cpf,telefone,email,produto_comprado
+
+### 08：30：40 (1141 KB)
+Caminho: 
+Títulos: Listagem de Vendas
+Abas: 
+Colunas: Cód. | Cliente | Vendedor | Data da venda | Tipo de venda | Valor (R$) | Status
+Rótulos: 
+Botões: Nova venda | PDV Rápido | Modelo de lista | Limpar filtros | Exportar | Ferramentas | Concluído | Ações | NFs
+Campos: selected_unit_id,search_term,id,cliente_id,vendedor_id,data_venda,tipo_venda_id,total,status[]
+
+### 08：30：47 (1098 KB)
+Caminho: 
+Títulos: Listagem de Orçamentos
+Abas: 
+Colunas: Cód. | Cliente | Vendedor | Data de orçamento | Previsão de entrega | Valor (R$) | Venda gerada
+Rótulos: 
+Botões: Cadastrar | Exportar
+Campos: selected_unit_id,search_term,id,cliente_id,vendedor_id,data_orcamento,previsao_orcamento,venda_id
+
+### 08：30：55 (1153 KB)
+Caminho: 
+Títulos: Histórico de Vendas
+Abas: 
+Colunas: 
+Rótulos: 
+Botões: 0 "> Filtros 0 | Atualizar | Limpar filtros | Exportar
+Campos: selected_unit_id,search_term
+
+### 08：31：04 (1101 KB)
+Caminho: 
+Títulos: Trocas e devoluções
+Abas: 
+Colunas: Id | Venda | Cliente | Usuário | Tipo | Devolvidos | Vlr anterior | Vlr posterior | Diferença | Resultado | Disponibilidade | Danificado | Data
+Rótulos: 
+Botões: Modelo de lista | Filtros | Limpar filtros | Exportar
+Campos: selected_unit_id,search_term,id,venda_id,created_by,flag_tipo,flag_resultado,produto_disponibilidade_id,data_criacao_inicial,data_criacao_final
+
+### 08：31：10 (1212 KB)
+Caminho: 
+Títulos: Consulta Estoque
+Abas: 
+Colunas: ID | Descrição completa | Código de barras | Tipo | IMEI | Modelo | GB | Cor | Estado | Marca | Categoria | Subcategoria | Serial number | RAM | Saúde bateria | Valor de venda | Quantidade | Disponibilidade | Data Entrada | Observação | Chave Nfe de entrada | Dias desde última venda | Valor de venda 2 | Valor de venda 3
+Rótulos: Não | Sim
+Botões: Cadastrar | Modelo de lista | Estoque Multiempresa | Limpar filtros | Exportar | Buscar
+Campos: selected_unit_id,search_term,filtro_produto,sn_exibir_apenas_estoque_atual,id,produto_id,cod_ean,tipo,imei,aparelho_id,aparelho_nome,gb_id,cor_id,estado_produto_id,marca_id,categoria_id,sub_categoria_id,serial_number,ram,saude_bateria,valor_venda,quantidade,produto_disponibilidade_id,data_entrada,obs,chave_nota_entrada
+
+### 08：31：53 (1208 KB)
+Caminho: 
+Títulos: Listagem de tipos de vendas
+Abas: 
+Colunas: Id | Descrição
+Rótulos: 
+Botões: Cadastrar | Exportar
+Campos: selected_unit_id,search_term,id,descricao
+
+### 08：32：00 (1202 KB)
+Caminho: 
+Títulos: Listagem de canais de vendas
+Abas: 
+Colunas: Id | Descrição
+Rótulos: 
+Botões: Cadastrar | Exportar
+Campos: selected_unit_id,search_term,id,descricao
+
+### 08：32：07 (1185 KB)
+Caminho: 
+Títulos: Listagem de Termos de garantia
+Abas: 
+Colunas: Id | Tipo | Nome do termo
+Rótulos: 
+Botões: Cadastrar termo | Modelos de termos | Ver registros deletados | Exportar | Ações
+Campos: selected_unit_id,search_term,id,flag_tipo,termo
+
+### 08：32：14 (1214 KB)
+Caminho: 
+Títulos: Listagem de vendedores
+Abas: 
+Colunas: ID | Nome | CPF | Ativo?
+Rótulos: 
+Botões: Cadastrar | Ver registros deletados | Exportar
+Campos: selected_unit_id,search_term,id,nome,cpf,sn_ativo
+
+### 08：32：29 (1305 KB)
+Caminho: 
+Títulos: Listagem de estoque
+Abas: 
+Colunas: Cód. | Descrição completa | IMEI | Valor venda | Valor custo | Quantidade | Data Entrada | Dias em Estoque | Disponibilidade
+Rótulos: Não | Sim | Todos
+Botões: Estoque geral | Cadastrar | Ferramentas | Modelo de lista | Limpar filtros | Buscar | Laboratório | Disponível para venda
+Campos: selected_unit_id,search_term,filtro_produto,sn_exibir_apenas_estoque_atual,sn_exibir_apenas_estoque_com_nfe_entrada,sn_imei_duplicados,sn_acessorio_peca,id,produto_id,imei,data_inicial,data_final,dias_estoque,produto_disponibilidade_id
+
+### 08：32：52 (1230 KB)
+Caminho: 
+Títulos: Movimentações de estoque
+Abas: 
+Colunas: ID do Produto | Produto | Fornecedor | Usuário | Data da movimentação | Tipo de movimento | Origem | Id de origem | Quantidade | Quantidade do produto após movimento | Valor de custo | Valor de venda | Total de custo | Total de venda | Observação
+Rótulos: 
+Botões: Lançar Movimento | 1 "> Filtros 1 | Limpar filtros | Alterar em lote | Gerar inventário | Exportar
+Campos: selected_unit_id,search_term
+
+### 08：32：59 (1335 KB)
+Caminho: 
+Títulos: Produtos Vendidos
+Abas: 
+Colunas: ID | Cód. Barras | ID de Venda | Tipo | IMEI | Serial number | Modelo | GB | Cor | Estado | Saúde bateria | Marca | Subcategoria | Valor venda | Valor custo | Fornecedor | Disponibilidade | Data Entrada | Observações
+Rótulos: 
+Botões: Modelo de lista | Limpar filtros | Exportar | Gerenciar
+Campos: selected_unit_id,search_term,id,cod_ean,venda_id,tipo,imei,serial_number,cad_aparelho_id,cad_gb_id,cad_cor_id,cad_estado_id,saude_bateria,marca_id,sub_categoria_id,valor_venda,valor_custo,fornecedor,produto_disponibilidade_id,data_entrada_inicial,data_entrada_final,obs
+
+### 08：33：34 (1207 KB)
+Caminho: 
+Títulos: Minhas consultas
+Abas: 
+Colunas: ID | IMEI | IMEI 2 | Modelo | Data de criação
+Rótulos: 
+Botões: Gerar Certificado | 0 "> Filtros 0 | Atualizar
+Campos: selected_unit_id,search_term,imei
+
+### 08：33：44 (1322 KB)
+Caminho: 
+Títulos: Listagem de ordens de serviço
+Abas: 
+Colunas: Cod. OS | Situação | Data de criação | Data de finalização | Cliente | Serviços
+Rótulos: 
+Botões: Cadastrar nova ordem de serviço | Cadastro rápido | Ferramentas | Modelo de lista | Limpar filtros | NF
+Campos: selected_unit_id,search_term,codigo,situacao_id,data_criacao_inicial,data_criacao_final,data_finalizacao_inicial,data_finalizacao_final,cliente_id,servicos
+
+### 08：34：21 (1232 KB)
+Caminho: 
+Títulos: Movimentações de estoque
+Abas: 
+Colunas: ID do Produto | Produto | Fornecedor | Usuário | Data da movimentação | Tipo de movimento | Origem | Id de origem | Quantidade | Quantidade do produto após movimento | Valor de custo | Valor de venda | Total de custo | Total de venda | Observação
+Rótulos: 
+Botões: Lançar Movimento | 1 "> Filtros 1 | Limpar filtros | Alterar em lote | Gerar inventário | Exportar
+Campos: selected_unit_id,search_term
+
+### 08：34：28 (1382 KB)
+Caminho: 
+Títulos: Listagem de peças
+Abas: 
+Colunas: Cód. | Descrição completa | Código de barras | Tipo | SKU | Chave Nfe de entrada | S/N | Modelo | Cor | Estado | Saúde bateria | RAM | Marca | Categoria | Sub-categoria | Valor venda | Valor custo | Quantidade | Quantidade mínima | Cest | NCM | CST/CSOSN | CFOP int. | CFOP est. | CFOP entrada int. | CFOP entrada est. | Origem | Tributação | Disponibilidade | Tipo de fornecedor | Fornecedor | Cliente | Data Entrada | Dias em Estoque | Observação | Valor de venda 2 | Valor de venda 3
+Rótulos: Não | Sim
+Botões: Estoque de peças | Cadastrar | Ferramentas | Modelo de lista | Limpar filtros | Buscar
+Campos: selected_unit_id,search_term,filtro_produto,sn_exibir_apenas_estoque_atual,sn_exibir_apenas_estoque_com_nfe_entrada,sn_acessorio_peca,id,produto_id,cod_ean,tipo_produto_ids[],sku,chave_nota_entrada,serial_number,cad_aparelho_id[],cad_aparelho_nome,cad_cor_id,cad_estado_ids[],ram,marca_id,categoria_id,sub_categoria_id,cest,ncm,cst,cfop_int,cfop_est,cfop_entrada_int,cfop_entrada_est,origem,tributacao_id,produto_disponibilidade_id,flag_tipo_fornecedor,fornecedor_id,cliente_id,data_inicial,data_final,dias_estoque,obs
+
+### 08：34：37 (1246 KB)
+Caminho: 
+Títulos: Dashboard de Ordem de Serviço | Total por situação | Filtros | Resumo Financeiro | Faturamento | Produtividade | Ordens de Serviço por Hora (Criação) | Últimas Ordens de Serviço
+Abas: 
+Colunas: N. OS | Data | Cliente | Técnico | Total | Situação
+Rótulos: 
+Botões: 
+Campos: selected_unit_id,search_term
+
+### 08：35：33 (1191 KB)
+Caminho: 
+Títulos: Dashboard programa de indicação
+Abas: 
+Colunas: Cód. Venda | Cliente | Cliente Indicador | Vendedor | Data da venda | Tipo de venda | Valor (R$) | Status
+Rótulos: 
+Botões: 1 "> Filtros 1 | Atualizar | Limpar filtros | Exportar | ×
+Campos: selected_unit_id,search_term
+
+### 08：35：49 (1530 KB)
+Caminho: 
+Títulos: Perfil de clientes
+Abas: 
+Colunas: 
+Rótulos: 
+Botões: 
+Campos: selected_unit_id,search_term
+
+### 08：35：57 (1305 KB)
+Caminho: 
+Títulos: Ranking de Clientes
+Abas: 
+Colunas: Nome | Telefone | Email | Última compra | Itens comprados | Valor total (R$) | Lucro (R$)
+Rótulos: 
+Botões: Limpar filtros | Automático | Exportar
+Campos: selected_unit_id,search_term,nome,telefone,email,data_ultima_compra_inicial,data_ultima_compra_final,valor_total_inicial,valor_total_final
+
+### 08：36：04 (1214 KB)
+Caminho: 
+Títulos: Relatório de aniversário
+Abas: 
+Colunas: Nome | Telefone | Email | Aniversário | Mês Aniversário | Última Compra | Último Produto Comprado | Último Vendedor | Envia IA Blue?
+Rótulos: 
+Botões: Limpar filtros | Exportar | Ações
+Campos: selected_unit_id,search_term,nome,telefone,email,data_nascimento,data_nascimento_mes,data_ultima_compra,ultimo_produto_comprado,ultimo_vendedor_id,sn_envia_ia_blue
+
+### 08：36：24 (1220 KB)
+Caminho: 
+Títulos: Itens vendidos por período
+Abas: 
+Colunas: Modelo | GB | Tipo de produto | Estado | Categoria | Sub-categoria | Quantidade vendida | Lucro médio (R$) | Lucro total (R$) | Faturamento (R$) | Percentual Lucro (%) | Valor Custo (R$) | Desconto (R$)
+Rótulos: Nenhum | Diário | Mensal | Anual | Modelo | GB | Tipo de produto | Estado | Categoria | Sub-categoria | NCM | Não | Sim
+Botões: 1 "> Filtros 1 | Limpar filtros | Curva ABC | Exportar | Buscar
+Campos: selected_unit_id,search_term,agrupamento_data,agrupamento_campo[],sn_considerar_os
+
+### 08：36：31 (1215 KB)
+Caminho: 
+Títulos: Relatório Resumo de Estoque
+Abas: 
+Colunas: Tipo | Quantidade | Valor Custo Total (R$) | Potêncial de venda(R$)
+Rótulos: 
+Botões: Filtros | Limpar Filtros | Exportar
+Campos: selected_unit_id,search_term,tipo_produto_id
+
+### 08：36：38 (1466 KB)
+Caminho: 
+Títulos: Relatório Detalhes do Estoque
+Abas: 
+Colunas: Modelo | GB | RAM | Cor | Tipo de produto | Estado | Disponibilidade | Marca | Categoria | Sub-categoria | IMEI | Saúde da Bateria | Quantidade | Valor de Custo Total (R$) | Valor de Custo Médio (R$) | Valor de Venda Total (R$) | Valor de Venda Médio (R$)
+Rótulos: Nenhum | Diário | Mensal | Anual | Empresa | Modelo | GB | RAM | Cor | Estado | Tipo de produto | Disponibilidade | Marca | Categoria | Sub-categoria | Fornecedor | Código de Barras | IMEI | Saúde da Bateria | MIAMI PLACE - [nº])
+Botões: 1 "> Filtros 1 | Limpar filtros | Exportar | Modelo de lista | Buscar
+Campos: selected_unit_id,search_term,agrupamento_data,agrupamento_campo[],system_unit_ids[]
+
+### 08：36：46 (1223 KB)
+Caminho: 
+Títulos: Relatório de vendas
+Abas: 
+Colunas: Código da venda | Lucro médio (R$) | Lucro total (R$) | Faturamento (R$) | Valor Cliente (R$) | Taxa (R$) | Percentual Lucro (%) | Valor Custo (R$) | Desconto (R$) | Forma de pagamento | Quantidade em vendas | Valor total
+Rótulos: Nenhum | Diário | Mensal | Anual | Código da venda | Tipo de venda | Canal de venda | Tipo de entrega | Vendedor | Cliente | Modelo | GB | Tipo de produto | Estado | Categoria | Sub-categoria | Não | Sim
+Botões: 2 "> Filtros 2 | Limpar filtros | Exportar | Modelo de lista | Buscar
+Campos: selected_unit_id,search_term,agrupamento_data,agrupamento_campo[],sn_desconsiderar_forma_pagamento_aparelho,sn_desconsiderar_forma_pagamento_credito
+
+### 08：36：53 (1491 KB)
+Caminho: 
+Títulos: Relatório Histórico de Vendas
+Abas: 
+Colunas: Data venda | Vendedor | Cliente | Descrição | IMEI | Qtd | Formas de Pagamento | Valor total forma de pagamento (R$)
+Rótulos: 
+Botões: 2 "> Filtros 2 | Modelo de lista | Atualizar | Limpar filtros | Gráfico vendas por hora | Relatório Histórico de Venda - Multi empresa | Exportar
+Campos: selected_unit_id,search_term
+
+### 08：37：13 (1221 KB)
+Caminho: 
+Títulos: Itens vendidos por período
+Abas: 
+Colunas: Modelo | GB | Tipo de produto | Estado | Categoria | Sub-categoria | Quantidade vendida | Lucro médio (R$) | Lucro total (R$) | Faturamento (R$) | Percentual Lucro (%) | Valor Custo (R$) | Desconto (R$)
+Rótulos: Nenhum | Diário | Mensal | Anual | Modelo | GB | Tipo de produto | Estado | Categoria | Sub-categoria | NCM | Não | Sim
+Botões: 1 "> Filtros 1 | Limpar filtros | Curva ABC | Exportar | Buscar
+Campos: selected_unit_id,search_term,agrupamento_data,agrupamento_campo[],sn_considerar_os
+
+### 08：37：26 (1274 KB)
+Caminho: 
+Títulos: Dashboard de Ordem de Serviço | Total por situação | Filtros | Resumo Financeiro | Faturamento | Produtividade | Ordens de Serviço por Hora (Criação) | Últimas Ordens de Serviço
+Abas: 
+Colunas: N. OS | Data | Cliente | Técnico | Total | Situação
+Rótulos: 
+Botões: 
+Campos: selected_unit_id,search_term
+
+### 08：37：32 (1236 KB)
+Caminho: 
+Títulos: Relatório detalhado de OS
+Abas: 
+Colunas: Código OS | Cliente | Data de criação | Data de finalização | Situação | Tipo | Descrição | Técnico | Vendedor | Quantidade | Custo total (R$) | Desconto total (R$) | Valor Total (R$) | Taxa (R$) | Valor líquido (R$) | Lucro total (R$) | Margem (%)
+Rótulos: 
+Botões: Limpar filtros | Exportar | Modelo de lista
+Campos: selected_unit_id,search_term,codigo,cliente_id,data_criacao_inicial,data_criacao_final,data_finalizacao_inicial,data_finalizacao_final,situacao_id[],tipo,descricao,tecnico_ids[],vendedor_id
+
+### 08：37：38 (1221 KB)
+Caminho: 
+Títulos: Relatório de Ordem de Serviço
+Abas: 
+Colunas: Cód. OS | Data Criação | Data Previsão | Data Finalização | Situação | Tipo | Cliente | Técnico | Canal de Venda | Valor Total | Lucro
+Rótulos: Nenhum | Diário | Mensal | Anual | Código OS | Situação | Tipo | Prioridade | Cliente | Vendedor | Técnico | Canal de Venda
+Botões: 1 "> Filtros 1 | Limpar filtros | Exportar | Modelo de lista | Buscar
+Campos: selected_unit_id,search_term,agrupamento_data,agrupamento_campo[]
+
+### 08：37：49 (1226 KB)
+Caminho: 
+Títulos: Dashboard Vendedor
+Abas: 
+Colunas: ID da Venda | Cliente | Data | Tipo Venda | Tipo Produto | Produto | Qtd | Faturamento
+Rótulos: Vendedor: | Inicio: | Fim: | Tipo de produto: | Tipo de venda:
+Botões: Configuração | Buscar | Exportar
+Campos: selected_unit_id,search_term,vendedor_id,inicio,fim,tipo_produto_id,tipo_venda_id
+
+### 08：37：56 (1319 KB)
+Caminho: 
+Títulos: Filtros | Visão Geral | Ranking completo
+Abas: 
+Colunas: Posição | Vendedor | Faturamento | Lucro | Ticket médio | Quantidade de vendas | Itens vendidos
+Rótulos: 
+Botões: Personalizar colunas | Modo TV | Cards Visiveis | Faturamento | Lucro | Vendas | Ticket médio | 20 | Exportar
+Campos: selected_unit_id,search_term,ranking_vendedor_search
+
+### 08：38：21 (1249 KB)
+Caminho: 
+Títulos: Dashboard de metas
+Abas: 
+Colunas: 
+Rótulos: 
+Botões: Automático
+Campos: selected_unit_id,search_term
+
+### 08：39：16 (1853 KB)
+Caminho: 
+Títulos: 
+Abas: 
+Colunas: 
+Rótulos: 
+Botões: Todos | Pagamento no boleto | Vendas e Marketing | IA e Automação | Fiscal e Financeiro | Operação | Configurar | Em breve
+Campos: selected_unit_id,search_term
+
+### 08：39：26 (1220 KB)
+Caminho: 
+Títulos: Dashboard programa de indicação
+Abas: 
+Colunas: Cód. Venda | Cliente | Cliente Indicador | Vendedor | Data da venda | Tipo de venda | Valor (R$) | Status
+Rótulos: 
+Botões: 1 "> Filtros 1 | Atualizar | Limpar filtros | Exportar | ×
+Campos: selected_unit_id,search_term
+
+### 08：39：32 (1225 KB)
+Caminho: 
+Títulos: Relatório de aniversário
+Abas: 
+Colunas: Nome | Telefone | Email | Aniversário | Mês Aniversário | Última Compra | Último Produto Comprado | Último Vendedor | Envia IA Blue?
+Rótulos: 
+Botões: Limpar filtros | Exportar | Ações
+Campos: selected_unit_id,search_term,nome,telefone,email,data_nascimento,data_nascimento_mes,data_ultima_compra,ultimo_produto_comprado,ultimo_vendedor_id,sn_envia_ia_blue
+
+### 08：39：44 (1316 KB)
+Caminho: 
+Títulos: Ranking de Clientes
+Abas: 
+Colunas: Nome | Telefone | Email | Última compra | Itens comprados | Valor total (R$) | Lucro (R$)
+Rótulos: 
+Botões: Limpar filtros | Automático | Exportar
+Campos: selected_unit_id,search_term,nome,telefone,email,data_ultima_compra_inicial,data_ultima_compra_final,valor_total_inicial,valor_total_final
+
+### 08：40：29 (1217 KB)
+Caminho: 
+Títulos: Configurações disponíveis
+Abas: 
+Colunas: 
+Rótulos: 
+Botões: 
+Campos: selected_unit_id,search_term
+
+### 08：40：37 (9452 KB)
+Caminho: 
+Títulos: Configurações disponíveis | Configurações do sistema
+Abas: 
+Colunas: 
+Rótulos: Usar módulo de Caixa | Não | Sim | Usar Programa de indicação? | Preencher forma de pagamento automaticamente? | Utilizar logo dos termos? | Usar nova versão tela inicial? | Imei no código da nfe | Usar espanhol? (¿Usar español?) | Bloquear lucro no dash para vendedores | Entrada no estoque pela NFe de entrada?
+Botões: Abrir configurações de senha mestre | Manrope | 15 | Salvar
+Campos: selected_unit_id,search_term,sn_utilizar_caixa,sn_utilizar_modulo_credito,sn_utilizar_programa_indicacao,sn_preencher_forma_pagamento_pdv,sn_utilizar_logo_termo,sn_nova_versao_tela_inicial,sn_imei_codigo_nfe,sn_recibo_espanhol,sn_bloqueio_vendedores_dash,sn_estoque_nfe_entrada,cabecalho_relatorio
+
+### 08：40：53 (1225 KB)
+Caminho: 
+Títulos: 
+Abas: 
+Colunas: Cód | Descrição | Ativo? | Configuração
+Rótulos: 
+Botões: Exportar | 50
+Campos: selected_unit_id,search_term
+
+### 08：41：04 (2702 KB)
+Caminho: 
+Títulos: 
+Abas: 
+Colunas: 
+Rótulos: 
+Botões: 
+Campos: selected_unit_id,search_term
+
+### 08：41：16 (1226 KB)
+Caminho: 
+Títulos: 
+Abas: 
+Colunas: ID | Nome | Login | E-mail | Vendedor relacionado | Ativo?
+Rótulos: 
+Botões: 0 "> Filtros 0 | Cadastrar novo usuário | Perfis de acesso | Horário de acesso | Exportar | Ajuda
+Campos: selected_unit_id,search_term
+### Nova OS (lida pelo navegador em 2026-11-03)
+Situações: Aguardando peça, Aprovado, Cancelado, Em andamento, Finalizado. Tipo: Celular, Notebook, Tablet. Canal: WhatsApp, Instagram, LOJA. Obrigatórios: cliente, situação.
+Geral: cliente, vendedor, técnico, prioridade, situação, termo de entrada e saída, datas de criação/finalização/previsão, natureza de operação, tipo, canal, código, aparelho entregue, mostrar senha no recibo, defeito (relato), tags, diagnóstico (laudo), solução, observação, observação interna.
+Aparelhos: equipamento, tipo de produto, aparelho, descrição, senha, IMEI, marca, GB, cor, número de série.
+Serviços: serviço, modelo de checklist, desconto, custo, cobrança, taxa, total.
+Peças/Produtos: produto, quantidade, desconto, custo, venda, taxa, total.
+Checklists: modelo. Pagamento: desconto total, situação, tipo de movimentação, forma, valor, nº da parcela, vencimento, crédito; gerador de parcelas. Também: Anexos, Assinaturas.
+Totais no topo: serviços, peças/produtos, total da OS, total pago, saldo, lucro.
+
+### Despesas e Receitas
+Colunas: Id, Origem, Categoria, Título, Situação, Pessoa, Valor Total, Vencimento, Valor Pagamento, Valor a pagar. Botões: Nova, Fixas, Ações em lote. Filtros: período de vencimento, origem, categoria, situação, pessoa, valor.
+
+### Lidas pelo navegador em 2026-11-03
+Ordem de Compra: Id, Código, Situação, Data da compra, Fornecedor, Valor Total. Botões: Nova, Editar produtos em massa, Ver registros deletados.
+Caixas: Descrição, Abertura, Fechamento, Sangrias, Suprimento, Troco, Saldo final dos movimentos, Saldo final informado, Status, Observações.
+Saldo bancário: Cód., Banco, Data inicial, Saldo final, Ativo. Botões: Cadastrar, Transferência bancária, Contas Integradas.
+Delivery: Id, Rota, Motoboy, Início, Finalização, Custo, Cobrado, Venda, Obs., Status.
+Monitoramento de garantias: Id Venda/OS, Cliente, Data Finalização, Termo Garantia, Vencimento, Dias restantes, Produtos.
+PDV: modelo de venda, cliente, vendedor, tipo de venda, data, entrega, canal, termo, natureza de operação, status, cliente indicador, observação e observação interna, WhatsApp, e-mail. Itens: produto, qtd, valor, valor exibição, desconto, obs, seguro. Pagamentos: forma, valor, parcela, caixa, detalhes, data, situação; crédito; desconto total; despesa de downgrade.

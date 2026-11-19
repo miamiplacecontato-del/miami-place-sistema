@@ -1,0 +1,164 @@
+// Leituras do chat do CRM direto no DataCrazy (sem n8n): lista de conversas e mensagens de uma conversa.
+// GET ?op=convs&status=waiting|opened|all&take=50&q=busca → {count, data:[conversa]}
+// GET ?op=pulso                                     → {em, l:[{id, u:última mensagem, w:esperando, c:último é do cliente}]}
+// GET ?op=msgs&id=<conversa>                       → [mensagem] (da mais nova para a mais antiga)
+// GET ?op=ficha&id=<lead>|tel=<fone>[&criar=1&nome=] → {lead, biz, conv} (criar=1 cadastra o contato se não existir)
+const { send, requireAuth, store, readBody, safeEq } = require("./_lib");
+const dc = require("./_dc");
+const crypto = require("crypto");
+
+module.exports = async (req, res) => {
+  const q = new URL(req.url, "http://x").searchParams;
+  // webhook de automação da DIANA (página/formulário manda POST com nome e telefone; sem login, com chave própria da automação)
+  if (q.get("op") === "gancho") {
+    if (req.method === "OPTIONS") { res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Headers", "Content-Type"); return send(res, 204, {}); }
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    let corpo = {}; if (req.method === "POST") corpo = await readBody(req).catch(() => ({})); for (const [k, v] of q) if (!["op", "a", "k", "teste"].includes(k) && corpo[k] == null) corpo[k] = v;
+    try { return send(res, 200, await require("./_dianaexec").gancho(String(q.get("a") || ""), String(q.get("k") || ""), corpo, q.get("teste") === "1")); }
+    catch (e) { return send(res, e.status || 400, { error: { code: "gancho", message: String(e.message || e).slice(0, 200) } }); }
+  }
+  // webhook do WAHA (sem login): a chave na URL é gerada pelo app (op=waha_cfg) e guardada no Redis
+  if (q.get("op") === "waha") {
+    const db = store(), chave = db ? await db.hget("waha:status", "chave").catch(() => null) : null;
+    if (!chave || !safeEq(String(q.get("k") || ""), chave)) return send(res, 401, { error: { code: "chave", message: "chave inválida" } });
+    // 1) guarda a mensagem no nosso banco (todas, recebidas e enviadas)  2) rastreio de anúncio
+    const corpo = await readBody(req).catch(() => ({})); let salvo = null;
+    try { salvo = await require("./_mensagens").salvar(corpo); } catch (e) { salvo = { ok: false, erro: e.message }; await db.hset("waha:status", "erroMsg", JSON.stringify({ em: Date.now(), erro: String(e.message).slice(0, 200) })).catch(() => {}); }
+    // automações da DIANA: resposta de botão e gatilho "mensagem recebida"
+    let dn = null; try { dn = await require("./_dianaexec").recebida(corpo); } catch (e) { dn = { erro: String(e.message).slice(0, 120) }; }
+    try { return send(res, 200, { ...(await require("./_auto").wahaEvento(db, corpo)), msg: salvo, diana: dn }); }
+    catch (e) { return send(res, 200, { ok: false, erro: e.message }); }
+  }
+  if (!(await requireAuth(req, res))) return;
+  if (await require("./_lib").bloqueiaVendApp(req, res)) return; // CRM/conversas: só gerência
+  try {
+    // endereço do webhook para colocar no WAHA (cria a chave na 1ª vez) e se ele está mandando mensagens
+    // mensagens guardadas no nosso banco: resumo geral ou a conversa de um telefone (?tel=)
+    if (q.get("op") === "wa_msgs") return send(res, 200, await require("./_mensagens").ler({ tel: q.get("tel"), limite: q.get("limite") }));
+    if (q.get("op") === "waha_amostra") {
+      const db = store(), A = (await db.hgetall("waha:amostra").catch(() => ({}))) || {}, S = (await db.hgetall("waha:semtel").catch(() => ({}))) || {};
+      const mascara = t => String(t).replace(/\d(?=\d{4})/g, "•");
+      const resumo = Object.values(A).map(v => { let p = {}; try { p = JSON.parse(v); } catch (_) {} const c = []; (function anda(o, cam, f) { if (!o || f > 8) return; if (typeof o === "string") { if (/@/.test(o) && o.length < 80) c.push(cam + " = " + mascara(o)); return; } if (typeof o === "object") for (const [k, x] of Object.entries(o)) anda(x, cam + "." + k, f + 1); })(p, "p", 0); return c.slice(0, 25); });
+      return send(res, 200, { amostras: resumo, semTelefone: Object.values(S).length });
+    }
+    if (q.get("op") === "waha_cfg") {
+      const db = store(); let chave = await db.hget("waha:status", "chave");
+      if (!chave) { chave = crypto.randomBytes(18).toString("base64url"); await db.hset("waha:status", "chave", chave); }
+      const ult = await db.hget("waha:status", "ultimo"), host = req.headers["x-forwarded-host"] || req.headers.host || "gerencia-sucesso.vercel.app";
+      return send(res, 200, { webhook: `https://${host}/api/dc?op=waha&k=${chave}`, ultimo: ult ? JSON.parse(ult) : null, amostras: +((await db.hget("waha:status", "amostras")) || 0) });
+    }
+    // grupos do WhatsApp (o DataCrazy não traz): vêm do nosso banco de mensagens (WAHA), no mesmo formato das conversas
+    if (q.get("op") === "grupos" || q.get("op") === "gmsgs" || q.get("op") === "gsend") {
+      const M = require("./_mensagens"), db = store(), k = await M.conecta();
+      const wcfg = async () => { const c = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {}; return { url: String(c.url || "https://waha-production-bfb4e79b.up.railway.app").trim().replace(/\/$/, ""), key: String(c.key || process.env.WAHA_API_KEY || "miami2026xyz "), sessao: String(c.sessao || "default") }; };
+      try {
+        if (q.get("op") === "grupos") {
+          const busca = String(q.get("q") || "").trim().toLowerCase();
+          const R = (await k.query(`select distinct on (chat) chat, texto, tipo, de_mim, contato, criado_em from public.wa_mensagens where chat like '%@g.us' order by chat, criado_em desc`)).rows;
+          const nomes = db ? (await db.hgetall("wa:grupos").catch(() => ({})) || {}) : {}, w = await wcfg();
+          for (const r of R) if (!nomes[r.chat]) { try { const g = await fetch(`${w.url}/api/${w.sessao}/groups/${encodeURIComponent(r.chat)}`, { headers: { "X-Api-Key": w.key } }).then(x => x.ok ? x.json() : null); const nm = g && (g.subject || g.name || (g.groupMetadata && g.groupMetadata.subject)); if (nm) { nomes[r.chat] = nm; if (db) await db.hset("wa:grupos", r.chat, nm).catch(() => {}); } } catch (_) {} }
+          const prev = r => r.tipo && r.tipo !== "texto" ? ({ audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 figurinha" }[r.tipo] || "📎 Anexo") : (r.texto || "");
+          const L = R.map(r => ({ id: "g:" + r.chat, name: nomes[r.chat] || "Grupo do WhatsApp", contactName: nomes[r.chat] || "Grupo do WhatsApp", contactId: "", isGroup: true, grupo: true, waiting: false, attendants: [], foto: "",
+            lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: (r.de_mim ? "" : (r.contato ? r.contato.split(" ")[0] + ": " : "")) + prev(r), lastFromClient: !r.de_mim, leadId: null }))
+            .filter(c => !busca || c.name.toLowerCase().includes(busca) || "grupo".includes(busca) || busca.includes("grupo"));
+          return send(res, 200, { data: L });
+        }
+        const chat = String(q.get("chat") || "").replace(/^g:/, ""); if (!/^[\d-]+@g\.us$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Grupo inválido" } });
+        if (q.get("op") === "gmsgs") {
+          const R = (await k.query("select id, texto, tipo, de_mim, contato, midia_url, midia_tipo, midia_nome, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit 120", [chat])).rows;
+          const tp = t => /audio/.test(t || "") ? "AUDIO" : /image/.test(t || "") ? "IMAGE" : /video/.test(t || "") ? "VIDEO" : "DOCUMENT";
+          return send(res, 200, R.map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: (r.de_mim || !r.contato ? "" : "👤 " + r.contato + "\n") + (r.texto || ""), received: !r.de_mim, status: "", isInternal: false, deleted: false,
+            attachments: r.midia_url ? [{ type: tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: r.midia_url, fileName: r.midia_nome || "" }] : [] })));
+        }
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        const b = await readBody(req).catch(() => ({})), texto = String(b.texto || "").trim(); if (!texto) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });
+        const w = await wcfg(), r = await fetch(`${w.url}/api/sendText`, { method: "POST", headers: { "X-Api-Key": w.key, "Content-Type": "application/json" }, body: JSON.stringify({ session: w.sessao, chatId: chat, text: texto }) });
+        if (!r.ok) return send(res, 502, { error: { code: "waha", message: "WhatsApp não enviou (" + r.status + "): " + (await r.text()).slice(0, 120) } });
+        return send(res, 200, { ok: true });
+      } finally { await k.end().catch(() => {}); }
+    }
+    // de onde veio cada cliente (final do telefone → anúncio), para marcar as conversas
+    if (q.get("op") === "origens") {
+      const db = store(), O = db ? ((await db.hgetall("origem:tel").catch(() => ({}))) || {}) : {}, out = {};
+      for (const [tel, v] of Object.entries(O)) { try { const o = JSON.parse(v); out[String(tel).slice(-8)] = { n: o.nome || "Anúncio", a: o.adId || "", p: o.plataforma || "", d: o.dia || "", g: !!o.generico || !o.adId, v: o.via || "" }; } catch (_) {} }
+      return send(res, 200, out);
+    }
+    if (q.get("op") === "convs") {
+      const st = ["waiting", "opened", "all"].includes(q.get("status")) ? q.get("status") : "waiting";
+      const r = await dc.conversas({ status: st, take: Math.min(100, +q.get("take") || 50), skip: Math.max(0, +q.get("skip") || 0), search: q.get("q") || "" });
+      r.data = r.data.filter(c => !c.isGroup);
+      return send(res, 200, r);
+    }
+    // pulso: as 25 conversas mais recentes só com a hora da última mensagem (o app pergunta a cada 5 s para saber o que mudou).
+    // Guardado 4 s no Redis para várias telas abertas não estourarem o limite do DataCrazy.
+    if (q.get("op") === "pulso") {
+      const db = store(), raw = db ? await db.hget("dc:pulso", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
+      if (c && Date.now() - c.em < 4000) return send(res, 200, c);
+      const r = await dc.conversas({ status: "all", take: 25 });
+      const out = { em: Date.now(), l: r.data.filter(x => !x.isGroup).map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient })) };
+      if (db) db.hset("dc:pulso", "v", JSON.stringify(out)).catch(() => {});
+      return send(res, 200, out);
+    }
+    // ficha do cliente direto no DataCrazy (0,1–0,5 s; pelo n8n levava vários segundos ou travava).
+    // id do lead, ou o telefone da conversa (as conversas não trazem o lead); conv = conversa já conhecida
+    if (q.get("op") === "ficha") {
+      const id = q.get("id"), tel = String(q.get("tel") || "").replace(/\D/g, "");
+      let lead = null;
+      if (id) { try { lead = await dc.dcGet("/leads/" + encodeURIComponent(id)); } catch (e) { if (e.status !== 404) throw e; } }
+      if (!lead && tel) {
+        for (const t of [tel, tel.length === 13 ? tel.slice(0, 4) + tel.slice(5) : null, tel.slice(-8)].filter(Boolean)) {
+          const L = (await dc.dcGet("/leads?take=5&search=" + t)).data || [];
+          lead = L.find(x => String(x.phone || x.rawPhone || "").replace(/\D/g, "").endsWith(tel.slice(-8))) || null;
+          if (lead) break;
+        }
+      }
+      // contato novo (só conversou no WhatsApp): criar=1 cadastra no CRM com o nome e o telefone da conversa
+      if (!lead && q.get("criar") === "1" && tel.length >= 10) { lead = await dc.dcGet("/leads", { name: String(q.get("nome") || "").trim().slice(0, 80) || "Cliente " + tel.slice(-4), phone: tel }); lead.criado = true; }
+      if (!lead || !lead.id) return send(res, 404, { error: { code: "nao_achado", message: "Cliente não achado no CRM" } });
+      const fone8 = String(lead.phone || lead.rawPhone || tel).replace(/\D/g, "").slice(-8);
+      const [biz, conv] = await Promise.all([
+        dc.dcGet(`/leads/${encodeURIComponent(lead.id)}/businesses?take=50`).then(r => r.data || []).catch(() => []),
+        q.get("conv") ? Promise.resolve({ id: q.get("conv") }) : (fone8 ? dc.conversas({ status: "all", take: 1, search: fone8 }).then(r => r.data[0] || null).catch(() => null) : null)
+      ]);
+      const db = store(), o = db ? await db.hget("lead:origem", lead.id).catch(() => null) : null;
+      return send(res, 200, { lead, biz, conv, origem: o ? JSON.parse(o) : null });
+    }
+    // quadro do CRM (estilo Trello): funis, ou um funil inteiro com as etapas (cor e ordem) e os negócios em andamento
+    // todos os funis com as etapas (nomes na ficha do cliente e no "mover etapa"); guardado 6 h no Redis
+    if (q.get("op") === "pipes") {
+      const db = store(), raw = db && !q.get("fresco") ? await db.hget("dc:pipes", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
+      if (c && Date.now() - c.em < 6 * 3600e3) return send(res, 200, c.lista);
+      const P = (await dc.dcGet("/pipelines?take=100")).data || [];
+      const lista = await Promise.all(P.map(async p => {
+        const st = await dc.dcGet(`/pipelines/${p.id}/stages`);
+        return { id: p.id, name: p.name, stages: ((st.data || st) || []).sort((a, b) => a.index - b.index).map(s => ({ id: s.id, name: s.name, index: s.index, color: s.color || "" })) };
+      }));
+      if (db) await db.hset("dc:pipes", "v", JSON.stringify({ em: Date.now(), lista })).catch(() => {});
+      return send(res, 200, lista);
+    }
+    if (q.get("op") === "funis") {
+      const j = await dc.dcGet("/pipelines?take=100");
+      return send(res, 200, (j.data || []).map(p => ({ id: p.id, nome: p.name, grupo: p.group || "", etapas: p.stagesCount || 0 })));
+    }
+    if (q.get("op") === "quadro" && q.get("pipe")) {
+      const pid = String(q.get("pipe")).replace(/[^a-f0-9-]/gi, "");
+      const st = await dc.dcGet(`/pipelines/${pid}/stages`), etapas = ((st.data || st) || []).sort((a, b) => a.index - b.index).map(s => ({ id: s.id, nome: s.name, cor: s.color || "", ordem: s.index }));
+      const neg = [];
+      if (etapas.length) for (let skip = 0; skip < 1000; skip += 200) {
+        const j = await dc.dcGet(`/businesses?take=200&skip=${skip}&filter[status]=in_process&filter[stages]=${etapas.map(s => s.id).join(",")}`);
+        const L = j.data || []; neg.push(...L); if (L.length < 200) break;
+      }
+      const db = store(), org = db ? await db.hgetall("lead:origem").catch(() => ({})) || {} : {};
+      return send(res, 200, { pipe: pid, etapas, negocios: neg.map(b => {
+        const l = b.lead || {}, ct = (l.contacts || []).find(c => c.platform === "WHATSAPP") || {};
+        return { id: b.id, etapa: b.stageId, total: +b.total || 0, movido: b.lastMovedAt, criado: b.createdAt, codigo: b.code, produtos: b.productsCount || 0,
+          lead: { id: b.leadId, nome: l.name || "Sem nome", tel: l.phone || l.rawPhone || ct.contactId || "", foto: l.image || "", tags: (l.tags || []).map(t => ({ nome: t.name, cor: t.color })), origem: org[b.leadId] ? JSON.parse(org[b.leadId]).nome : "" },
+          atend: (b.attendant && b.attendant.name) || "" };
+      }) });
+    }
+    if (q.get("op") === "msgs" && q.get("id")) return send(res, 200, await dc.mensagens(q.get("id"), Math.min(60, +q.get("take") || 40)));
+    send(res, 400, { error: { code: "op", message: "op inválida" } });
+  } catch (e) {
+    send(res, e.status || 502, { error: { code: e.status === 429 ? "rate_limited" : "datacrazy", message: e.message, espera: e.espera || 0 } });
+  }
+};

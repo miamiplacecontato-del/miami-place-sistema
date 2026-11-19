@@ -1,0 +1,8 @@
+node_modules
+.vercel
+.env*
+*.log
+dev-db.json
+backup-artefato
+backup-planilha
+backup-icone-dourado

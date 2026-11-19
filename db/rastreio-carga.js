@@ -1,0 +1,5 @@
+// Busca os pagamentos completos das vendas com APARELHO (só lê o Mercado Fone; grava no banco próprio).
+const fs=require("fs"),path=require("path");const B=process.argv[2],lim=+process.argv[3]||5;process.chdir(B);for(const l of fs.readFileSync(".env.segredos","utf8").split(/\r?\n/)){const m=l.match(/^([A-Z0-9_]+)=(.*)$/);if(m&&!process.env[m[1]])process.env[m[1]]=m[2]}
+const ref=process.env.SUPABASE_URL.match(/\/\/([a-z0-9]+)\./)[1];process.env.SUPABASE_DB_URL=`postgresql://postgres.${ref}:${process.env.SUPABASE_DB_PASSWORD}@aws-1-sa-east-1.pooler.supabase.com:6543/postgres`;
+const sv=require(path.join(process.cwd(),"api/_sitevenda.js")),r=require(path.join(process.cwd(),"api/_rastreio.js"));
+(async()=>{const k=await r.conecta();await k.query(sv.ESQ);await k.query("update public.aparelho_rastreio set serial=null, detalhes=coalesce(detalhes,'ip 15 35218249172021') where venda_id_mf=8898510 and serial='TESTE'");await k.end();const x=await r.sync(lim);console.log(JSON.stringify(x))})().catch(e=>console.log("ERRO",e.message));

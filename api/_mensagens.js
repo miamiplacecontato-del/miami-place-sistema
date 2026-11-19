@@ -1,0 +1,105 @@
+// Mensagens do WhatsApp da loja guardadas no NOSSO banco (Supabase), uma linha por mensagem — recebidas e enviadas.
+// É a base do CRM próprio: nada depende da DataCrazy para ter o histórico.
+// Chega pelo webhook do WAHA (api/dc.js?op=waha, evento "message.any"). Fotos/áudios/vídeos são copiados para o Vercel Blob,
+// porque o arquivo no WAHA some depois de um tempo.
+const { Client } = require("pg");
+const { store } = require("./_lib");
+
+const MEU_WA = ["5512997948428"];
+const so = t => String(t || "").replace(/\D/g, "");
+const tel55 = t => { let d = so(t); if (d.length === 10 || d.length === 11) d = "55" + d; return d.length >= 12 && d.length <= 13 ? d : null; };
+
+const ESQ = `create table if not exists public.wa_mensagens (
+  id text primary key,
+  sessao text not null default 'default',
+  chat text not null,
+  telefone text,
+  contato text,
+  de_mim boolean not null default false,
+  tipo text not null default 'texto',
+  texto text,
+  midia_url text,
+  midia_tipo text,
+  midia_nome text,
+  anuncio jsonb,
+  ack smallint,
+  criado_em timestamptz not null default now(),
+  salvo_em timestamptz not null default now(),
+  origem text not null default 'waha'
+);
+create index if not exists wa_mensagens_tel_idx on public.wa_mensagens (telefone, criado_em desc);
+create index if not exists wa_mensagens_chat_idx on public.wa_mensagens (chat, criado_em desc);
+create index if not exists wa_mensagens_data_idx on public.wa_mensagens (criado_em desc);
+alter table public.wa_mensagens enable row level security;`;
+let esquemaOk = false;
+async function conecta() {
+  const url = process.env.SUPABASE_DB_URL; if (!url) throw new Error("Banco próprio não configurado");
+  const k = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } }); await k.connect();
+  if (!esquemaOk) { await k.query(ESQ); await k.query("revoke all on public.wa_mensagens from anon, authenticated").catch(() => {}); esquemaOk = true; }
+  return k;
+}
+
+// telefone do cliente: no NOWEB o contato pode vir como "xxxx@lid"; o número de verdade vem em remoteJidAlt/senderPn
+function telDe(p) {
+  const achados = []; (function anda(o, f) { if (!o || f > 10) return; if (typeof o === "string") { const m = o.match(/^(\d{12,13})(:\d+)?@(c\.us|s\.whatsapp\.net)$/); if (m) achados.push(m[1]); return; } if (typeof o === "object") for (const v of Object.values(o)) anda(v, f + 1); })(p, 0);
+  return achados.map(tel55).find(t => t && !MEU_WA.includes(t)) || null;
+}
+function tipoDe(p) {
+  const mt = String((p.media && p.media.mimetype) || "").toLowerCase(), t = String((p._data && p._data.message && Object.keys(p._data.message)[0]) || "");
+  if (/audio|ogg|opus/.test(mt) || /audio|ptt/i.test(t)) return "audio";
+  if (/image/.test(mt) || /image/i.test(t)) return /sticker/i.test(t) ? "figurinha" : "imagem";
+  if (/video/.test(mt) || /video/i.test(t)) return "video";
+  if (p.hasMedia || /document/i.test(t)) return "arquivo";
+  if (/location/i.test(t)) return "localizacao";
+  if (/contact/i.test(t)) return "contato";
+  return "texto";
+}
+async function wahaCfg(db) {
+  const cfg = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+  return { url: String(cfg.url || "https://waha-production-bfb4e79b.up.railway.app").trim().replace(/\/$/, ""), key: String(cfg.key || process.env.WAHA_API_KEY || "miami2026xyz "), sessao: String(cfg.sessao || "default") };
+}
+// baixa o arquivo do WAHA (o endereço pode vir com localhost: troca pelo endereço do Railway) e guarda no Blob
+async function copiaMidia(p, chat, db) {
+  const u = p.media && p.media.url; if (!u || !process.env.BLOB_READ_WRITE_TOKEN) return null;
+  const cfg = await wahaCfg(db), caminho = String(u).replace(/^https?:\/\/[^/]+/, ""), r = await fetch(cfg.url + caminho, { headers: { "X-Api-Key": cfg.key } });
+  if (!r.ok) return null; const buf = Buffer.from(await r.arrayBuffer()); if (!buf.length || buf.length > 40 * 1024 * 1024) return null;
+  const mt = String(p.media.mimetype || r.headers.get("content-type") || "application/octet-stream").split(";")[0], ext = (caminho.split(".").pop() || "bin").slice(0, 5);
+  const { put } = require("@vercel/blob");
+  const b = await put("wa/" + so(chat).slice(-13) + "/" + String(p.id || Date.now()).replace(/[^\w-]/g, "").slice(-40) + "." + ext, buf, { access: "public", contentType: mt, addRandomSuffix: true });
+  return { url: b.url, tipo: mt, nome: String(p.media.filename || "").slice(0, 120) };
+}
+
+// guarda 1 evento do WAHA. Ignora status, canais e mensagens de sistema sem conteúdo.
+async function salvar(b, et) {
+  const ev = String(b.event || ""); if (ev !== "message" && ev !== "message.any") return { ok: true, ignorado: "evento" };
+  const p = b.payload || {}, deMim = !!p.fromMe, chat = String((deMim ? p.to : p.from) || p.from || "");
+  if (!p.id || !chat || /status@|@newsletter|@broadcast/.test(chat)) return { ok: true, ignorado: "chat" };
+  const tipo = tipoDe(p), texto = String(p.body || (p._data && p._data.message && (p._data.message.conversation || (p._data.message.extendedTextMessage || {}).text)) || "");
+  if (!texto && !p.hasMedia && tipo === "texto") return { ok: true, ignorado: "vazio" };
+  if (!et && !deMim) { try { et = require("./_auto").etiquetaAnuncio(p) || null; } catch (_) { et = null; } }
+  const db = store(); let midia = null; try { if (p.hasMedia) midia = await copiaMidia(p, chat, db); } catch (_) {}
+  const quando = +p.timestamp ? new Date(+p.timestamp * 1000) : new Date();
+  const contato = deMim ? "" : String((p._data && (p._data.pushName || p._data.notifyName)) || "").slice(0, 80);
+  const k = await conecta();
+  try {
+    await k.query(`insert into public.wa_mensagens (id, sessao, chat, telefone, contato, de_mim, tipo, texto, midia_url, midia_tipo, midia_nome, anuncio, ack, criado_em)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      on conflict (id) do update set midia_url = coalesce(public.wa_mensagens.midia_url, excluded.midia_url), ack = greatest(coalesce(public.wa_mensagens.ack,0), coalesce(excluded.ack,0)), telefone = coalesce(public.wa_mensagens.telefone, excluded.telefone), anuncio = coalesce(public.wa_mensagens.anuncio, excluded.anuncio)`,
+      [String(p.id).slice(0, 200), String(b.session || "default"), chat.slice(0, 120), /@g\.us$/.test(chat) ? null : telDe(p), contato || null, deMim, tipo, texto.slice(0, 20000) || null,
+        midia ? midia.url : null, midia ? midia.tipo : (p.media && p.media.mimetype) || null, midia ? midia.nome || null : null, et ? JSON.stringify(et) : null, Number.isFinite(+p.ack) ? +p.ack : null, quando]);
+  } finally { await k.end().catch(() => {}); }
+  return { ok: true, salva: true, tipo, midia: !!midia };
+}
+
+// leitura (CRM / conferência): conversa de um telefone ou resumo geral
+async function ler(o) {
+  const k = await conecta();
+  try {
+    if (o.tel) { const f8 = so(o.tel).slice(-8); return { mensagens: (await k.query("select id, de_mim, tipo, texto, midia_url, midia_tipo, contato, anuncio, criado_em from public.wa_mensagens where right(telefone, 8) = $1 order by criado_em desc limit $2", [f8, Math.min(500, +o.limite || 200)])).rows.reverse() }; }
+    const r = (await k.query("select count(*)::int total, count(*) filter (where de_mim)::int enviadas, count(*) filter (where not de_mim)::int recebidas, count(distinct coalesce(telefone, chat))::int conversas, count(*) filter (where midia_url is not null)::int com_midia, max(criado_em) ultima, min(criado_em) primeira from public.wa_mensagens")).rows[0];
+    const ult = (await k.query("select de_mim, tipo, left(coalesce(texto,''),60) texto, contato, right(coalesce(telefone,''),4) fim, criado_em from public.wa_mensagens order by criado_em desc limit 5")).rows;
+    return { ...r, ultimas: ult };
+  } finally { await k.end().catch(() => {}); }
+}
+
+module.exports = { salvar, ler, telDe, tipoDe, conecta };

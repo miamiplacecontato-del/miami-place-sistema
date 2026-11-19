@@ -1,0 +1,173 @@
+// Utilidades compartilhadas pelas rotas /api (login, banco e ferramentas).
+const crypto = require("crypto");
+const fs = require("fs");
+
+const COOKIE = "gs_sess";
+
+function send(res, status, obj, headers) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  for (const [k, v] of Object.entries(headers || {})) res.setHeader(k, v);
+  res.end(JSON.stringify(obj));
+}
+
+async function readBody(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  if (typeof req.body === "string") return req.body ? JSON.parse(req.body) : {};
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const raw = Buffer.concat(chunks).toString("utf8");
+  return raw ? JSON.parse(raw) : {};
+}
+
+/* ---------- login ----------
+   Dois níveis de acesso, cada um com a sua senha:
+     - "gerente": senha APP_PASSWORD (Paulo) — vê tudo e, mais pra frente, gerencia os acessos.
+     - "equipe":  senha APP_PASSWORD_EQUIPE (loja) — acesso do dia a dia.
+   A sessão (cookie) é assinada por SESSION_SECRET, um segredo que SÓ o servidor sabe.
+   Por isso quem tem a senha da equipe não consegue forjar o cookie de gerente. */
+function sigKey() { return process.env.SESSION_SECRET || process.env.APP_PASSWORD || ""; }
+function sessionToken(papel) {
+  return crypto.createHmac("sha256", sigKey()).update("gerencia-sucesso-v1:" + (papel || "gerente")).digest("hex");
+}
+// Acessos individuais (criados pelo gerente na aba "Acesso App"): cookie "u.<id>.<assinatura>".
+const assinaUser = uid => crypto.createHmac("sha256", sigKey()).update("gerencia-sucesso-v1:user:" + uid).digest("hex");
+const userToken = uid => "u." + uid + "." + assinaUser(uid);
+// Acesso GERÊNCIA (criado na aba Acesso): mesmo app do gerente, mas com senha própria e que deixa de valer se o acesso for removido/bloqueado.
+const assinaGer = uid => crypto.createHmac("sha256", sigKey()).update("gerencia-sucesso-v1:ger:" + uid).digest("hex");
+const gerToken = uid => "g." + uid + "." + assinaGer(uid);
+// A senha de cada usuário é guardada só como hash (não dá para ler de volta).
+const hashSenha = senha => crypto.createHmac("sha256", sigKey()).update("pw:" + String(senha)).digest("hex");
+async function leUsuario(uid) {
+  const db = store(); if (!db || !uid) return null;
+  try { const raw = await db.hget("usuarios", uid); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+// Lê o cookie e devolve {papel, uid?} (sem ir ao banco) ou null.
+function leSessao(req) {
+  const c = cookies(req)[COOKIE];
+  if (!c) return null;
+  if (safeEq(c, sessionToken("gerente"))) return { papel: "gerente" };
+  if (process.env.APP_PASSWORD_EQUIPE && safeEq(c, sessionToken("equipe"))) return { papel: "equipe" };
+  const m = /^u\.([A-Za-z0-9_-]{6,40})\.([0-9a-f]{64})$/.exec(c);
+  if (m && safeEq(m[2], assinaUser(m[1]))) return { papel: "user", uid: m[1] };
+  const g = /^g.([A-Za-z0-9_-]{6,40}).([0-9a-f]{64})$/.exec(c);
+  if (g && safeEq(g[2], assinaGer(g[1]))) return { papel: "gerente", uid: g[1], ger: true };
+  return null;
+}
+function papelDoCookie(req) { const s = leSessao(req); return s ? s.papel : null; }
+// Papel de quem fez o pedido: pelo cookie, ou "api" para chamadas com Bearer (automações têm acesso total).
+function papelDe(req) {
+  const p = papelDoCookie(req);
+  if (p) return p;
+  return (req.headers.authorization || "").startsWith("Bearer ") ? "api" : null;
+}
+function safeEq(a, b) {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+function cookies(req) {
+  const out = {};
+  (req.headers.cookie || "").split(";").forEach(p => {
+    const i = p.indexOf("=");
+    if (i > 0) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+  });
+  return out;
+}
+// Chaves API geradas no Marketplace: o Redis guarda só o hash (sha256) da chave, com nome, data e último uso.
+const hashChave = t => crypto.createHash("sha256").update(String(t)).digest("hex");
+async function chaveApi(tok) {
+  const db = store(); if (!db || !/^mpk_[A-Za-z0-9_-]{30,60}$/.test(tok)) return null;
+  const k = hashChave(tok), raw = await db.hget("api:chaves", k).catch(() => null); if (!raw) return null;
+  const r = JSON.parse(raw); if (!r.ultimo || Date.now() - Date.parse(r.ultimo) > 60000) { r.ultimo = new Date().toISOString(); db.hset("api:chaves", k, JSON.stringify(r)).catch(() => {}); }
+  return r;
+}
+// Aceita o cookie do app (login com senha) ou "Authorization: Bearer API_TOKEN/CRON_SECRET/chave gerada" (automações, ex: plano do dia).
+// É async: quem chama TEM que usar await (sem await a promessa conta como "liberado").
+async function authed(req) {
+  if (!process.env.APP_PASSWORD) return false;
+  const s = leSessao(req);
+  if (s && s.ger) { const u = await leUsuario(s.uid); return !!(u && u.tipo === "gerencia" && !u.bloqueado); } // acesso GERÊNCIA: vale só enquanto existir
+  if (s) return s.papel === "user" ? !!(await leUsuario(s.uid)) : true; // acesso individual: vale só enquanto existir
+  const h = req.headers.authorization || "";
+  if (!h.startsWith("Bearer ")) return false;
+  const tok = process.env.API_TOKEN;
+  if (tok && safeEq(h.slice(7), tok)) return true;
+  if (h.slice(7).startsWith("mpk_")) { const r = await chaveApi(h.slice(7)); if (r) { req._viaChave = r.id; return true; } return false; }
+  // CRON_SECRET: a Vercel manda essa chave nas tarefas agendadas do vercel.json. Vale SÓ para /api/crm?op=cron
+  // (a chave é curta; com ela não dá para ler dados nem mandar mensagens)
+  const cron = process.env.CRON_SECRET, u = new URL(req.url || "/", "http://x");
+  return !!(cron && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && safeEq(h.slice(7), cron));
+}
+async function requireAuth(req, res) {
+  if (!process.env.APP_PASSWORD) { send(res, 500, { error: { code: "not_configured", message: "APP_PASSWORD não configurada no servidor." } }); return false; }
+  if (!(await authed(req))) { send(res, 401, { error: { code: "unauthorized", message: "Faça login." } }); return false; }
+  return true;
+}
+// sessionCookie(sess): "gerente"/"equipe" (string) ou {uid} (acesso individual). Sem nada (null) => limpa o cookie (sair).
+function sessionCookie(sess) {
+  const secure = process.env.VERCEL ? "; Secure" : "";
+  if (!sess) return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+  const val = typeof sess === "string" ? sessionToken(sess) : sess.ger ? gerToken(sess.uid) : userToken(sess.uid);
+  return `${COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`;
+}
+
+/* ---------- banco: Upstash Redis (REST), um hash por coleção ---------- */
+function redisCfg() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url: url.replace(/\/$/, ""), token } : null;
+}
+// Para testar no PC sem Redis: DEV_DB_FILE=caminho.json guarda tudo num arquivo.
+function fileStore() {
+  const f = process.env.DEV_DB_FILE;
+  const load = () => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (_) { return {}; } };
+  const save = d => fs.writeFileSync(f, JSON.stringify(d, null, 2));
+  return {
+    async hget(k, f2) { return (load()[k] || {})[f2] ?? null; },
+    async hset(k, f2, v) { const d = load(); (d[k] = d[k] || {})[f2] = v; save(d); },
+    async hdel(k, f2) { const d = load(); if (d[k]) delete d[k][f2]; save(d); },
+    async hsetnx(k, f2, v) { const d = load(); if ((d[k] || {})[f2] != null) return false; (d[k] = d[k] || {})[f2] = v; save(d); return true; },
+    async hgetall(k) { return load()[k] || {}; },
+    async keys() { return Object.keys(load()); }
+  };
+}
+function redisStore(cfg) {
+  const cmd = async (...args) => {
+    const r = await fetch(cfg.url, { method: "POST", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j.result;
+  };
+  return {
+    hget: (k, f) => cmd("HGET", k, f),
+    hset: (k, f, v) => cmd("HSET", k, f, v),
+    hsetnx: async (k, f, v) => (await cmd("HSETNX", k, f, v)) === 1,
+    hdel: (k, f) => cmd("HDEL", k, f),
+    async hgetall(k) { const a = (await cmd("HGETALL", k)) || []; const o = {}; for (let i = 0; i < a.length; i += 2) o[a[i]] = a[i + 1]; return o; },
+    keys: () => cmd("KEYS", "c:*"),
+    todas: () => cmd("KEYS", "*"), tipo: k => cmd("TYPE", k), get: k => cmd("GET", k), smembers: k => cmd("SMEMBERS", k), lrange: k => cmd("LRANGE", k, 0, -1)
+  };
+}
+function store() {
+  const cfg = redisCfg();
+  if (cfg) return redisStore(cfg);
+  if (process.env.DEV_DB_FILE) return fileStore();
+  return null;
+}
+
+// para o conector do Claude chamar as rotas do sistema por dentro, como o usuário logado
+const cookieInterno = () => COOKIE + "=" + sessionToken("gerente");
+// acesso de vendedor (tipo APP): vê só o que é dele
+async function ehVendApp(req) { const s = leSessao(req); if (!s || s.papel !== "user") return false; const u = await leUsuario(s.uid).catch(() => null); return !!(u && u.tipo === "app"); }
+async function bloqueiaVendApp(req, res) { if (await ehVendApp(req)) { send(res, 403, { error: { code: "so_gerente", message: "Não liberado para o vendedor." } }); return true; } return false; }
+// assinatura das mensagens que a equipe manda pelo CRM do app: "*Nome:*" em cima, com o nome do login (gerente = Paulo Cesar)
+const tituloNome = s => String(s || "").trim().toLowerCase().replace(/(^|\s)(\S)/g, (m, e, c) => e + c.toUpperCase()).replace(/\s+(De|Da|Do|Das|Dos|E)\s+/g, x => x.toLowerCase());
+async function nomeAssinatura(req) {
+  const se = leSessao(req); if (!se) return null;
+  if (se.uid) { const u = await leUsuario(se.uid).catch(() => null); if (u && u.nome) return tituloNome(u.nome); }
+  if (se.papel === "gerente") return process.env.NOME_GERENTE || "Paulo Cesar";
+  return null;
+}
+const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t.trim()) return t; const cab = "*" + nome + ":*"; return t.startsWith(cab) ? t : cab + "\n" + t; };
+module.exports = { ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store };
