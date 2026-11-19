@@ -22,12 +22,17 @@ module.exports = async (req, res) => {
     const db = store(), chave = db ? await db.hget("waha:status", "chave").catch(() => null) : null;
     if (!chave || !safeEq(String(q.get("k") || ""), chave)) return send(res, 401, { error: { code: "chave", message: "chave inválida" } });
     // 1) guarda a mensagem no nosso banco (todas, recebidas e enviadas)  2) rastreio de anúncio
-    const corpo = await readBody(req).catch(() => ({})); let salvo = null;
-    try { salvo = await require("./_mensagens").salvar(corpo); } catch (e) { salvo = { ok: false, erro: e.message }; await db.hset("waha:status", "erroMsg", JSON.stringify({ em: Date.now(), erro: String(e.message).slice(0, 200) })).catch(() => {}); }
-    // automações da DIANA: resposta de botão e gatilho "mensagem recebida"
-    let dn = null; try { dn = await require("./_dianaexec").recebida(corpo); } catch (e) { dn = { erro: String(e.message).slice(0, 120) }; }
-    try { return send(res, 200, { ...(await require("./_auto").wahaEvento(db, corpo)), msg: salvo, diana: dn }); }
-    catch (e) { return send(res, 200, { ok: false, erro: e.message }); }
+    const corpo = await readBody(req).catch(() => ({}));
+    // responde "recebido" NA HORA e trabalha depois: o WAHA manda um aviso de cada vez e espera a resposta;
+    // se o sistema demora (foto/áudio/vídeo sendo copiados), a fila do WhatsApp atrasa horas (aconteceu em 18–19/11)
+    const trabalho = (async () => {
+      try { await require("./_mensagens").salvar(corpo); } catch (e) { await db.hset("waha:status", "erroMsg", JSON.stringify({ em: Date.now(), erro: String(e.message).slice(0, 200) })).catch(() => {}); }
+      // automações da DIANA: resposta de botão e gatilho "mensagem recebida"
+      try { await require("./_dianaexec").recebida(corpo); } catch (_) {}
+      try { await require("./_auto").wahaEvento(db, corpo); } catch (_) {}
+    })();
+    try { require("@vercel/functions").waitUntil(trabalho); } catch (_) { await trabalho; }
+    return send(res, 200, { ok: true, recebido: true });
   }
   if (!(await requireAuth(req, res))) return;
   if (await require("./_lib").bloqueiaVendApp(req, res)) return; // CRM/conversas: só gerência
