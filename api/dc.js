@@ -48,6 +48,42 @@ module.exports = async (req, res) => {
       return send(res, 200, { webhook: `https://${host}/api/dc?op=waha&k=${chave}`, ultimo: ult ? JSON.parse(ult) : null, amostras: +((await db.hget("waha:status", "amostras")) || 0) });
     }
     // grupos do WhatsApp (o DataCrazy não traz): vêm do nosso banco de mensagens (WAHA), no mesmo formato das conversas
+    // ----- Conversas 100% DIANA (fase 1): lidas do banco da DIANA e enviadas pelo WhatsApp dela -----
+    if (q.get("op") === "wconvs" || q.get("op") === "wmsgs" || q.get("op") === "wsend") {
+      const M = require("./_mensagens"), k = await M.conecta();
+      try {
+        const PREV = { audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 Figurinha" };
+        if (q.get("op") === "wconvs") {
+          const espera = q.get("status") === "waiting", busca = String(q.get("q") || "").trim(), dig = busca.replace(/\D/g, "");
+          const take = Math.min(100, +q.get("take") || 50), skip = Math.max(0, +q.get("skip") || 0);
+          const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' order by chat, criado_em desc),
+            n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
+            t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc)
+            select u.*, n.contato, t.telefone from u left join n using (chat) left join t using (chat)
+            where ($1::boolean is false or not u.de_mim) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
+            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip])).rows;
+          const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
+          const data = R.map(r => { const nome = r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: r.telefone || "", tel: r.telefone || "", isGroup: false, grupo: false, diana: true,
+            waiting: !r.de_mim, lastFromClient: !r.de_mim, attendants: [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
+          return send(res, 200, { data, count: tot, desde: "18/11/2026" });
+        }
+        const chat = String(q.get("chat") || "").replace(/^w:/, ""); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
+        if (q.get("op") === "wmsgs") {
+          const R = (await k.query("select id, texto, tipo, de_mim, midia_url, midia_tipo, midia_nome, ack, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit $2", [chat, Math.min(300, +q.get("take") || 120)])).rows;
+          const tp = t => /audio/.test(t || "") ? "AUDIO" : /image/.test(t || "") ? "IMAGE" : /video/.test(t || "") ? "VIDEO" : "DOCUMENT";
+          const ACK = { 1: "SENT", 2: "DELIVERED", 3: "READ", 4: "READ" };
+          return send(res, 200, R.map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: r.texto || "", received: !r.de_mim, status: r.de_mim ? (ACK[r.ack] || "SENT") : "", isInternal: false, deleted: false,
+            attachments: r.midia_url ? [{ type: tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: r.midia_url, fileName: r.midia_nome || "" }] : [] })));
+        }
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        const b = await readBody(req).catch(() => ({})), L = require("./_lib"); let texto = String(b.texto || "").trim(); if (!texto) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });
+        texto = L.assina(await L.nomeAssinatura(req).catch(() => null), texto);
+        const db = store(), c = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+        const r = await require("./_dianamotor").waTexto(c, chat, texto);
+        if (!r.ok) return send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });
+        return send(res, 200, { ok: true, id: r.id });
+      } finally { await k.end().catch(() => {}); }
+    }
     if (q.get("op") === "grupos" || q.get("op") === "gmsgs" || q.get("op") === "gsend") {
       const M = require("./_mensagens"), db = store(), k = await M.conecta();
       const wcfg = async () => { const c = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {}; return { url: String(c.url || "https://waha-production-bfb4e79b.up.railway.app").trim().replace(/\/$/, ""), key: String(c.key || process.env.WAHA_API_KEY || "miami2026xyz "), sessao: String(c.sessao || "default") }; };

@@ -13,6 +13,7 @@ function cfgWa(cfg) {
 
 // telefone -> chatId do WhatsApp (55 + DDD + número, só dígitos, @c.us)
 function chatId(fone) {
+  if (/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net|g\.us)$/.test(String(fone || ""))) return String(fone);
   let d = String(fone || "").replace(/\D+/g, "");
   if (!d) return null;
   if (d.length <= 11) d = "55" + d;           // sem DDI -> assume Brasil

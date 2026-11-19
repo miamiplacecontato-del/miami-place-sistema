@@ -17,6 +17,7 @@ function bind(){const m=$("#main");
   m.querySelectorAll("[data-crmpipe]").forEach(b=>b.onclick=()=>{S.crmPipe=b.dataset.crmpipe;S.crmStage=b.dataset.crmstagego||null;if(b.dataset.crmstagego)S.crmSub="funil";render(true)});
   m.querySelectorAll("[data-crmstage]").forEach(b=>b.onclick=()=>{S.crmStage=b.dataset.crmstage;render()});
   m.querySelectorAll("[data-convf]").forEach(b=>b.onclick=()=>{S.crmConvF=b.dataset.convf;render()});
+  m.querySelectorAll("[data-convfonte]").forEach(b=>b.onclick=()=>{S.crmFonte=b.dataset.convfonte;try{localStorage.setItem("crmFonte",S.crmFonte)}catch(_){}S.dc.conv=null;render()});
   const cbu=$("#convBusca");if(cbu)cbu.oninput=()=>{clearTimeout(window._cbu);window._cbu=setTimeout(()=>{S.crmConvQ=cbu.value;dcConv()},450)};
   lsegLiga();
   document.body.classList.toggle("chatcheio",S.tab==="crm"&&!!S.crmChat);
