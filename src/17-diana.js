@@ -299,7 +299,7 @@ document.addEventListener("change",async e=>{if(e.target.id!=="igArq")return;con
  try{const urls=await igSobe(fs,G.ed.tipo,av);G.ed.midias=(G.ed.tipo==="carrossel"?G.ed.midias.concat(urls):urls).slice(0,10);av("");mpVai(false)}catch(er){av("Não enviou: "+er.message)}},true);
 document.addEventListener("input",e=>{if(e.target.id==="igLeg"){const c=document.getElementById("igCont");if(c)c.textContent=e.target.value.length}},true);
 
-// ---------- IMPRIMIR / PDF de qualquer tela (botão fixo no canto) ----------
+// ---------- IMPRIMIR / PDF dos relatórios da DIANA (botão fixo no canto) ----------
 function imprimeTela(){
  const alvo=document.getElementById("dianaConteudo")||document.getElementById("main");if(!alvo)return;
  const tit=((alvo.querySelector("h1,h2,h3")||{}).textContent||document.title||"Relatório").trim();
@@ -318,7 +318,10 @@ function imprimeTela(){
  const fim=()=>{document.documentElement.classList.remove("imprimindo");const x=document.getElementById("printRoot");if(x)x.remove();window.removeEventListener("afterprint",fim)};
  window.addEventListener("afterprint",fim);setTimeout(()=>{window.print();setTimeout(fim,1500)},120)}
 (function(){const b=document.createElement("button");b.type="button";b.id="btnImprime";b.setAttribute("data-noprint","");b.title="Imprimir ou salvar esta tela em PDF";b.innerHTML='<i class="fa-solid fa-print"></i><span> Imprimir / PDF</span>';b.onclick=e=>{e.preventDefault();imprimeTela()};
- const poe=()=>{if(!document.getElementById("btnImprime"))document.body.appendChild(b)};if(document.body)poe();else document.addEventListener("DOMContentLoaded",poe)})();
+ // só nos relatórios da DIANA (site): dashboard, tráfego, atendimento, análise e relatórios; nas telas do app não aparece
+ const REL=["dashboard","metaads","atendimento","analise","relatorios"];
+ const confere=()=>{const quer=!!document.getElementById("dianaConteudo")&&REL.includes(S.dianaSub||"dashboard");const tem=document.getElementById("btnImprime");if(quer&&!tem)document.body.appendChild(b);else if(!quer&&tem)tem.remove()};
+ setInterval(()=>{try{confere()}catch(_){}},700)})();
 
 function dianaMeta(){
  const M=S.dmeta=S.dmeta||{p:"mes"};if(!M.d&&!M.carregando&&!M.erro)dmCarrega();
