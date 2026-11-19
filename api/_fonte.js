@@ -65,13 +65,17 @@ const responde = tool => ligado() && Object.prototype.hasOwnProperty.call(LEITUR
 // Uma ligação por pedido do app, aberta só se alguma consulta precisar
 function sessao() {
   let pronto = null;
-  const liga = () => (pronto = pronto || (async () => { const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); await k.query("begin transaction read only"); return k; })());
+  // só leitura na conexão inteira, mas SEM um bloco único: antes, uma consulta que falhava (ex.: travamento com a
+  // sincronização do Mercado Fone) derrubava todas as outras do mesmo pedido ("current transaction is aborted").
+  const liga = () => (pronto = pronto || (async () => { const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); await k.query("set session characteristics as transaction read only"); return k; })());
   // uma conexão só por pedido: as consultas entram em fila (pg não aceita duas ao mesmo tempo na mesma conexão)
   let fila = Promise.resolve();
-  const q = (s, p) => { const r = fila.then(async () => (await liga()).query(s, p)).then(x => x.rows); fila = r.catch(() => {}); return r; };
+  // travamento (deadlock) ou conflito com a sincronização: tenta mais uma vez depois de um instante
+  const roda = async (s, p) => { const k = await liga(); try { return await k.query(s, p); } catch (e) { if (!/deadlock|could not serialize|canceling statement due to conflict/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 250)); return k.query(s, p); } };
+  const q = (s, p) => { const r = fila.then(() => roda(s, p)).then(x => x.rows); fila = r.catch(() => {}); return r; };
   return {
     ler: async (tool, args) => { await liga(); return LEITURAS[tool](q, args || {}); },
-    fim: async () => { if (!pronto) return; try { const k = await pronto; await k.query("rollback").catch(() => {}); await k.end(); } catch (_) {} },
+    fim: async () => { if (!pronto) return; try { const k = await pronto; await k.end(); } catch (_) {} },
   };
 }
 
