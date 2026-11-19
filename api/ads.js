@@ -637,6 +637,22 @@ module.exports = async (req, res) => {
   const q = new URL(req.url, "http://x").searchParams, per = ["hoje", "ontem", "7d", "mes"].includes(q.get("per")) ? q.get("per") : "hoje";
   const temMeta = process.env.META_ACCESS_TOKEN, temWindsor = process.env.WINDSOR_API_KEY;
   if (req.headers["x-vercel-oidc-token"]) process.env.VERCEL_OIDC_TOKEN = String(req.headers["x-vercel-oidc-token"]);
+  // Recuperar vendas (não depende do Meta)
+  if (q.get("op") === "recupera" || /^recupera_/.test(String(q.get("op") || "")) || req.method === "POST") {
+    const dbR = store();
+    if (req.method === "GET" && q.get("op") === "recupera") { if (!dbR) return send(res, 500, { error: { code: "redis", message: "Sem banco" } }); return send(res, 200, await require("./_recupera").lista(dbR, { dias: q.get("dias") })); }
+    if (req.method === "POST") {
+      const bR = await readBody(req).catch(() => ({})); req.body = bR;
+      if (/^recupera_/.test(String(bR.op || ""))) { const RC = require("./_recupera"), L = require("./_lib"), quem = await L.nomeAssinatura(req).catch(() => null);
+        try {
+          if (bR.op === "recupera_envia") return send(res, 200, await RC.envia(dbR, { id: bR.id, texto: bR.texto, assina: quem }));
+          if (bR.op === "recupera_marca") return send(res, 200, await RC.marca(dbR, { id: bR.id, por: quem }));
+          if (bR.op === "recupera_desfaz") return send(res, 200, await RC.desfaz(dbR, { id: bR.id }));
+          return send(res, 400, { error: { code: "op", message: "Operação desconhecida" } });
+        } catch (e) { return send(res, e.code === "valor" ? 400 : e.status === 429 ? 429 : 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 220) } }); }
+      }
+    }
+  }
   if (!temMeta && !temWindsor) return send(res, 200, { configurado: false });
   const db = store(), limpa = () => db && db.hdel("ads:cache", "ads:" + per).catch(() => {});
   try {
