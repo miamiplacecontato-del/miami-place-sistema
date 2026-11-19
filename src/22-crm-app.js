@@ -1,0 +1,469 @@
+/* ============ CRM DENTRO DO APP (DataCrazy ao vivo) ============ */
+// Funil · Conversas · Equipe · Painel. Tocar num cliente abre a ficha: dados, negócios (mover etapa, ganho/perdido,
+// valor, vendedor), Notas, conversa do WhatsApp (ler e responder) e compras na loja.
+const DC_INST="6a6cc719c9e62c85f261f39a"; // WhatsApp da loja no DataCrazy
+const DC_ORDEM=["Vendas Loja","Lia","Luiz GDS","PAULO","Renovação","BLINDAGEM"];
+S.crmChat=null;S.crmSub="hoje";S.crmPessoa=null;S.crmPipe=null;S.crmStage=null;S.crmLead=null;S.crmBusca="";S.crmNovo=false;S.crmConvTodas=false;
+S.dc={pipes:null,counts:{},stageBiz:{},atend:null,perdas:null,conv:null,convAt:0,busca:null,lead:{},erro:null};
+async function dcCall(tool,args,cacheMs){const r=await S.mcp.callTool(DC,tool,args||{},{cache:cacheMs?{staleTime:cacheMs,gcTime:86400000}:{}});return parsePayload(r)}
+async function dcLimpa(...tools){for(const t of tools){try{await S.mcp.invalidate(DC,t)}catch(_){}}}
+const dcErro=e=>{S.dc.erro=errText(e,"DataCrazy");toast(S.dc.erro);render()};
+async function dcPipes(){if(S.dc._pipes)return;S.dc._pipes=true;
+  try{const L=await dcDireto("op=pipes");if(Array.isArray(L)&&L.length){S.dc.pipes=L.sort((a,b)=>{const x=DC_ORDEM.indexOf(a.name),y=DC_ORDEM.indexOf(b.name);return(x<0?99:x)-(y<0?99:y)});render();return}}catch(_){}
+  try{const p=await dcCall("DATACRAZY_pipeline_list",{limit:50},86400000);const lista=(p.data||[]).sort((a,b)=>{const x=DC_ORDEM.indexOf(a.name),y=DC_ORDEM.indexOf(b.name);return(x<0?99:x)-(y<0?99:y)});
+    await Promise.all(lista.map(async pp=>{const s=await dcCall("DATACRAZY_pipeline_stage_list",{pipelineId:pp.id,limit:50},86400000);pp.stages=(s.data||[]).sort((a,b)=>a.index-b.index)}));
+    S.dc.pipes=lista}catch(e){S.dc._pipes=false;dcErro(e)}render()}
+const EQUIPE_DC=[{userId:"COGwSfwCZdaqIYyBhSYJbPaTboy1",name:"Paulo Cesar"},{userId:"s0p47XG7xVaqlEkIOzdeyOmkXiB2",name:"Luiz GDS"},{userId:"QRr5ObMQfWf2cyX8dgpIaNIMfMr2",name:"Lia"}];
+async function dcAtend(){if(S.dc._atend)return;S.dc._atend=true;if(!(S.dc.atend||[]).length)S.dc.atend=EQUIPE_DC.slice();
+  try{const a=await dcCall("DATACRAZY_attendant_list",{limit:50},86400000);const L=(a.data||[]).filter(x=>!/miami/i.test(x.name));if(L.length)S.dc.atend=L}catch(_){}render()}
+async function dcPerdas(){if(S.dc.perdas)return;try{const a=await dcCall("DATACRAZY_loss_reason_list",{limit:50},86400000);S.dc.perdas=a.data||[]}catch(_){}}
+async function dcCounts(p,fresh){if(!fresh&&S.dc.counts[p.id])return;S.dc.counts[p.id]=S.dc.counts[p.id]||{};
+  await Promise.all(p.stages.map(async s=>{try{const r=await dcCall("DATACRAZY_business_list_by_stage",{stageId:s.id,limit:1},fresh?0:120000);S.dc.counts[p.id][s.id]=r.count??(r.data||[]).length}catch(_){}}));render()}
+async function dcStage(id,fresh){S.dc.stageBiz[id]=S.dc.stageBiz[id]||null;try{const r=await dcCall("DATACRAZY_business_list_by_stage",{stageId:id,limit:60},fresh?0:120000);
+  S.dc.stageBiz[id]=(r.data||[]).filter(b=>b.status==="in_process").sort((a,b)=>(b.lastMovedAt||"").localeCompare(a.lastMovedAt||""))}catch(e){S.dc.stageBiz[id]=[];dcErro(e)}render()}
+// conversas e mensagens vêm direto do DataCrazy (api/dc), não pelo n8n: lá cada leitura gasta uma execução do plano
+async function dcDireto(q){const r=await fetch("/api/dc?"+q,{credentials:"same-origin"});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+async function dcBuscar(t){S.crmBusca=t;S.dc.busca=null;render();if(t.length<3){S.dc.busca=[];render();return}
+  try{const dig=t.replace(/\D/g,"");const r=await dcCall("DATACRAZY_lead_list",{search:dig.length>=8?(dig.length<=11?"55"+dig:dig):t,limit:20});S.dc.busca=r.data||[]}catch(e){S.dc.busca=[];dcErro(e)}render()}
+// Ficha do cliente direto do DataCrazy (api/dc?op=ficha): chega em menos de meio segundo; o n8n levava vários segundos ou travava
+const pipeDoStage=st=>{const p=(S.dc.pipes||[]).find(p=>(p.stages||[]).some(s=>s.id===st));return p?p.id:null};
+const nomeAtend=id=>{const a=(S.dc.atend||[]).find(a=>a.id===id||a.userId===id);return a?a.name:""};
+function fichaMonta(F,j){F.lead=j.lead;F.origem=j.origem||null;F.conv=j.conv||F.conv||null;F.em=Date.now();
+  F.biz=(j.biz||[]).map(b=>Object.assign({},b,{pipelineId:b.pipelineId||pipeDoStage(b.stageId),attendantName:b.attendantName||nomeAtend(b.attendantId),dia:b.dia||b.updatedAt})).sort((a,b)=>(a.status==="in_process"?0:1)-(b.status==="in_process"?0:1))}
+async function fichaMsgs(F){if(!F.conv){F.msgs=[];return}try{F.msgs=(await dcDireto("op=msgs&take=30&id="+encodeURIComponent(F.conv.id))).slice().reverse()}catch(_){F.msgs=[]}}
+async function dcFicha(id,fresh){const F=S.dc.lead[id]||(S.dc.lead[id]={});dcPipes();dcAtend();
+  // já buscada há pouco (ex.: ao abrir a conversa): mostra na hora e só completa as mensagens
+  if(!fresh&&F.lead&&Date.now()-(F.em||0)<90000){render();if(F.msgs==null){await fichaMsgs(F);render()}return}
+  F.carregando=!F.lead;render();
+  try{fichaMonta(F,await dcDireto("op=ficha&id="+encodeURIComponent(id)+(F.conv&&F.conv.id?"&conv="+encodeURIComponent(F.conv.id):"")));await fichaMsgs(F)}
+  catch(e){dcErro(e)}F.carregando=false;render()}
+// ao abrir uma conversa, já busca a ficha do cliente em segundo plano: o toque no nome abre na hora
+async function fichaPrefetch(C){if(!C||C.lead||C._pf||!C.tel)return;C._pf=true;
+  try{const j=await dcDireto("op=ficha&tel="+encodeURIComponent(String(C.tel).replace(/\D/g,""))+"&conv="+encodeURIComponent(C.id));
+    const F=S.dc.lead[j.lead.id]||(S.dc.lead[j.lead.id]={});fichaMonta(F,j);F.msgs=null;C.lead=j.lead.id;if(!C.foto&&j.lead.image){C.foto=j.lead.image;if(S.crmChat===C)render()}}
+  catch(_){C._pf=false}}
+// conversa e ficha entram no histórico: o gesto de voltar do iPhone (arrastar da borda) volta para a lista, e não para a tela anterior
+function abreChat(C){S.crmChat=C;S.dc.chat=null;S.dc.rolarChat=true;history.pushState({gsChat:C.id},"",location.hash||"#crm");render(true)}
+function crmAbre(leadId){const st=history.state||{};if(st.gsFicha)history.replaceState({gsFicha:leadId},"");else history.pushState({gsFicha:leadId},"",location.hash||"#crm");S.crmLead=leadId;S.crmPerder=null;dcFicha(leadId);dcAtend();window.scrollTo(0,0);POS[S.tab]=0;render(true)}
+// nome do funil e da etapa (a leitura direta do DataCrazy só traz o id da etapa: o nome vem da lista de funis)
+const dcNomeEtapa=b=>{const p=(S.dc.pipes||[]).find(x=>x.id===(b.pipelineId||pipeDoStage(b.stageId))),s=p&&(p.stages||[]).find(x=>x.id===b.stageId);return esc((b.pipelineName||(p&&p.name)||"Negócio")+" · "+(b.stageName||(s&&s.name)||"")+(b.total?" · "+kbrl(b.total):""))};
+const diasDe=s=>s?daysBetween(String(s).slice(0,10),TODAY):0;
+function dcCartao(b){const d=diasDe(b.lastMovedAt);return`<button class="crmcard" data-lead="${esc(b.leadId)}"><span class="crmnome">${esc(b.leadName||"Sem nome")}</span>
+  <span class="crmlin"><span>${esc(b.attendantName||"sem vendedor")}</span>${b.total?`<b>${kbrl(+b.total)}</b>`:""}<span class="${d>2?"c-warn":"muted"}">${d?d+"d parado":"hoje"}</span></span></button>`}
+function crmFunil(){if(!S.dc.pipes){dcPipes();return loadingCard("Abrindo os funis do DataCrazy…")}
+  const p=S.dc.pipes.find(x=>x.id===S.crmPipe)||S.dc.pipes[0];S.crmPipe=p.id;dcCounts(p);
+  const st=p.stages.find(s=>s.id===S.crmStage)||p.stages[0];if(st)S.crmStage=st.id;const L=st?S.dc.stageBiz[st.id]:[];if(st&&L===undefined)dcStage(st.id);
+  const C=S.dc.counts[p.id]||{};
+  const busca=S.crmBusca&&S.crmBusca.length>=3;
+  return`<div class="crmbusca"><input id="crmBusca" type="search" placeholder="Buscar cliente (nome ou telefone)" value="${esc(S.crmBusca)}" enterkeyhint="search"><button class="pri sm" data-crm="buscar">Buscar</button></div>
+  ${busca?`<div class="card"><div class="row sp"><h3>Resultado da busca</h3><button class="ghost sm" data-crm="limpabusca">Limpar</button></div>${S.dc.busca===null?loadingCard("Procurando…"):S.dc.busca.length?S.dc.busca.map(l=>`<button class="crmcard" data-lead="${esc(l.id)}"><span class="crmnome">${esc(l.name||"Sem nome")}</span><span class="crmlin"><span>${esc(l.attendantName||"sem vendedor")}</span><span class="muted">${esc(fone(l.phone))}</span></span></button>`).join(""):'<div class="small muted">Ninguém encontrado.</div>'}</div>`:""}
+  <div class="row sp" style="margin:4px 0"><div class="crmpipes">${S.dc.pipes.map(x=>`<button data-crmpipe="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join("")}</div></div>
+  <div class="crmetapas">${p.stages.map(s=>`<button data-crmstage="${s.id}" aria-pressed="${s.id===(st&&st.id)}"><span class="dot" style="background:${esc(s.color||"#888")}"></span>${esc(s.name)}<b>${C[s.id]??"…"}</b></button>`).join("")}</div>
+  <div class="row sp" style="margin-top:6px"><span class="small muted">${st?esc(st.name)+" · "+(L?L.length:"…")+" em andamento":""}</span><span class="row"><button class="ghost sm" data-crm="atualizar">Atualizar</button>${({"Luiz GDS":"luiz","Lia":"lia","PAULO":"paulo"})[p.name]?mais5(({"Luiz GDS":"luiz","Lia":"lia","PAULO":"paulo"})[p.name],"+5 do sistema",L&&L.length<5):""}<button class="pri sm" data-crm="novo">+ Novo cliente</button></span></div>
+  ${S.crmNovo?crmNovoForm(p):""}
+  <div class="crmlista">${L===undefined||L===null?loadingCard("Buscando os clientes…"):L.length?L.map(dcCartao).join(""):'<div class="empty">Nenhum cliente nesta etapa.</div>'}</div>`}
+const fone=t=>{const d=String(t||"").replace(/\D/g,"").replace(/^55/,"");return d.length>=10?`(${d.slice(0,2)}) ${d.slice(2,-4)}-${d.slice(-4)}`:t||""};
+function crmNovoForm(p){dcAtend();const pipe=S.dc.pipes.find(x=>x.id===(S.crmNovoPipe||p.id))||p;
+  return`<div class="card"><div class="row sp"><h3>Novo cliente</h3><button class="ghost sm" data-crm="fechanovo">Cancelar</button></div>
+  <label class="f">Nome<input id="nvNome" placeholder="Nome do cliente"></label><label class="f">WhatsApp<input id="nvTel" type="tel" inputmode="tel" placeholder="(12) 99999-9999"></label>
+  <div class="grid g2"><label class="f">Funil<select id="nvPipe" data-crmnovopipe>${S.dc.pipes.map(x=>`<option value="${x.id}" ${x.id===pipe.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+  <label class="f">Etapa<select id="nvStage">${pipe.stages.map(s=>`<option value="${s.id}" ${s.id===S.crmStage?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label></div>
+  <label class="f">Vendedor<select id="nvAtt">${(S.dc.atend||[]).map(a=>`<option value="${a.userId}">${esc(a.name)}</option>`).join("")}</select></label>
+  <label class="f">Nota (o que ele quer, modelo, valor)<textarea id="nvNota" style="min-height:70px"></textarea></label>
+  <div class="row"><button class="pri" data-crm="criar">Criar e pôr no funil</button></div></div>`}
+// lista de conversas como no WhatsApp; tocar abre a conversa em tela cheia
+const horaCurta=s=>{const d=new Date(s),hj=new Date();const mesmoDia=d.toDateString()===hj.toDateString();const ontem=new Date(hj-864e5).toDateString()===d.toDateString();
+  return mesmoDia?d.toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}):ontem?"ontem":d.toLocaleDateString("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit"})};
+async function dcChat(fresh){const C=S.crmChat;if(!C)return;S.dc.chat=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat:{id:C.id,msgs:null};
+  try{const m=await dcDireto(String(C.id).startsWith("g:")?"op=gmsgs&chat="+encodeURIComponent(C.id):"op=msgs&id="+encodeURIComponent(C.id));if(S.crmChat&&S.crmChat.id===C.id)S.dc.chat.msgs=m.slice().reverse()}catch(e){dcErro(e)}if(!chatPinta())render()}
+// Mensagem nova entra direto na conversa aberta, sem redesenhar a tela (assim chega mesmo com o teclado aberto e o texto digitado fica)
+function chatPinta(){const cb=$("#chatBox"),C=S.crmChat,ch=S.dc.chat;if(!cb||!C||!ch||ch.id!==C.id||!ch.msgs)return false;
+  const n=ch.msgs.length,u=ch.msgs[n-1]||{},env=(S.envios||[]).filter(e=>e.conv===C.id),sig=n+"|"+(u.id||"")+"|"+(u.status||"")+"|"+env.length;
+  if(cb.dataset.sig===sig)return true;
+  const noFim=ch.noFim!==false,nova=n!==ch.vistos;
+  cb.innerHTML=(n?msgsHTML(ch.msgs):'<div class="small muted">Sem mensagens.</div>')+env.map(envioHTML).join("");cb.dataset.sig=sig;
+  wavLiga(cb);cb.querySelectorAll("[data-fotozoom]").forEach(b=>b.onclick=()=>fotoZoom(b.dataset.fotozoom));
+  if(noFim){const fim=()=>{cb.scrollTop=cb.scrollHeight};fim();setTimeout(fim,150);cb.querySelectorAll("img").forEach(x=>x.addEventListener("load",()=>{if(ch.noFim!==false)fim()},{once:true}))}
+  else cb.scrollTop=ch.topo||0;
+  // chegou mensagem do cliente com a conversa aberta: um toque leve, como no WhatsApp
+  if(nova&&ch.vistos!=null&&u.received)tique();
+  ch.vistos=n;return true}
+// Mensagens no estilo WhatsApp: balão com "rabinho" no primeiro de cada sequência, hora e ✓✓ dentro do balão, áudio com ondinhas
+const horaHM=s=>new Date(s).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+const diaChave=s=>new Date(s).toLocaleDateString("en-CA",{timeZone:TZ});
+function diaTxt(s){const k=diaChave(s),h=diaChave(Date.now()),o=diaChave(Date.now()-864e5);return k===h?"Hoje":k===o?"Ontem":new Date(s).toLocaleDateString("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit",year:"numeric"})}
+function tickHTML(m){if(m.received)return"";const st=String(m.status||"").toUpperCase();
+  return/READ|PLAYED/.test(st)?'<span class="tick lido">✓✓</span>':/RECEIV|DELIVER/.test(st)?'<span class="tick">✓✓</span>':'<span class="tick">✓</span>'}
+// ondinhas do áudio: alturas fixas a partir do endereço do arquivo (cada áudio tem o seu desenho)
+function ondas(url){let h=0;for(const c of String(url))h=(h*31+c.charCodeAt(0))>>>0;const b=[];for(let i=0;i<30;i++){h=(h*1103515245+12345)>>>0;const meio=1-Math.abs(i-15)/18;b.push(Math.round(5+((h>>>16)%100)/100*19*meio+3))}return b.map(x=>`<i style="height:${x}px"></i>`).join("")}
+function audioHTML(a,m){const b=ondas(a.url);return`<div class="wav ${m.received?"wrec":"wenv"}" data-src="${esc(a.url)}"><button type="button" class="wavplay" aria-label="Tocar áudio"><svg viewBox="0 0 24 24" class="ip"><path d="M7 4.5v15l12.5-7.5z"/></svg><svg viewBox="0 0 24 24" class="ipa"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg></button>
+  <div class="wavbody"><div class="wavbars"><div class="wb">${b}</div><div class="wb fill">${b}</div></div><span class="wavt">0:00</span></div></div>`}
+function msgHTML(m,cont){const A=m.attachments||[],aud=A.filter(x=>x.type==="AUDIO"),img=A.filter(x=>x.type==="IMAGE"),vid=A.filter(x=>x.type==="VIDEO"),out=A.filter(x=>!["AUDIO","IMAGE","VIDEO"].includes(x.type));
+  return`<div class="msg ${m.received?"rec":"env"}${cont?" cont":""}">${img.map(a=>`<img src="${esc(a.url)}" alt="" loading="lazy" data-fotozoom="${esc(a.url)}">`).join("")}${aud.map(a=>audioHTML(a,m)).join("")}${vid.map(a=>`<video src="${esc(a.url)}" controls playsinline preload="metadata" class="msgvid"></video>`).join("")}${out.map(a=>`<a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.fileName||"anexo")}</a>`).join("")}${m.body==='unknown_message_type'?'<span class="txt msgdesc">💬 figurinha, reação ou mensagem que o WhatsApp não mostra aqui</span>':m.body?`<span class="txt">${esc(m.body).replace(/\n/g,"<br>")}</span>`:""}<span class="hora">${horaHM(m.createdAt)}${tickHTML(m)}</span></div>`}
+// lista com separador de dia ("Hoje", "Ontem", data) e sem rabinho quando a mesma pessoa manda em sequência
+function msgsHTML(M){return M.map((m,i)=>{const p=M[i-1],novoDia=!p||diaChave(p.createdAt)!==diaChave(m.createdAt);
+  return(novoDia?`<div class="diasep"><span>${diaTxt(m.createdAt)}</span></div>`:"")+msgHTML(m,!novoDia&&p&&!!p.received===!!m.received)}).join("")}
+// tocador: um áudio por vez; guarda os players entre as atualizações da conversa
+const wavCache=new Map();let wavAtual=null;
+const tempoTxt2=s=>!isFinite(s)||s<=0?"":Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+function wavLiga(root){(root||document).querySelectorAll(".wav[data-src]").forEach(w=>{const url=w.dataset.src;let au=wavCache.get(url);
+  if(!au){au=new Audio();au.preload="metadata";au.src=url;wavCache.set(url,au);
+    // áudio de WhatsApp (ogg) às vezes não diz a duração: pula para o fim e volta, aí o navegador descobre
+    au.addEventListener("loadedmetadata",()=>{if(!isFinite(au.duration)){au.__medindo=true;au.currentTime=1e7;au.addEventListener("durationchange",function v(){if(isFinite(au.duration)){au.removeEventListener("durationchange",v);au.currentTime=0;au.__medindo=false}})}},{once:true})}
+  const t=w.querySelector(".wavt"),f=w.querySelector(".wb.fill"),mostra=()=>{const d=au.duration;if(f)f.style.width=(d>0&&isFinite(d)?au.currentTime/d*100:0)+"%";if(t)t.textContent=tempoTxt2(au.currentTime>0&&!au.__medindo?au.currentTime:d)||"0:00";w.classList.toggle("tocando",!au.paused)};
+  au.onloadedmetadata=au.ontimeupdate=au.onplay=au.onpause=()=>document.querySelectorAll(`.wav[data-src="${CSS.escape(url)}"]`).forEach(x=>x.__mostra&&x.__mostra());
+  au.onended=()=>{au.currentTime=0;document.querySelectorAll(`.wav[data-src="${CSS.escape(url)}"]`).forEach(x=>x.__mostra&&x.__mostra())};
+  w.__mostra=mostra;mostra();
+  w.querySelector(".wavplay").onclick=e=>{e.stopPropagation();if(!au.paused){au.pause();return}if(wavAtual&&wavAtual!==au)wavAtual.pause();wavAtual=au;au.play().catch(()=>toast("Não consegui tocar este áudio"))};
+  // arrastar/tocar nas ondinhas pula para aquele ponto
+  const bars=w.querySelector(".wavbars");if(bars)bars.onclick=e=>{const r=bars.getBoundingClientRect(),d=au.duration;if(d>0&&isFinite(d)){au.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d;mostra()}}})}
+// papel de parede do chat: desenhos de loja de iPhone na praia (palmeira, sol, iPhone, onda, estrela, coração, balão de conversa)
+const PAPEL="url(\"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='#b8a8ff' stroke-opacity='.11' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>
+<path d='M28 62c0-14 3-26 6-34M34 28c-7-5-16-5-22 0M34 28c6-6 15-7 21-3M34 28c-2-7-8-12-15-13M34 28c4-6 11-9 18-8'/><path d='M14 64h40'/>
+<circle cx='170' cy='34' r='11'/><path d='M170 15v-5M170 58v-5M151 34h-5M194 34h-5M157 21l-3-3M186 50l-3-3M157 47l-3 3M186 18l-3 3'/>
+<rect x='92' y='86' width='30' height='54' rx='7'/><path d='M103 91h8'/><circle cx='107' cy='133' r='2'/>
+<path d='M14 170c10-8 20 8 30 0s20 8 30 0'/><path d='M14 182c10-8 20 8 30 0s20 8 30 0'/>
+<path d='M178 150l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/>
+<path d='M160 108c-4-6-14-4-14 4 0 7 14 14 14 14s14-7 14-14c0-8-10-10-14-4z'/>
+<path d='M44 108h28a6 6 0 016 6v12a6 6 0 01-6 6H56l-8 7v-7h-4a6 6 0 01-6-6v-12a6 6 0 016-6z'/>
+<path d='M120 186c0-9 6-14 12-14 2 0 4 1 6 2 2-1 4-2 6-2 6 0 9 6 9 12 0 10-8 20-14 20-2 0-3-1-5-1s-3 1-5 1c-5 0-9-10-9-18z'/><path d='M139 172c0-4 2-7 6-8'/>
+</svg>`)+"\")";
+document.documentElement.style.setProperty("--papel",PAPEL);
+// Áudio e foto no chat (api/midia → API do DataCrazy). Áudio: toca no microfone, grava, toca em enviar (ou na lixeira).
+const ICO_MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>';
+const ICO_CAM='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.6"/></svg>';
+const ICO_LIXO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>';
+let grav=null;
+const b64De=blob=>new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>erro(r.error);r.readAsDataURL(blob)});
+// Envio com bolha "enviando" na conversa (como o WhatsApp): aparece na hora, mostra a % e some quando a mensagem real chega
+S.envios=[];
+function envioHTML(e){return`<div class="msg env enviando${e.erro?" erro":""}" id="env-${e.id}">${e.tipo==="IMAGE"&&e.prev?`<img src="${e.prev}" alt="">`:e.tipo==="AUDIO"?`<span class="envaud">🎤 Áudio${e.seg?" · "+e.seg+" s":""}</span>`:e.tipo==="VIDEO"?'<span class="envaud">🎥 Vídeo</span>':""}${e.leg?`<span>${esc(e.leg)}</span>`:""}<span class="envst">${e.erro?"⚠️":'<span class="spin"></span>'}<span class="envtx">${esc(e.erro?"Não foi: "+e.erro:e.fase)}</span></span></div>`}
+function envioAtualiza(e){const el=document.getElementById("env-"+e.id);if(!el)return;el.outerHTML=envioHTML(e)}
+function midiaManda(tipo,blob,legenda,extra){const C=S.crmChat;if(!C)return Promise.resolve();
+  const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),conv:C.id,tipo,leg:legenda||"",fase:"Preparando…",prev:extra&&extra.prev,seg:extra&&extra.seg};S.envios.push(e);
+  const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
+  const tira=ms=>setTimeout(()=>{S.envios=S.envios.filter(x=>x!==e);if(e.prev)URL.revokeObjectURL(e.prev);chatPinta()||render()},ms);
+  return b64De(blob).then(b64=>new Promise((ok,erro)=>{const x=new XMLHttpRequest();x.open("POST","/api/midia");x.withCredentials=true;x.setRequestHeader("Content-Type","application/json");x.timeout=90000;
+    x.upload.onprogress=ev=>{if(ev.lengthComputable){e.fase="Enviando "+Math.round(ev.loaded/ev.total*100)+"%";envioAtualiza(e)}};
+    x.upload.onload=()=>{e.fase=tipo==="AUDIO"?"Convertendo e mandando…":"Mandando para o WhatsApp…";envioAtualiza(e)};
+    x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(_){}if(x.status>=200&&x.status<300)ok(j);else erro(new Error((j.error&&j.error.message)||"HTTP "+x.status))};
+    x.onerror=()=>erro(new Error("sem internet"));x.ontimeout=()=>erro(new Error("demorou demais"));
+    x.send(JSON.stringify({conv:C.id,tipo,mime:blob.type,b64,legenda:legenda||""}))}))
+  .then(()=>{e.fase="Enviado ✓";envioAtualiza(e);tique();if(S.dc.chat)S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),2500);tira(4000)})
+  .catch(err=>{e.erro=err.message;envioAtualiza(e);toast("Não foi: "+err.message);tira(10000)})}
+function gravBarra(on){const box=$(".crmenvia");if(!box)return;box.classList.toggle("gravando",on);const t=$("#gravTempo");if(t)t.textContent="0:00"}
+// microfone: pede permissão uma vez e reaproveita. No app da tela de início o iPhone não guarda a permissão:
+// cada vez que o microfone é desligado ele pergunta de novo. Por isso fica ligado o resto do dia (desliga 2 h depois do último áudio).
+let micStream=null,micSolta=null;
+async function pegaMic(){if(micStream&&micStream.getAudioTracks().some(t=>t.readyState==="live")){micStream.getAudioTracks().forEach(t=>{t.enabled=true});return micStream}micStream=await navigator.mediaDevices.getUserMedia({audio:true});return micStream}
+function micDesliga(){clearTimeout(micSolta);if(micStream&&!grav){micStream.getTracks().forEach(t=>t.stop());micStream=null}}
+function micLibera(){clearTimeout(micSolta);micSolta=setTimeout(micDesliga,2*3600000)}
+async function gravInicia(){if(grav)return;
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast("Este aparelho não grava áudio pelo app");return}
+  let stream;try{stream=await pegaMic()}catch(_){toast("Libere o microfone: Ajustes → Apps → Safari → Microfone → Permitir");return}
+  clearTimeout(micSolta);
+  const tipo=["audio/mp4","audio/ogg;codecs=opus","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+  const rec=new MediaRecorder(stream,tipo?{mimeType:tipo,audioBitsPerSecond:48000}:{audioBitsPerSecond:48000}),partes=[];
+  grav={rec,stream,partes,ini:Date.now(),cancela:false};
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)partes.push(e.data)};
+  rec.onstop=()=>{const g=grav;grav=null;micLibera();clearInterval(g.tick);gravBarra(false);
+    if(g.cancela)return;const seg=(Date.now()-g.ini)/1000;if(seg<1){toast("Áudio curto demais");return}
+    const blob=new Blob(partes,{type:(rec.mimeType||tipo||"audio/mp4").split(";")[0]});
+    midiaManda("AUDIO",blob,"",{seg:Math.round(seg)})};
+  rec.start(500);gravBarra(true);tique();
+  grav.tick=setInterval(()=>{if(!grav)return;const s=Math.floor((Date.now()-grav.ini)/1000),t=$("#gravTempo");if(t)t.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(s>=180)gravPara(false)},250)}
+function gravPara(cancela){if(!grav)return;grav.cancela=!!cancela;try{grav.rec.stop()}catch(_){}}
+// foto: diminui para no máximo 1600 px antes de mandar (fica leve e rápida)
+function fotoReduz(file){return new Promise((ok,erro)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");
+  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):erro(new Error("não deu para ler a foto")),"image/jpeg",.82)};img.onerror=()=>erro(new Error("não deu para abrir a foto"));img.src=u})}
+async function fotoEscolhida(file){if(!file)return;let blob;try{blob=await fotoReduz(file)}catch(e){toast(e.message);return}
+  const u=URL.createObjectURL(blob),o=document.createElement("div");o.className="vdmodal";
+  o.innerHTML=`<div class="vdmbox"><div class="row sp" style="margin-bottom:8px"><b>Mandar foto para ${esc(S.crmChat?S.crmChat.nome:"o cliente")}</b><button type="button" class="ghost sm" data-fecha>Cancelar</button></div>
+   <img src="${u}" alt="" style="width:100%;max-height:52dvh;object-fit:contain;border-radius:14px;background:#000">
+   <input data-leg placeholder="Legenda (opcional)" style="width:100%;box-sizing:border-box;margin-top:10px" autocomplete="off">
+   <button type="button" class="pri" data-manda style="width:100%;margin-top:10px">Enviar foto</button></div>`;
+  document.body.appendChild(o);
+  o.onclick=e=>{if(e.target===o||e.target.closest("[data-fecha]")){o.remove();URL.revokeObjectURL(u)}};
+  o.querySelector("[data-manda]").onclick=()=>{const leg=o.querySelector("[data-leg]").value.trim();o.remove();midiaManda("IMAGE",blob,leg,{prev:u})}}
+// vídeo: sobe o original direto do iPhone para o Vercel Blob (é grande demais para passar pelo servidor);
+// depois o servidor diminui para caber no WhatsApp (até ~14 MB) e manda na conversa
+function videoEscolhido(file){if(!file)return;if(file.size>300*1024*1024){toast("Vídeo grande demais (máx. 300 MB)");return}
+  const u=URL.createObjectURL(file),o=document.createElement("div");o.className="vdmodal";
+  o.innerHTML=`<div class="vdmbox"><div class="row sp" style="margin-bottom:8px"><b>Mandar vídeo para ${esc(S.crmChat?S.crmChat.nome:"o cliente")}</b><button type="button" class="ghost sm" data-fecha>Cancelar</button></div>
+   <video src="${u}" controls playsinline style="width:100%;max-height:52dvh;border-radius:14px;background:#000"></video>
+   <div class="small muted" style="margin-top:6px">${(file.size/1048576).toFixed(1).replace(".",",")} MB · o app diminui para caber no WhatsApp</div>
+   <input data-leg placeholder="Legenda (opcional)" style="width:100%;box-sizing:border-box;margin-top:10px" autocomplete="off">
+   <button type="button" class="pri" data-manda style="width:100%;margin-top:10px">Enviar vídeo</button></div>`;
+  document.body.appendChild(o);
+  o.onclick=e=>{if(e.target===o||e.target.closest("[data-fecha]")){o.remove();URL.revokeObjectURL(u)}};
+  o.querySelector("[data-manda]").onclick=()=>{const leg=o.querySelector("[data-leg]").value.trim();o.remove();URL.revokeObjectURL(u);videoManda(file,leg)}}
+let blobCli=null;
+async function videoManda(file,legenda){const C=S.crmChat;if(!C)return;
+  const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),conv:C.id,tipo:"VIDEO",leg:legenda||"",fase:"Preparando…"};S.envios.push(e);
+  const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
+  const tira=ms=>setTimeout(()=>{S.envios=S.envios.filter(x=>x!==e);chatPinta()||render()},ms);
+  try{blobCli=blobCli||await import("https://esm.sh/@vercel/blob@2.8.2/client");
+    const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
+    const up=await blobCli.upload("chat/original."+ext,file,{access:"public",handleUploadUrl:"/api/midia?op=blob",contentType:file.type||"video/mp4",multipart:file.size>15*1024*1024,
+      onUploadProgress:p=>{e.fase="Enviando "+Math.round(p.percentage||0)+"%";envioAtualiza(e)}});
+    e.fase="Diminuindo e mandando para o WhatsApp…";envioAtualiza(e);
+    const r=await fetch("/api/midia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:"VIDEO",conv:C.id,url:up.url,legenda:legenda||""})}),j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
+    e.fase="Enviado ✓";envioAtualiza(e);tique();if(S.dc.chat)S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),2500);tira(4000)}
+  catch(err){e.erro=String(err.message||err).replace(/^Vercel Blob: /,"");envioAtualiza(e);toast("Não foi: "+e.erro);tira(10000)}}
+function tecladoAjusta(){const vv=window.visualViewport||{height:innerHeight,offsetTop:0},a=document.activeElement;
+  const k=Math.max(0,innerHeight-vv.height-vv.offsetTop),ativo=!!(a&&a.id==="chatMsg");
+  document.body.classList.toggle("teclado",ativo);document.documentElement.style.setProperty("--tecl",(ativo?k:0)+"px");
+  if(ativo){const cb=$("#chatBox");if(cb&&S.dc.chat&&S.dc.chat.noFim!==false)cb.scrollTop=cb.scrollHeight}}
+if(window.visualViewport){visualViewport.addEventListener("resize",tecladoAjusta);visualViewport.addEventListener("scroll",tecladoAjusta)}
+document.addEventListener("focusin",()=>setTimeout(tecladoAjusta,60));document.addEventListener("focusout",()=>setTimeout(tecladoAjusta,120));
+function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#chatMsg"),fi=$("#chatFoto");
+  const troca=()=>box.classList.toggle("temtexto",!!(ta&&ta.value.trim()));if(ta){ta.addEventListener("input",troca);troca()}
+  const mic=$("#chatMic");if(mic)mic.onclick=()=>grav?gravPara(false):gravInicia();
+  const lx=$("#gravCancela");if(lx)lx.onclick=()=>gravPara(true);
+  const cam=$("#chatCam");if(cam&&fi){cam.onclick=()=>fi.click();fi.onchange=()=>{const f=fi.files&&fi.files[0];fi.value="";if(f&&/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f)}}
+  if(grav)box.classList.add("gravando")}
+function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
+  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button><button type="button" class="chatquem" ${C.lead||C.tel?'data-crm="chatficha"':""}>${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":C.lead||C.tel?"toque para ver o contato":esc(C.quem||"")}</small></span></button></div>
+  <div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
+  <div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+// Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
+S.crmConvF="todas";S.crmConvQ="";
+async function dcOrigens(){if(S.dc._org||(S.dc.orgAt&&Date.now()-S.dc.orgAt<120000))return;S.dc._org=true;try{S.dc.origens=await dcDireto("op=origens");S.dc.orgAt=Date.now();const el=$("#convLista");if(el&&S.dc.conv){el.innerHTML=convListaHTML();ligaConvItens(el)}}catch(_){}S.dc._org=false}
+const convOrigem=c=>{const o=(S.dc.origens||{})[String(c.contactId||"").replace(/\D/g,"").slice(-8)];return o&&String(c.contactId||"").replace(/\D/g,"").length>=8?o:null};
+async function dcConv(fresh){dcOrigens();if(S.dc._conv)return;S.dc._conv=true;const st=S.crmConvF==="esperando"?"waiting":"all",q=S.crmConvQ.trim(),chave=st+"|"+q;
+  try{const [r,g]=await Promise.all([dcDireto("op=convs&take=50&status="+st+(q?"&q="+encodeURIComponent(q):"")),st==="all"?dcDireto("op=grupos"+(q?"&q="+encodeURIComponent(q):"")).catch(()=>({data:[]})):Promise.resolve({data:[]})]);if(chave===(S.crmConvF==="esperando"?"waiting":"all")+"|"+S.crmConvQ.trim()){const ant=S.dc.conv&&S.dc.conv.chave===chave&&!fresh?S.dc.conv:null,dc0=r.data||[],extra=ant?ant.lista.filter(c=>!c.grupo&&!dc0.some(x=>x.id===c.id)&&ant.skip>50):[];S.dc.conv={chave,lista:convOrdena(dc0.concat(extra,g.data||[])),total:r.count||0,skip:ant&&ant.skip>50?ant.skip:50,fim:dc0.length<50}}S.dc.convAt=Date.now()}catch(e){dcErro(e)}
+  S.dc._conv=false;convAtualizaLista()||render()}
+// só quem espera resposta (tela Equipe)
+async function dcEspera(){if(S.dc._esp)return;S.dc._esp=true;try{const r=await dcDireto("op=convs&take=60&status=waiting");S.dc.esp=r.data||[]}catch(e){dcErro(e)}S.dc._esp=false;render()}
+function convItem(c){const min=Math.round((Date.now()-Date.parse(c.lastMessageDate))/60000),t=min<60?min+" min":min<1440?Math.round(min/60)+" h":Math.round(min/1440)+" d";
+  const nome=(c.grupo?"👥 ":"")+(c.contactName||c.name||fone(c.contactId)),quem=c.grupo?"Grupo do WhatsApp":(c.attendants||[]).map(a=>a.name).filter(Boolean).join(", "),nl=c.grupo?0:(S.dc.naoLidas||{})[c.id]??(c.waiting||c.lastFromClient&&c.waiting!==false?1:0);
+  return`<button class="convitem" data-chat="${esc(c.id)}" data-lead="${esc(c.leadId||"")}" data-tel="${esc(c.contactId||"")}" data-nome="${esc(nome)}" data-quem="${esc(quem)}" data-foto="${esc(c.foto||"")}">${avatar(nome,c.foto,"sm")}
+   <span class="convtx"><span class="convl1"><b>${esc(nome)}</b><small class="${nl?"c-good":"muted"}">${horaCurta(c.lastMessageDate)}</small></span>
+   <span class="convl2"><span class="crmprev">${c.lastFromClient?"":"✓ "}${esc(String(c.lastMessageBody||"🎤 áudio / anexo").slice(0,90))}</span>${nl?`<span class="wabadge">${nl}</span>`:""}</span>
+   ${(()=>{const o=c.grupo?null:convOrigem(c);return o?`<span class="convorg${o.g?" g":""}" title="${esc(o.n)}${o.d?" · desde "+esc(o.d):""}">📣 ${esc(o.n.replace(" (o Meta não informou qual)","").slice(0,48))}</span>`:""})()}<small class="muted">${esc(quem||"sem vendedor")}${nl?` · <span class="${min>15?"c-bad":""}">esperando há ${t}</span>`:""}</small></span></button>`}
+const convOrdena=L=>L.slice().sort((a,b)=>Date.parse(b.lastMessageDate||0)-Date.parse(a.lastMessageDate||0));
+async function dcConvMais(btn){const C=S.dc.conv;if(!C||C.fim||S.dc._mais)return;S.dc._mais=true;if(btn){btn.disabled=true;btn.textContent="Buscando…"}const st=S.crmConvF==="esperando"?"waiting":"all",q=S.crmConvQ.trim();
+  try{const r=await dcDireto("op=convs&take=50&skip="+C.skip+"&status="+st+(q?"&q="+encodeURIComponent(q):""));const L=(r.data||[]).filter(c=>!C.lista.some(x=>x.id===c.id));C.lista=convOrdena(C.lista.concat(L));C.skip+=50;C.fim=(r.data||[]).length<50}catch(e){dcErro(e)}S.dc._mais=false;const el=$("#convLista");if(el){el.innerHTML=convListaHTML();ligaConvItens(el)}else render()}
+function convListaHTML(){const C=S.dc.conv;const q=S.crmConvQ.trim();
+  return C.lista.length?C.lista.map(convItem).join("")+(C.fim?`<div class="small muted" style="text-align:center;padding:10px">Essas são todas as conversas.</div>`:`<button type="button" class="ghost" data-convmais style="width:100%;margin-top:8px">Carregar mais conversas (dias anteriores)</button>`):`<div class="empty">${q?"Ninguém encontrado com “"+esc(q)+"”.":S.crmConvF==="esperando"?"Ninguém esperando resposta agora. 👏":"Nenhuma conversa."}</div>`}
+// troca só a lista (a busca continua com o teclado aberto)
+function convAtualizaLista(){const el=$("#convLista"),bx=$("#convBusca");if(!el||!S.dc.conv||document.activeElement!==bx)return false;el.innerHTML=convListaHTML();ligaConvItens(el);return true}
+function ligaConvItens(root){root.querySelectorAll("[data-convmais]").forEach(b=>b.onclick=()=>dcConvMais(b));root.querySelectorAll(".convitem[data-chat]").forEach(b=>b.onclick=()=>{abreChat({id:b.dataset.chat,lead:b.dataset.lead||null,tel:b.dataset.tel||"",nome:b.dataset.nome,quem:b.dataset.quem,foto:b.dataset.foto||""})})}
+function crmConversas(){const C=S.dc.conv,chave=(S.crmConvF==="esperando"?"waiting":"all")+"|"+S.crmConvQ.trim();if(!C||C.chave!==chave)dcConv();
+  const esp=C&&C.chave===chave?C.lista.filter(c=>c.waiting).length:null;
+  return`<div class="convbusca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="convBusca" type="search" placeholder="Buscar nome ou telefone" value="${esc(S.crmConvQ)}" autocomplete="off" enterkeyhint="search"></div>
+  ${lseg("convf",[["todas","Todas"],["esperando","Esperando"+(S.crmConvF==="esperando"&&C&&C.chave===chave?" ("+C.lista.length+")":esp?" ("+esp+"+)":"")]],S.crmConvF,"data-convf")}
+  <div class="row sp" style="margin:4px 2px 6px"><span class="small muted">${C&&C.chave===chave?"Atualizado "+ago(S.dc.convAt):"Buscando…"}</span><button class="ghost sm" data-crm="convatualiza">Atualizar</button></div>
+  <div class="crmlista" id="convLista">${C&&C.chave===chave?convListaHTML():loadingCard("Buscando as conversas…")}</div>`}
+function crmEquipe(){if(!S.dc.pipes){dcPipes();return loadingCard("Abrindo os funis…")}if(!S.dc.esp)dcEspera();
+  const meus=[["Luiz GDS","Luiz GDS"],["Lia","Lia"],["PAULO","Paulo Cesar"]];
+  return meus.map(([pn,an])=>{const p=S.dc.pipes.find(x=>x.name===pn);if(!p)return"";dcCounts(p);const C=S.dc.counts[p.id]||{};
+    const esp=(S.dc.esp||[]).filter(c=>(c.attendants||[]).some(a=>a.name===an));const tot=p.stages.reduce((s,x)=>s+(+C[x.id]||0),0);
+    return`<div class="card"><div class="row sp"><h3>${esc(an==="Paulo Cesar"?"Paulo":an==="Lia"?"Lívia":"Luiz")} <small>funil ${esc(pn)}</small></h3><span class="chip ${esp.length?"c-bad":"c-good"}">${esp.length} esperando</span></div>
+     ${p.stages.map(s=>`<button class="crmeqlin" data-crmpipe="${p.id}" data-crmstagego="${s.id}"><span><span class="dot" style="background:${esc(s.color||"#888")}"></span>${esc(s.name)}</span><b>${C[s.id]??"…"}</b></button>`).join("")}
+     <div class="small muted" style="margin-top:6px">${tot} clientes no funil${esp.length?" · mais antigo esperando: "+esc(esp[esp.length-1].contactName||"")+"":""}</div></div>`}).join("")}
+function crmFicha(){const id=S.crmLead,F=S.dc.lead[id]||{};const l=F.lead;if(!S.dc.pipes)dcPipes();if(!(S.dc.atend||[]).length)dcAtend();
+  const topo=`<div class="row sp" style="margin-bottom:6px"><button class="ghost sm" data-crm="voltar">‹ Voltar</button><button class="ghost sm" data-crm="fichaatualiza">Atualizar</button></div>`;
+  if(!l)return topo+(F.carregando?loadingCard("Abrindo a ficha…"):srcErr(S.dc.erro||"Não consegui abrir este cliente."));
+  const tel=String(l.phone||"").replace(/\D/g,"");const nomeUp=String(l.name||"").toUpperCase().trim();
+  const compras=nomeUp.length>4?(S.vendas||[]).filter(r=>r.st==="concluido"&&!r.brinde&&String(r.cliente||"").toUpperCase().trim()===nomeUp):[];
+  const porVenda={};compras.forEach(r=>{const v=porVenda[r.vid]||(porVenda[r.vid]={dia:r.dia,itens:[],total:0});v.itens.push(r.nome+(r.gb?" "+r.gb:""));v.total+=r.total});
+  const pipeDe=b=>(S.dc.pipes||[]).find(p=>p.id===(b.pipelineId||pipeDoStage(b.stageId)));
+  const foto=(S.fichaFoto&&S.fichaFoto.lead===id&&S.fichaFoto.url)||l.image||"";
+  return topo+`<div class="card crmtopo">${foto?`<button type="button" class="fichafoto" data-fotozoom="${esc(foto)}">${avatar(l.name,foto,"grande")}</button>`:`<div class="crmavatar">${esc((l.name||"?").trim().charAt(0).toUpperCase())}</div>`}<div style="flex:1;min-width:0"><h2 style="font-size:1.3rem!important;margin:0">${esc(l.name||"Sem nome")}</h2>
+   <div class="small muted">${esc(fone(l.phone))}${l.attendant?" · "+esc(l.attendant.name):""}</div>${F.origem?`<div class="small qorig" style="margin-top:4px">📣 Veio de: <b>${esc(F.origem.nome)}</b>${F.origem.dia?" · "+fdate(F.origem.dia):""}</div>`:""}</div></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn pri sm" href="https://wa.me/${tel}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sm" href="tel:+${tel}">Ligar</a>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px;margin:0">Vendedor <select data-crmlatt="${esc(l.id)}">${(S.dc.atend||[]).map(a=>`<option value="${a.userId}" ${l.attendant&&l.attendant.userId===a.userId?"selected":""}>${esc(a.name)}</option>`).join("")}${l.attendant?"":'<option selected value="">—</option>'}</select></label></div>
+  <div class="card"><h3>Negócios</h3>${(F.biz||[]).length?F.biz.map(b=>{const p=pipeDe(b),ab=b.status==="in_process";return`<div class="item">
+    <div class="row sp"><b>${dcNomeEtapa(b)}</b><span class="chip ${ab?"c-mut":b.status==="won"?"c-good":"c-bad"}">${ab?"em andamento":b.status==="won"?"ganho":"perdido"}</span></div>
+    ${ab&&p?`<div class="grid g2" style="margin-top:6px"><label class="f">Etapa<select data-crmmove="${b.id}">${p.stages.map(s=>`<option value="${s.id}" ${s.id===b.stageId?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
+     <label class="f">Valor (R$)<span class="row" style="gap:6px"><input id="crmTot${b.id}" type="number" inputmode="decimal" value="${+b.total||""}" style="flex:1;min-width:0"><button class="sm" data-crmtotal="${b.id}">OK</button></span></label></div>
+     <label class="f">Vendedor do negócio<select data-crmbatt="${b.id}">${(S.dc.atend||[]).map(a=>`<option value="${a.userId}" ${b.attendantName===a.name?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label>
+     ${S.crmPerder===b.id?`<div class="item" style="margin-top:6px"><label class="f">Motivo da perda<select id="crmMotivo">${(S.dc.perdas||[]).map(m=>`<option value="${m.id}" data-just="${m.requiredJustification?1:0}">${esc(m.name)}</option>`).join("")}</select></label><label class="f">Explicação (se pedir)<input id="crmJust" placeholder="Ex: achou mais barato"></label><div class="row"><button class="sm" data-crm="cancelaperda">Cancelar</button><button class="pri sm" data-crmlostok="${b.id}">Confirmar perdido</button></div></div>`
+      :`<div class="row" style="margin-top:6px"><button class="pri sm" data-crmwon="${b.id}">✓ Ganhou</button><button class="sm" data-crmlost="${b.id}">✕ Perdeu</button></div>`}`:""}
+    </div>`}).join(""):'<div class="small muted">Nenhum negócio. Use o funil para criar.</div>'}
+   ${S.dc.pipes?`<div class="row" style="margin-top:8px;gap:6px"><select id="crmNovoNeg" style="flex:1;min-width:0">${S.dc.pipes.map(p=>p.stages.slice(0,1).map(s=>`<option value="${s.id}">${esc(p.name)} → ${esc(s.name)}</option>`).join("")).join("")}</select><button class="sm" data-crm="novonegocio">+ Negócio</button></div>`:""}</div>
+  <div class="card"><div class="row sp"><h3>Notas</h3><button class="pri sm" data-crm="salvanotas">Salvar</button></div><textarea id="crmNotas" style="min-height:120px">${esc(l.notes||"")}</textarea></div>
+  <div class="card"><h3>Conversa no WhatsApp ${F.conv?`<small>${esc((F.conv.attendants||[]).map(a=>a.name).filter(Boolean).join(", "))}</small>`:""}</h3>
+   <div class="crmchat">${(F.msgs||[]).length?F.msgs.map(m=>`<div class="msg ${m.received?"rec":"env"}">${esc(m.body||"").replace(/\n/g,"<br>")}${(m.attachments||[]).map(a=>a.type==="AUDIO"?`<audio controls preload="metadata" src="${esc(a.url)}"></audio>`:a.type==="IMAGE"?`<img src="${esc(a.url)}" alt="" loading="lazy">`:`<a href="${esc(a.url)}" target="_blank" rel="noopener">📎 anexo</a>`).join("")}<span class="hora">${new Date(m.createdAt).toLocaleString("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span></div>`).join(""):'<div class="small muted">'+(F.conv?"Sem mensagens.":"Ainda não tem conversa com este cliente.")+"</div>"}</div>
+   <div class="crmenvia"><textarea id="crmMsg" placeholder="Escrever para o cliente…" rows="2"></textarea><button class="pri" data-crm="enviar">Enviar</button></div>
+   <div class="small muted">A mensagem sai pelo WhatsApp da loja, como se fosse pelo DataCrazy.</div></div>
+  ${Object.keys(porVenda).length?`<div class="card"><h3>Compras na loja</h3>${Object.values(porVenda).sort((a,b)=>a.dia<b.dia?1:-1).slice(0,6).map(v=>`<div class="item"><div class="row sp"><b>${fdate(v.dia)}</b><span class="mono">${brl(v.total)}</span></div><span class="small">${esc(v.itens.join(" + "))}</span></div>`).join("")}</div>`:""}`}
+// Abas de vidro com a bolha que desliza até a escolhida (efeito gota, igual à barra de baixo)
+S.lsegPos={};
+function lseg(key,itens,atual,attr){return`<div class="lseg" data-lseg="${key}" style="--n:${itens.length}"><span class="lsegb" aria-hidden="true"></span>${itens.map(([k,n])=>`<button type="button" ${attr}="${k}" aria-pressed="${k===atual}">${n}</button>`).join("")}</div>`}
+// a gota: sai esticando na direção do movimento, afina no meio do caminho e chega com um quique
+function gotaAnda(el,de,para,y){if(!el.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;const d=Math.abs(para-de),dir=Math.sign(para-de),s=Math.min(.6,d/240),Y=y||"0px";
+  el.classList.add("andando");
+  const a=el.animate([{transform:`translate(${de}px,${Y}) scale(1,1)`},
+    {transform:`translate(${de+dir*7}px,${Y}) scale(${1+s*.5},${1-s*.24})`,offset:.15},
+    {transform:`translate(${(de+para)/2}px,${Y}) scale(${1+s*1.05},${1-s*.4})`,offset:.47},
+    {transform:`translate(${para+dir*10}px,${Y}) scale(.86,1.14)`,offset:.74},
+    {transform:`translate(${para-dir*4}px,${Y}) scale(1.06,.94)`,offset:.88},
+    {transform:`translate(${para+dir*1}px,${Y}) scale(.99,1.01)`,offset:.95},
+    {transform:`translate(${para}px,${Y}) scale(1,1)`}],{duration:Math.min(760,480+d*.7),easing:"cubic-bezier(.35,0,.2,1)"});
+  a.onfinish=a.oncancel=()=>el.classList.remove("andando")}
+function lsegLiga(){document.querySelectorAll("#main .lseg").forEach(g=>{const b=g.querySelector('button[aria-pressed="true"]'),bo=g.querySelector(".lsegb");if(!b||!bo)return;
+  const x=b.offsetLeft,w=b.offsetWidth,k=g.dataset.lseg,ant=S.lsegPos[k];bo.style.width=w+"px";bo.style.transform=`translate(${x}px,0px)`;
+  if(ant&&Math.abs(ant.x-x)>1)gotaAnda(bo,ant.x,x);S.lsegPos[k]={x,w}})}
+// botões "+5 clientes" (automação do CRM: já vem com quem o atendente vendeu primeiro)
+const mais5=(quem,txt,forte)=>`<button class="${forte?"pri ":""}sm mais5" data-ca="reativar:${quem}" ${S.caRodando?"disabled":""}>${txt||"+5 clientes"}</button>`;
+// foto de perfil do WhatsApp (quando o cliente tem); sem foto, ou se não carregar, fica a inicial
+const avatar=(nome,foto,cls)=>`<span class="crmavatar ${cls||""}">${esc(String(nome||"?").trim().charAt(0).toUpperCase())}${foto?`<img src="${esc(foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
+function fotoZoom(url){if(!url)return;const o=document.createElement("div");o.className="vdmodal fotozoom";o.innerHTML=`<img src="${esc(url)}" alt="">`;o.onclick=()=>o.remove();document.body.appendChild(o)}
+// Tempo real (como o WhatsApp): a cada 5 s pergunta ao servidor só "o que mudou" (1 leitura leve, guardada 4 s);
+// se a conversa aberta ou a lista mudou, busca de novo só ela.
+S.pulso={};
+async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="visible"||S._pulso)return;S._pulso=true;
+  try{const r=await fetch("/api/dc?op=pulso",{credentials:"same-origin"});if(!r.ok)return;const j=await r.json(),novo={};(j.l||[]).forEach(x=>novo[x.id]=x.u);
+    const ant=S.pulso;S.pulso=novo;if(!Object.keys(ant).length)return;
+    const mudou=Object.keys(novo).filter(id=>ant[id]!==novo[id]);if(!mudou.length)return;
+    if(S.crmChat&&mudou.includes(S.crmChat.id))dcChat(true);
+    else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas")dcConv(true);
+    else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
+  catch(_){}finally{S._pulso=false}}
+setInterval(crmPulso,5000);
+/* ---- CRM · Hoje: conversas do dia por atendente (calculado no servidor: api/conversas) ---- */
+async function dcHoje(fresh){if(S.dc._hoje)return;S.dc._hoje=true;
+  try{const r=await fetch("/api/conversas"+(fresh?"?fresh=1":""),{credentials:"same-origin"});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
+    S.dc.hoje=j;S.dc.hojeErr=null;S.dc.naoLidas=Object.fromEntries(j.conversas.map(c=>[c.id,c.naoLidas]))}
+  catch(e){S.dc.hojeErr=e.message||String(e)}
+  S.dc._hoje=false;crmBadge();render()}
+// bolinha verde no ícone do CRM (quantas conversas esperando resposta), como no WhatsApp
+function crmBadge(){const a=document.querySelector('#tabbar [data-k="crm"]');if(!a)return;const n=S.dc&&S.dc.hoje?S.dc.hoje.tot.esperando:0;
+  let b=a.querySelector(".tabbadge");if(!n){if(b)b.remove();return}if(!b){b=document.createElement("b");b.className="tabbadge";a.appendChild(b)}b.textContent=n>99?"99+":n}
+const tempoTxt=min=>min<60?min+" min":min<1440?Math.round(min/60)+" h":Math.round(min/1440)+" d";
+function convLinha(c){const quem=c.atend.map(k=>({paulo:"Paulo",lia:"Lívia",luiz:"Luiz",sem:"sem atendente"})[k]).join(", ");
+  return`<button class="convitem" data-chat="${esc(c.id)}" data-lead="${esc(c.leadId||"")}" data-tel="${esc(c.tel||"")}" data-nome="${esc(c.nome)}" data-quem="${esc(quem)}" data-foto="${esc(c.foto||"")}">${avatar(c.nome,c.foto,"sm")}
+   <span class="convtx"><span class="convl1"><b>${esc(c.nome)}</b><small class="${c.naoLidas?"c-good":"muted"}">${horaCurta(c.ultimaEm)}</small></span>
+   <span class="convl2"><span class="crmprev">${c.ultimaDe==="loja"?"✓ ":""}${esc(c.ultima||"")}</span>${c.naoLidas?`<span class="wabadge">${c.naoLidas}</span>`:""}</span>
+   <span class="convtags">${c.env?`<span class="chip ${c.respondeu?"c-good":"c-mut"}">${c.respondeu?"respondeu":"sem resposta"}</span>`:`<span class="chip">cliente chamou</span>`}${c.alertas.map(t=>`<span class="chip c-bad">${esc(t)}</span>`).join("")}</span></span></button>`}
+function crmHoje(){const H=S.dc.hoje;if(!H){dcHoje();return S.dc.hojeErr?`<div class="alert warn"><span class="ic">!</span><div><b>Conversas indisponíveis agora</b>${esc(S.dc.hojeErr)}</div></div>`:loadingCard("Lendo as conversas de hoje no DataCrazy…")}
+  const T=H.tot,taxa=T.chamou?T.responderam/T.chamou:NaN,maxH=Math.max(1,...H.horas.map(h=>Math.max(h.env,h.rec))),agoraH=+new Date().toLocaleString("en-US",{timeZone:TZ,hour:"numeric",hour12:false})%24;
+  const sel=S.crmPessoa,ordem=["paulo","lia","luiz","sem"].filter(k=>H.pessoas[k]);
+  const pessoa=k=>{const p=H.pessoas[k],tx=p.chamou?p.responderam/p.chamou:NaN,aberta=sel===k,C=H.conversas.filter(c=>c.atend.includes(k)),AT=C.filter(c=>c.alertas.length);
+    return`<div class="card crmpes${aberta?" aberta":""}"><button class="crmpesbtn" data-crmpessoa="${k}"><span class="crmavatar">${esc(p.nome.charAt(0))}</span>
+      <span class="crmpesq"><b>${esc(p.nome)}</b><small>${p.chamou} chamados · ${p.responderam} responderam${isFinite(tx)?" ("+pct(tx,0)+")":""}${p.tempoMedio!==null?" · responde em "+Math.round(p.tempoMedio)+" min":""}</small></span>
+      <span class="crmpesn">${p.esperando?`<span class="wabadge">${p.esperando}</span>`:""}${p.alertas?`<span class="chip c-bad">${p.alertas} atenção</span>`:""}<span class="seta">${aberta?"▴":"▾"}</span></span></button>
+     ${aberta?`<div class="crmpesdet">
+      <div class="grid kpi3">${kpi("Conversas",num(p.conversas),p.enviadas+" msgs enviadas")}${kpi("Responderam",num(p.responderam),isFinite(tx)?pct(tx,0)+" dos chamados":"ninguém chamado",isFinite(tx)&&tx<.3?"bad":"good")}${kpi("Esperando",num(p.esperando),p.esperando?"responder agora":"fila zerada",p.esperando?"bad":"good")}</div>
+      <h3 style="margin-top:12px">Pontos de atenção</h3>${AT.length?AT.map(c=>`<div class="crmat"><b>${esc(c.nome)}</b>${c.alertas.map(t=>`<span>• ${esc(t)}</span>`).join("")}</div>`).join(""):'<div class="small muted">Nada pedindo atenção agora. 👏</div>'}
+      <h3 style="margin-top:12px">Pontos a melhorar</h3>${p.melhorar.length?p.melhorar.map(t=>`<div class="crmmel">→ ${esc(t)}</div>`).join(""):'<div class="small muted">Tudo em dia hoje. 👏</div>'}
+      ${k!=="sem"?`<div class="mais5box"><div class="row sp" style="gap:8px"><span class="small">${p.chamou<10?"<b>Poucos clientes chamados hoje.</b> ":""}Mais clientes no funil ${k==="lia"?"dela":"dele"}, já com o que oferecer.</span>${mais5(k,"+5 para "+p.nome,p.chamou<10)}</div></div>`:""}
+      <h3 style="margin-top:12px">Pessoas com quem conversou hoje <small>${C.length}</small></h3>
+      <div class="crmlista">${C.map(convLinha).join("")||'<div class="small muted">Nenhuma conversa hoje.</div>'}</div></div>`:""}</div>`};
+  return`<div class="card"><div class="row sp"><h3>Conversas de hoje</h3><button class="ghost sm" data-crm="hojeatualiza">Atualizar</button></div>
+   <div class="grid kpi3">${kpi("Chamados",num(T.chamou),"clientes que a loja chamou")}${kpi("Responderam",num(T.responderam),isFinite(taxa)?pct(taxa,0)+" dos chamados":"—",isFinite(taxa)&&taxa<.3?"bad":"good")}${kpi("Esperando",num(T.esperando),T.esperando?"cliente sem resposta":"fila zerada",T.esperando?"bad":"good")}</div>
+   <h3 style="margin-top:12px">Andamento do dia <small>mensagens por hora</small></h3>
+   <div class="crmgraf">${H.horas.map(h=>`<div class="crmgh${h.h===agoraH?" agora":""}"><div class="crmgb"><span class="env" style="height:${h.env/maxH*100}%"></span><span class="rec" style="height:${h.rec/maxH*100}%"></span></div><small>${h.h}</small></div>`).join("")}</div>
+   <div class="row small" style="gap:14px;margin-top:6px"><span><span class="dot" style="background:#22d39a"></span> loja mandou</span><span><span class="dot" style="background:#9b7bff"></span> clientes mandaram</span><span class="muted" style="margin-left:auto">atualizado ${ago(Date.parse(H.em))}</span></div>
+   ${T.esperando?`<div class="mais5box"><div class="small"><b>${num(T.esperando)} cliente${T.esperando>1?"s":""} esperando resposta.</b> Responda todos antes de chamar gente nova: os botões para chamar mais clientes voltam quando a fila zerar.</div></div>`:`<div class="mais5box"><div class="small"><b>${T.esperando?"Responda quem espera primeiro. Depois, chame mais gente:":"Fila zerada 👏 Hora de chamar mais clientes:"}</b> quem já comprou na loja, começando pelos clientes que cada um vendeu.</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${mais5("luiz","+5 Luiz",!T.esperando)}${mais5("lia","+5 Lívia",!T.esperando)}${mais5("paulo","+5 Paulo",!T.esperando)}<button class="sm mais5" data-ca="acessorio:" ${S.caRodando?"disabled":""}>+5 acessório → troca</button></div>${S.caRodando?'<div class="small muted" style="margin-top:6px">Procurando clientes e criando no DataCrazy… até 1 minuto.</div>':""}</div>`}</div>
+  ${ordem.map(pessoa).join("")}
+  <div class="small muted" style="margin:6px 4px">Toque no nome para ver as conversas, os pontos de atenção e o que melhorar. O DataCrazy não diz quem da equipe mandou cada mensagem: a conversa conta para os atendentes que estão nela. Atualiza sozinho a cada 30 segundos.</div>`}
+VIEWS.crm=()=>{if(!S.mcp)return loadingCard("Conexões indisponíveis aqui.");
+  if(S.crmChat)return crmChatView();
+  if(S.crmLead)return crmFicha();
+  if(mpEhVendApp()&&(S.crmSub==="equipe"||S.crmSub==="painel"))S.crmSub="hoje";const sub=S.crmSub;
+  return`<div class="vh"><div><div class="eyebrow">${MP_DIANA?"DIANA · Atendimento":"CRM · DataCrazy ao vivo"}</div><h2>${sub==="hoje"?"Conversas de hoje":sub==="funil"?"Funil de vendas":sub==="conversas"?"Conversas":sub==="equipe"?"Equipe ao vivo":"Painel do CRM"}</h2></div></div>
+  ${lseg("crmsub",[["hoje","Hoje"],["conversas","Conversas"],["funil","Quadro"],["equipe","Equipe"],["painel","Painel"]].filter(([k])=>!mpEhVendApp()||!["equipe","painel"].includes(k)),sub,"data-crmsub")}
+  ${sub==="hoje"?crmHoje():sub==="funil"?crmQuadro():sub==="conversas"?crmConversas():sub==="equipe"?crmEquipe():crmPainel()}`};
+// SITE: CRM dentro do mesmo sistema. O botão Gestão | CRM no topo troca na hora; "#crm" no endereço guarda a escolha ao recarregar.
+// O CRM é o mesmo do app (DataCrazy ao vivo: conversas de hoje, conversas, quadro do funil, equipe, painel), dentro do menu do site.
+// SITE: cada tela tem o próprio endereço, e recarregar continua nela.
+// Gestão: #/vendas, #/clientes, #/venda/9054850… · CRM: #crm/conversas, #crm/funil…
+// O endereço acompanha a tela (sem criar histórico extra) e é lido ao abrir/recarregar.
+function siteHashMp(){const m=mpS(),t=m.pilha[m.pilha.length-1];
+  if(m.sub==="diana"){if(S.dianaAutoId)return"#diana/fluxos/"+encodeURIComponent(S.dianaAutoId);const ds=S.dianaSub||"dashboard";if(ds==="contatos")return"#diana/contatos/"+(S.dianaContab||"compradores");if(ds==="conexoes")return"#diana/integracoes";return ds==="dashboard"?"#diana":"#diana/"+ds}
+  if(S.vdPag==="nova")return"#/pdvlista";if(t&&t.id!=null&&/^[a-z_]+$/.test(t.t))return"#/"+t.t+"/"+encodeURIComponent(t.id);return m.sub&&m.sub!=="painel"&&m.sub!=="em"?"#/"+m.sub:"#/"}
+function siteHashCrm(){return"#crm/"+(S.crmSub||"hoje")}
+function siteHashSync(){if(!MP_SITE)return;const h=S.tab==="crm"?siteHashCrm():siteHashMp();if(location.hash!==h)try{history.replaceState(history.state,"",h)}catch(_){}}
+function siteLeHash(){const h=decodeURIComponent(location.hash||"");
+  if(MP_DIANA){dianaInicio=true;if(!/^#diana\b/.test(h)&&!/^#crm\b/.test(h)){const m=mpS();m.sub="diana";m.pilha=[];S.tab="mp";if(location.hash==="#metaads")S.dianaSub="metaads";if(S.dianaSub==null)S.dianaSub="dashboard";return"mp"}}
+  if(/^#crm\b/.test(h)){const s=h.split("/")[1];if(SITE_CRM_MENU.some(x=>x[0]===s))S.crmSub=s;else if(!S.crmSub)S.crmSub="hoje";return"crm"}
+  if(/^#diana\b/.test(h)){const m=mpS();m.sub="diana";m.pilha=[];const p=h.replace(/^#diana\/?/,"").split("/").filter(Boolean);
+    if(!p.length){S.dianaSub="dashboard";S.dianaAutoId=null}
+    else if(p[0]==="fluxos"){S.dianaSub="fluxos";S.dianaAutoId=p[1]?decodeURIComponent(p[1]):null}
+    else if(p[0]==="contatos"){S.dianaSub="contatos";S.dianaAutoId=null;if(p[1])S.dianaContab=p[1]}
+    else{S.dianaSub=p[0]==="integracoes"?"conexoes":p[0];S.dianaAutoId=null}
+    return"mp"}
+  const p=h.replace(/^#\/?/,"").split("/").filter(Boolean),m=mpS();
+  if(p.length>=2&&/^[a-z_]+$/.test(p[0])){const id=/^\d+$/.test(p[1])?+p[1]:p[1];if(!(m.pilha.length&&m.pilha[m.pilha.length-1].t===p[0]&&String(m.pilha[m.pilha.length-1].id)===String(id)))m.pilha=[{t:p[0],id,y:0}]}
+  else if(p.length===1&&/^[a-z_0-9]+$/.test(p[0])){m.sub=p[0];m.pilha=[]}
+  else if(!p.length&&h!==""){m.sub="painel";m.pilha=[]}
+  return"mp"}
+function siteModoSeg(k){return`<div class="seg mpmodo" role="group" aria-label="Trocar entre Gestão e CRM"><button type="button" data-sitemodo="mp" aria-pressed="${k==="mp"}"><i class="fa-solid fa-store"></i> Gestão</button><button type="button" data-sitemodo="crm" aria-pressed="${k==="crm"}"><i class="fa-solid fa-comments"></i> CRM</button></div>`}
+const SITE_CRM_MENU=[["hoje","Conversas de hoje","sun"],["conversas","Conversas","comments"],["funil","Quadro (funil)","table-columns"],["equipe","Equipe ao vivo","users"],["painel","Painel do CRM","chart-line"]];
+if(MP_SITE){const _crm=VIEWS.crm,_mp=VIEWS.mp;VIEWS.mp=()=>{const h=_mp();siteHashSync();return h};
+  VIEWS.crm=()=>{siteHashSync();if(MP_DIANA)return dianaShell("atendimento",`<div class="dcrm"><div class="sitecrm">${_crm()}</div></div>`);const m=mpS(),sub=S.crmSub||"hoje",nome=(SITE_CRM_MENU.find(x=>x[0]===sub)||[0,"CRM"])[1],dentro=S.crmChat?"Conversa":S.crmLead?"Ficha do cliente":"";
+    return`<div class="mpshell mpcrm${m.menu?" menu-aberto":""}"><aside class="mpside"><div class="mpmarca"><b>Miami Phone</b><span>CRM</span></div>${SITE_CRM_MENU.map(([k,n,ic])=>`<div class="mpmi mpsu${sub===k&&!dentro?" on":""}" role="button" tabindex="0" data-crmsite="${k}"><i class="fa-solid fa-${ic} mpico"></i>${n}</div>`).join("")}<div class="mpmi mpsu" role="button" tabindex="0" data-sitemodo="mp" style="margin-top:14px"><i class="fa-solid fa-store mpico"></i>Ir para a Gestão</div></aside><div class="mpmain"><div class="mpbarra-topo"><button type="button" class="ghost sm mphamb" data-crmmenu aria-label="Menu">☰</button><div class="small mptrilha"><i class="fa-solid fa-comments"></i> CRM › ${esc(nome)}${dentro?" › "+dentro:""}</div>${siteModoSeg("crm")}<button type="button" class="ghost sm" data-crmsair>Sair</button></div><div class="mp sitecrm">${_crm()}</div></div></div>`}}
+document.addEventListener("click",e=>{if(!MP_SITE||!e.target.closest)return;const a=e.target.closest("[data-sitemodo],[data-crmsite],[data-crmmenu],[data-crmsair]");if(!a)return;e.preventDefault();e.stopPropagation();const m=mpS();
+  if(a.hasAttribute("data-crmsair")){fetch("/api/auth",{method:"DELETE",credentials:"same-origin"}).finally(()=>location.reload());return}
+  if(a.hasAttribute("data-crmmenu")){m.menu=!m.menu;render(true);return}
+  if(a.dataset.crmsite){S.crmSub=a.dataset.crmsite;S.crmChat=null;S.crmLead=null;S.crmNovo=false;m.menu=false;render(true);try{crmAoVivo(true);if(S.crmSub==="painel"&&!S.crmAt)loadCRM(false)}catch(_){}return}
+  const k=a.dataset.sitemodo;m.menu=false;if(k===S.tab){render(true);return}
+  history.replaceState(null,"",k==="crm"?siteHashCrm():siteHashMp());S.semAnim=true;route();if(k==="crm"){if(!S.crmSub)S.crmSub="hoje";try{crmAoVivo(true);if(S.crmSub==="painel"&&!S.crmAt)loadCRM(false)}catch(_){}}else if(S.mp){S.mp.dados={};mpPinta()}},true);
+// ações do CRM
+async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmLead]:null;
+  try{
+    if(a.crm==="voltar"){if((history.state||{}).gsFicha){history.back();return}S.crmLead=null;if(S.voltaChat){S.crmChat=S.voltaChat;S.voltaChat=null}render();return}
+    if(a.crm==="chatvoltar"){if((history.state||{}).gsChat){history.back();return}S.crmChat=null;render();return}
+    if(a.crm==="chatficha"){const C=S.crmChat;if(!C)return;
+      const ir=lead=>{if(S.crmChat!==C)return;S.fichaFoto={lead,url:C.foto||""};S.voltaChat=C;S.crmChat=null;crmAbre(lead)};
+      if(C.lead){ir(C.lead);return}
+      if(S._abrindoFicha)return;S._abrindoFicha=true;toast("Abrindo o contato…");
+      try{const j=await dcDireto("op=ficha&criar=1&nome="+encodeURIComponent(C.nome||"")+"&tel="+encodeURIComponent(String(C.tel||"").replace(/D/g,""))+"&conv="+encodeURIComponent(C.id));const F=S.dc.lead[j.lead.id]||(S.dc.lead[j.lead.id]={});fichaMonta(F,j);F.msgs=null;C.lead=j.lead.id;if(j.lead.criado)toast("Cliente novo: cadastrei no CRM");ir(j.lead.id)}
+      finally{S._abrindoFicha=false}return}
+    if(a.crm==="chatenviar"){const txt=v("chatMsg").trim();if(!txt)return;el.disabled=true;if(String(S.crmChat.id).startsWith("g:")){const r=await fetch("/api/dc?op=gsend&chat="+encodeURIComponent(S.crmChat.id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:txt})});const j=await r.json().catch(()=>({}));el.disabled=false;if(!r.ok)return alert("Não enviou no grupo:\n\n"+((j.error&&j.error.message)||r.status));const b=$("#chatMsg");if(b){b.value="";b.blur();b.dispatchEvent(new Event("input"))}toast("Enviada no grupo");S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),1500);return}await dcCall("DATACRAZY_conversation_send_message",{id:S.crmChat.id,body:txt});const b=$("#chatMsg");if(b){b.value="";b.blur();b.dispatchEvent(new Event("input"))}toast("Enviada");
+      await dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_list");S.dc.chat.rolar=true;dcChat(true);return}
+    if(a.crm==="fichaatualiza"){dcFicha(S.crmLead,true);return}
+    if(a.crm==="buscar"){dcBuscar(($("#crmBusca")||{}).value||"");return}
+    if(a.crm==="limpabusca"){S.crmBusca="";S.dc.busca=null;render();return}
+    if(a.crm==="atualizar"){const p=S.dc.pipes.find(x=>x.id===S.crmPipe);dcCounts(p,true);dcStage(S.crmStage,true);return}
+    if(a.crm==="novo"){S.crmNovo=true;S.crmNovoPipe=S.crmPipe;dcAtend();render();return}
+    if(a.crm==="fechanovo"){S.crmNovo=false;render();return}
+    if(a.crm==="convatualiza"){dcConv(true);dcHoje(true);return}
+    if(a.crm==="hojeatualiza"){el.disabled=true;await dcHoje(true);return}
+    if(a.crm==="cancelaperda"){S.crmPerder=null;render();return}
+    if(a.crm==="criar"){const nome=v("nvNome").trim(),tel=v("nvTel").replace(/\D/g,"");if(!nome)return toast("Coloque o nome");
+      el.disabled=true;toast("Criando…");const t=tel?(tel.startsWith("55")?tel:"55"+tel):"";
+      let lead=t?((await dcCall("DATACRAZY_lead_list",{search:t,limit:1})).data||[])[0]:null;
+      if(!lead){lead=await dcCall("DATACRAZY_lead_create",{name:nome,...(t?{phone:"+"+t}:{})});lead=lead.data||lead}
+      const att=v("nvAtt"),nota=v("nvNota").trim();
+      const b=await dcCall("DATACRAZY_business_create",{leadId:lead.id,stageId:v("nvStage")});const bid=b.id||(b.data&&b.data.id);
+      if(att){await dcCall("DATACRAZY_lead_update_attendant",{id:lead.id,userId:att});if(bid)await dcCall("DATACRAZY_business_update_attendant",{id:bid,userId:att})}
+      if(nota)await dcCall("DATACRAZY_lead_update_notes",{id:lead.id,notes:nota+(lead.notes?"\n\n"+lead.notes:"")});
+      S.crmNovo=false;await dcLimpa("DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Cliente criado no funil");crmAbre(lead.id);return}
+    if(a.crm==="salvanotas"){const nt=$("#crmNotas");if(nt)nt.blur();await dcCall("DATACRAZY_lead_update_notes",{id:S.crmLead,notes:v("crmNotas")});await dcLimpa("DATACRAZY_lead_get");toast("Notas salvas");return}
+    if(a.crm==="enviar"){const txt=v("crmMsg").trim();if(!txt)return;el.disabled=true;let conv=F&&F.conv;
+      if(!conv){const tel=String(F.lead.phone||"").replace(/\D/g,"");if(!tel)throw new Error("cliente sem telefone");const c=await dcCall("DATACRAZY_conversation_find_or_create_by_phone",{phone:tel,instanceId:DC_INST,contactName:F.lead.name||""});conv=c.data||c;F.conv=conv}
+      await dcCall("DATACRAZY_conversation_send_message",{id:conv.id,body:txt});const box=$("#crmMsg");if(box){box.value="";box.blur()}toast("Mensagem enviada");
+      await dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_get_by_lead","DATACRAZY_conversation_list");dcFicha(S.crmLead,true);return}
+    if(a.crm==="novonegocio"){const stg=v("crmNovoNeg");const b=await dcCall("DATACRAZY_business_create",{leadId:S.crmLead,stageId:stg});const bid=b.id||(b.data&&b.data.id);
+      if(bid&&F.lead.attendant)await dcCall("DATACRAZY_business_update_attendant",{id:bid,userId:F.lead.attendant.userId});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Negócio criado");dcFicha(S.crmLead,true);return}
+    if(a.crmwon){if(!confirm("Marcar este negócio como GANHO?"))return;await dcCall("DATACRAZY_business_won",{id:a.crmwon});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Negócio ganho 🎉");dcFicha(S.crmLead,true);return}
+    if(a.crmlost){await dcPerdas();S.crmPerder=a.crmlost;render();return}
+    if(a.crmlostok){const sel=$("#crmMotivo"),just=v("crmJust").trim();const op=sel&&sel.selectedOptions[0];if(op&&op.dataset.just==="1"&&!just)return toast("Esse motivo pede uma explicação");
+      await dcCall("DATACRAZY_business_lose",{id:a.crmlostok,lossReasonId:sel.value,...(just?{justification:just}:{})});S.crmPerder=null;await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Marcado como perdido");dcFicha(S.crmLead,true);return}
+    if(a.crmtotal){const vtot=+v("crmTot"+a.crmtotal)||0;await dcCall("DATACRAZY_business_update_total",{id:a.crmtotal,total:vtot});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");toast("Valor salvo");dcFicha(S.crmLead,true);return}
+  }catch(e){dcErro(e)}finally{el.disabled=false}}
+async function crmMuda(el){const a=el.dataset;el.blur();try{
+    if(a.crmmove){await dcCall("DATACRAZY_business_move_stage",{id:a.crmmove,destinationStageId:el.value});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Etapa alterada");dcFicha(S.crmLead,true);return}
+    if(a.crmbatt){await dcCall("DATACRAZY_business_update_attendant",{id:a.crmbatt,userId:el.value});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");toast("Vendedor do negócio alterado");dcFicha(S.crmLead,true);return}
+    if(a.crmlatt!==undefined&&el.value){await dcCall("DATACRAZY_lead_update_attendant",{id:a.crmlatt,userId:el.value});await dcLimpa("DATACRAZY_lead_get");toast("Vendedor do cliente alterado");dcFicha(S.crmLead,true);return}
+    if(a.crmnovopipe!==undefined){S.crmNovoPipe=el.value;const keep={nome:v("nvNome"),tel:v("nvTel"),nota:v("nvNota")};renderNow();requestAnimationFrame(()=>{const n=$("#nvNome"),t=$("#nvTel"),o=$("#nvNota");if(n)n.value=keep.nome;if(t)t.value=keep.tel;if(o)o.value=keep.nota});return}
+  }catch(e){dcErro(e)}}
+
+// CRM ao vivo: atualiza o que está na tela (ficha aberta, conversas, etapa do funil) sem atrapalhar quem está rolando ou digitando
+function crmAoVivo(forca,lead){if(!S.mcp||S.tab!=="crm")return;if(!forca&&Date.now()-ultimoScroll<2500)return;
+  if(S.crmChat){dcChat(true);return}
+  if(S.crmLead){if(!lead||lead===S.crmLead)dcFicha(S.crmLead,true);return}
+  if(S.crmSub==="hoje")dcHoje();
+  if(S.crmSub==="conversas"){dcConv(true);dcHoje()}
+  if(S.crmSub==="equipe")dcEspera();
+  else if(S.crmSub==="funil"&&S.crmStage)dcStage(S.crmStage,true)}
+setInterval(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},15000);
+// fora do CRM: confere as conversas a cada 90 s só para a bolinha verde do ícone
+setInterval(()=>{if(document.visibilityState==="visible"&&S.mcp&&S.tab!=="crm")dcHoje()},90000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.mcp)return;
+  loadVendas(false,true);loadFluxo(true);try{S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}crmAoVivo(true)});
