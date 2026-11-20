@@ -81,6 +81,7 @@ async function publico(db, igId, avisos) {
 
 // stories: só vivem 24 h na API, então a DIANA guarda cada um que vê (ig:stories) para somar no período
 async function stories(db, igId) {
+  await db.hsetnx("ig:meta", "storiesDesde", String(Date.now())).catch(() => {});
   try {
     const j = await g(igId + "/stories", { fields: "id,media_type,timestamp,permalink,thumbnail_url,media_url" });
     await Promise.all((j.data || []).map(async st => {
@@ -102,6 +103,7 @@ function dicas(R) {
   if (A.reach != null && B.reach) D.push(A.reach >= B.reach ? `📈 O alcance subiu ${pct(A.reach, B.reach)}% em relação ${R.dias === 7 ? "à" : "a"} ${nome} (${n(A.reach)} contas).` : `📉 O alcance caiu ${Math.abs(pct(A.reach, B.reach))}% em relação ${R.dias === 7 ? "à" : "a"} ${nome}. ${A.posts < B.posts ? `Você postou menos (${A.posts} × ${B.posts}).` : "Vale testar mais Reels e ganchos mais fortes nos 3 primeiros segundos."}`);
   const liq = (A.seguiu || 0) - (A.deixou || 0);
   if (A.seguiu != null) D.push(liq >= 0 ? `👥 Ganhou ${n(A.seguiu)} seguidores e perdeu ${n(A.deixou)}: saldo de +${n(liq)}.` : `⚠️ Perdeu mais seguidores (${n(A.deixou)}) do que ganhou (${n(A.seguiu)}). Posts de oferta seguida cansam; misture com bastidores e prova social.`);
+  if (R.stories && R.stories.total) D.push(R.stories.porDia >= 3 ? `📲 ${String(R.stories.porDia).replace(".", ",")} stories por dia em média, cada um vendo ${n(R.stories.reach)} contas. Bom ritmo.` : `📲 Só ${String(R.stories.porDia).replace(".", ",")} story(s) por dia. Para loja, o ideal é 5 a 10 por dia (chegada de aparelho, cliente retirando, bastidor, caixinha de pergunta).`);
   const pd = R.dias / 7, porSem = Math.round(A.posts / pd * 10) / 10;
   D.push(porSem >= 4 ? `✅ Ritmo bom: ${porSem} posts por semana.` : !A.posts ? `🗓 Nenhum post no feed ${R.dias === 7 ? "nesta semana" : "no período"}${A.stories ? ` (só ${A.stories} stories)` : ""}. Reels no feed é o que mais traz gente nova.` : `🗓 Só ${porSem} post(s) por semana. O ideal para loja é 4 a 5 no feed + stories todo dia. Use a Agenda para deixar a semana pronta.`);
   const F = R.formatos.filter(f => f.n >= 2).sort((a, b) => b.reach - a.reach);
@@ -153,6 +155,11 @@ async function analise(db, o = {}) {
     publico: { cidade: (pub.cidade || []).slice(0, 8), idade: pub.idade || [], genero: pub.genero || [], online: pub.online || null },
     auto: await resumoAuto(db, ini, iniAnt),
     avisos: [...avisos].slice(0, 8) };
+  // stories: quantos por dia, alcance e respostas (a DIANA guarda desde storiesDesde)
+  const desde = +(await db.hget("ig:meta", "storiesDesde").catch(() => 0)) || Date.now(), diasA = Math.max(1, Math.min(dias, (fim - Math.max(ini, desde)) / DIA)), diasB = Math.max(0, Math.min(dias, (ini - Math.max(iniAnt, desde)) / DIA));
+  const porDiaS = eixo.concat(dLocal(fim)).map(d => [d, sA.filter(x => dLocal(Date.parse(x.ts)) === d).length]);
+  R.stories = { desde, total: sA.length, porDia: Math.round(sA.length / diasA * 10) / 10, porDiaAnt: diasB >= 1 ? Math.round(sB.length / diasB * 10) / 10 : null, reach: media(sA, "reach"), views: media(sA, "views"), replies: soma(sA, "replies"), shares: soma(sA, "shares"), reachAnt: media(sB, "reach"), dias: porDiaS, completo: desde <= ini };
+  R.feedPorDia = Math.round(pA.length / dias * 10) / 10;
   R.dicas = dicas(R);
   await db.hset("ig:analise", chave, JSON.stringify(R)).catch(() => {});
   return R;
@@ -189,4 +196,4 @@ PLANO DA PRÓXIMA SEMANA (5 ações práticas com dia e formato: ex. "Terça 19h
   return out;
 }
 
-module.exports = { analise, analiseIA };
+module.exports = { stories, analise, analiseIA };

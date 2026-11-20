@@ -665,6 +665,7 @@ module.exports = async (req, res) => {
         const R = {}, vez = async (k, ms) => { const u = +(await db.hget("relogio", k).catch(() => 0)) || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
         await Promise.all([
           (async () => { try { R.instagram = await require("./_insta").tick(db); } catch (e) { R.instagram = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("igstories", 3300000)) { const c = await require("./_insta").conta(db); if (c.igId) R.igstories = (await require("./_instaanalise").stories(db, c.igId)).length; } } catch (e) { R.igstories = { erro: e.message }; } })(),
           (async () => { try { if (await vez("igauto", 100000)) R.igauto = await require("./_instaauto").tick(db); } catch (e) { R.igauto = { erro: e.message }; } })(),
           (async () => { try { if (await vez("vigia", 110000)) R.whatsapp = await require("./_vigia").tick(db); } catch (e) { R.whatsapp = { erro: e.message }; } })(),
           (async () => { try { if (await vez("espera", 100000)) R.espera = await require("./_espera").tick(db); } catch (e) { R.espera = { erro: e.message }; } })(),
