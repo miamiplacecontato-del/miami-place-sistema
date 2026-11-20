@@ -65,13 +65,15 @@ const responde = tool => ligado() && Object.prototype.hasOwnProperty.call(LEITUR
 // Uma ligação por pedido do app, aberta só se alguma consulta precisar
 function sessao() {
   let pronto = null;
-  // só leitura na conexão inteira, mas SEM um bloco único: antes, uma consulta que falhava (ex.: travamento com a
-  // sincronização do Mercado Fone) derrubava todas as outras do mesmo pedido ("current transaction is aborted").
-  const liga = () => (pronto = pronto || (async () => { const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); await k.query("set session characteristics as transaction read only"); return k; })());
+  // cada consulta numa transação curta só de leitura (begin read only … commit). NUNCA "set session …": o banco usa um
+  // pool compartilhado (pooler em modo transação) e a configuração de sessão vazava para as outras partes do sistema,
+  // que passavam a não conseguir gravar ("cannot execute INSERT in a read-only transaction").
+  const liga = () => (pronto = pronto || (async () => { const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); return k; })());
   // uma conexão só por pedido: as consultas entram em fila (pg não aceita duas ao mesmo tempo na mesma conexão)
   let fila = Promise.resolve();
   // travamento (deadlock) ou conflito com a sincronização: tenta mais uma vez depois de um instante
-  const roda = async (s, p) => { const k = await liga(); try { return await k.query(s, p); } catch (e) { if (!/deadlock|could not serialize|canceling statement due to conflict/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 250)); return k.query(s, p); } };
+  const umaVez = async (k, s, p) => { await k.query("begin transaction read only"); try { const r = await k.query(s, p); await k.query("commit"); return r; } catch (e) { await k.query("rollback").catch(() => {}); throw e; } };
+  const roda = async (s, p) => { const k = await liga(); try { return await umaVez(k, s, p); } catch (e) { if (!/deadlock|could not serialize|canceling statement due to conflict/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 250)); return umaVez(k, s, p); } };
   const q = (s, p) => { const r = fila.then(() => roda(s, p)).then(x => x.rows); fila = r.catch(() => {}); return r; };
   return {
     ler: async (tool, args) => { await liga(); return LEITURAS[tool](q, args || {}); },

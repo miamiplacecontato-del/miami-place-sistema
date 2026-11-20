@@ -37,6 +37,17 @@ module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
   if (await require("./_lib").bloqueiaVendApp(req, res)) return; // CRM/conversas: só gerência
   try {
+    // ----- CRM próprio da DIANA: negócios (api/_negocios.js) -----
+    if (/^neg_/.test(q.get("op") || "")) {
+      const N = require("./_negocios"), db = store(), op = q.get("op").slice(4), L = require("./_lib"), por = (await L.nomeAssinatura(req).catch(() => "")) || "Gerência";
+      const b = req.method === "POST" ? await readBody(req).catch(() => ({})) : Object.fromEntries(q);
+      const GET = { quadro: () => N.quadro(db, b), detalhe: () => N.detalhe(b.id), agenda: () => N.agenda(db, b), relatorio: () => N.relatorio(db, b) };
+      const POST = { salva: () => N.salva(db, b, por), move: () => N.move(db, b, por), fecha: () => N.fecha(db, b, por), nota: () => N.nota(db, b, por), ativ_feita: () => N.ativFeita(db, b), ativ_apaga: () => N.ativApaga(db, b), ativ_volta: () => N.ativVolta(db, b),
+        apaga: () => N.apaga(db, b), volta: () => N.volta(db, b), funis: () => N.funisSalva(db, b), importa: () => N.importaDC(db, b), de_conversa: () => N.deConversa(db, b, por),
+        motivos: async () => { const M = (b.lista || []).map(x => String(x).trim().slice(0, 80)).filter(Boolean); if (!M.length) throw Object.assign(new Error("Lista vazia"), { status: 400 }); await db.hset("crm:cfg", "motivos", JSON.stringify(M)); return { ok: true, motivos: M }; } };
+      const f = (req.method === "POST" ? POST : GET)[op]; if (!f) return send(res, 404, { error: { code: "op", message: "Operação desconhecida" } });
+      try { return send(res, 200, await f()); } catch (e) { return send(res, e.status || 500, { error: { code: e.code || "erro", message: e.message } }); }
+    }
     // endereço do webhook para colocar no WAHA (cria a chave na 1ª vez) e se ele está mandando mensagens
     // mensagens guardadas no nosso banco: resumo geral ou a conversa de um telefone (?tel=)
     if (q.get("op") === "wa_msgs") return send(res, 200, await require("./_mensagens").ler({ tel: q.get("tel"), limite: q.get("limite") }));
