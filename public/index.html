@@ -3475,7 +3475,19 @@ function cxTaxa(v,p){if(CX_SEM_TROCA.includes(String(v.vid))&&p.troca)p=Object.a
   const nova=(v.dia||"")>=TX_NOVA_DESDE,TX=nova?TX_NOVA:TX_REAL,deb=p.deb*(nova?TX_NOVA[0]:TX_REAL[1]),cart=(parcL>0?parcL/TX_MF[n]*TX[n]:0)+cc*TX[ncc];
   v.hora=p.pix+p.din+p.outro+deb;v.cartao=cart;v.troca=p.troca;v.liq=v.hora+v.cartao+v.troca;v.lucro=v.liq-v.custo;v.fonte="sistema"}
 // Uma linha por venda do mês: do sistema (com a forma de pagamento guardada) ou da planilha
-function cxVendasTodas(m){const hist=((S.cxHist||{})[m])||[];const hv={};hist.forEach(h=>hv[h.vid]=h);
+// O app usa a MESMA conta do Miami Phone (servidor: taxa pelas parcelas reais, troca, custo, lucro). A conta antiga daqui só vale sem internet.
+S.rtSrv=S.rtSrv||{};
+function rtSrvCarrega(m){if(!/^\d{4}-\d\d$/.test(m))return;const c=S.rtSrv[m];if(c&&(c.carr||Date.now()-(c.em||0)<5*60000))return;S.rtSrv[m]=Object.assign({},c||{},{carr:true});
+ fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"mp",v:"retorno",mes:m})}).then(r=>r.json()).then(j=>{if(j.error||!Array.isArray(j.itens))throw new Error("sem retorno");S.rtSrv[m]={em:Date.now(),it:j.itens}}).catch(()=>{S.rtSrv[m]={em:Date.now(),erro:1,it:c&&c.it}}).finally(()=>render())}
+function rtSrvAplica(m,L){if(m+"-01"<HIST_INI)return L; // meses antigos: vale a planilha, como antes
+ const c=S.rtSrv[m];if(!c||Date.now()-(c.em||0)>5*60000)rtSrvCarrega(m);const it=c&&c.it;if(!it)return L;const by={},vis=new Set();it.forEach(x=>{by[String(x.id)]=x});
+ const num=x=>({liq:+x.liquido||0,troca:+x.troca||0,hora:+x.hora||0,cartao:Math.max(0,(+x.liquido||0)-(+x.hora||0)-(+x.troca||0)),custo:+x.custo||0,lucro:+x.lucro||0,parcelas:+x.parcelas||0,fonte:x.semPag?"sem":"sistema"});
+ L.forEach(v=>{const x=by[String(v.vid)];if(!x)return;vis.add(String(v.vid));Object.assign(v,num(x))});
+ // vendas que o app ainda não tinha (ex.: feitas no site do Miami Phone) entram também
+ it.forEach(x=>{if(vis.has(String(x.id)))return;L.push(Object.assign({vid:x.id,dia:String(x.data||"").slice(0,10),vend:vnome(String(x.vendedor||"").toUpperCase()),cli:x.cliente||"",bruto:+x.cobrado||0,iph:(+x.custo||0)>=1000,itens:[],prods:[],desc:0},num(x)))});
+ return L.sort((a,b)=>a.dia<b.dia?1:-1)}
+function cxVendasTodas(m){return rtSrvAplica(m,cxVendasTodas0(m))}
+function cxVendasTodas0(m){const hist=((S.cxHist||{})[m])||[];const hv={};hist.forEach(h=>hv[h.vid]=h);
   const antigo=m+"-01"<HIST_INI,live=S.vendas&&(!antigo||S.histPag);
   const daPlanilha=(v,h)=>Object.assign(v,{liq:h.liq,custo:h.custo,lucro:h.lucro,troca:h.troca,hora:Math.min(h.pix,h.ret),cartao:Math.max(0,h.ret-Math.min(h.pix,h.ret)),parcelas:h.parc||0,fonte:"planilha"});
   if(!live)return hist.map(h=>daPlanilha({vid:h.vid,dia:h.dia,vend:vnome((h.vend||"").toUpperCase()),cli:h.cli,iph:h.custo>=1000},h)).sort((a,b)=>a.dia<b.dia?1:-1);
