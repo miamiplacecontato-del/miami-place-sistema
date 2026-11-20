@@ -665,6 +665,7 @@ module.exports = async (req, res) => {
         const R = {}, vez = async (k, ms) => { const u = +(await db.hget("relogio", k).catch(() => 0)) || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
         await Promise.all([
           (async () => { try { R.instagram = await require("./_insta").tick(db); } catch (e) { R.instagram = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("igauto", 100000)) R.igauto = await require("./_instaauto").tick(db); } catch (e) { R.igauto = { erro: e.message }; } })(),
           (async () => { try { if (await vez("vigia", 110000)) R.whatsapp = await require("./_vigia").tick(db); } catch (e) { R.whatsapp = { erro: e.message }; } })(),
           (async () => { try { if (await vez("espera", 100000)) R.espera = await require("./_espera").tick(db); } catch (e) { R.espera = { erro: e.message }; } })(),
           (async () => { try { if (await vez("conectores", 100000)) R.conectores = await require("./_conectores").tick(db); } catch (e) { R.conectores = { erro: e.message }; } })(),
@@ -683,6 +684,14 @@ module.exports = async (req, res) => {
         if (b.op === "ig_lancamento") return send(res, 200, await I.lancamento(db, b));
         if (b.op === "ig_legenda") return send(res, 200, await I.legendaIA(b));
         if (b.op === "ig_tick") return send(res, 200, await I.tick(db));
+        const A = require("./_instaauto");
+        if (b.op === "ig_auto_salva") return send(res, 200, { regra: await A.salva(db, b) });
+        if (b.op === "ig_auto_liga") return send(res, 200, { regra: await A.liga(db, b.id, b.ativo) });
+        if (b.op === "ig_auto_apaga") return send(res, 200, await A.apaga(db, b.id));
+        if (b.op === "ig_auto_volta") return send(res, 200, { regra: await A.volta(db, b.regra) });
+        if (b.op === "ig_auto_testa") return send(res, 200, await A.testa(db, b));
+        if (b.op === "ig_auto_roda") return send(res, 200, await A.tick(db));
+        if (b.op === "ig_analise_ia") return send(res, 200, await require("./_instaanalise").analiseIA(db, b));
       }
       if (b.op === "analise_aquece") return send(res, 200, await require("./_analise").aquece(db, { max: Math.min(8, +b.max || 4), maxMs: Math.min(240000, +b.maxMs || 50000), dias: Math.min(120, +b.dias || 90) }));
       if (b.op === "analise_refaz") return send(res, 200, await require("./_analise").refaz(db, String(b.id || "")));
@@ -749,6 +758,9 @@ module.exports = async (req, res) => {
       return send(res, 200, { achou: true, nome: c.contactName || c.name || "", atendentes: (c.attendants || []).map(a => a.name).filter(Boolean), mensagens: M.map(m => ({ em: m.createdAt, texto: m.body, cliente: m.received, interna: m.isInternal, anexos: m.attachments })) });
     }
     if (q.get("op") === "anuncios_retorno") return send(res, 200, await anunciosRetorno(db, q.get("p"), temMeta));
+    if (q.get("op") === "ig_analise") return send(res, 200, await require("./_instaanalise").analise(db, { dias: q.get("dias"), fresca: q.get("fresca") === "1" }));
+    if (q.get("op") === "ig_auto") return send(res, 200, await require("./_instaauto").painel(db));
+    if (q.get("op") === "ig_midias") return send(res, 200, await require("./_instaauto").midias(db));
     if (q.get("op") === "ig") { const I = require("./_insta"); const [conta, posts] = await Promise.all([I.conta(db, q.get("fresca") === "1"), I.lista(db)]); const rel = JSON.parse((await db.hget("relogio", "ultimo").catch(() => null)) || "null"); return send(res, 200, { conta, posts, relogio: rel && rel.em }); }
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));

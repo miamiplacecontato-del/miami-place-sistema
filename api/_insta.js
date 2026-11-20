@@ -7,7 +7,7 @@ const tok = () => String(process.env.IG_ACCESS_TOKEN || process.env.META_ACCESS_
 
 async function g(path, params = {}, metodo = "GET") {
   if (!tok()) throw new Error("Falta a chave da Meta no servidor (META_ACCESS_TOKEN).");
-  const q = new URLSearchParams({ ...params, access_token: tok() }), url = `https://graph.facebook.com/${VER()}/${path}`;
+  const q = new URLSearchParams({ access_token: tok(), ...params }), url = `${process.env.META_GRAPH_BASE || "https://graph.facebook.com"}/${VER()}/${path}`;
   const r = metodo === "GET" ? await fetch(url + "?" + q, { signal: AbortSignal.timeout(30000) }) : await fetch(url, { method: "POST", body: q, signal: AbortSignal.timeout(60000) });
   const j = await r.json().catch(() => ({}));
   if (j.error) { const e = new Error(j.error.error_user_msg || j.error.message || "erro da Meta"); e.code = j.error.code; e.sub = j.error.error_subcode; throw e; }
@@ -24,7 +24,7 @@ async function conta(db, fresca) {
   try {
     const A = await g("me/accounts", { fields: "name,id,instagram_business_account{id,username,profile_picture_url,followers_count,media_count}", limit: "50" });
     const pg = (A.data || []).find(x => x.instagram_business_account && /miami/i.test(x.name || "")) || (A.data || []).find(x => x.instagram_business_account);
-    if (pg) { const ig = pg.instagram_business_account; Object.assign(out, { ok: true, pagina: pg.name, igId: ig.id, usuario: ig.username, foto: ig.profile_picture_url || "", seguidores: ig.followers_count || 0, posts: ig.media_count || 0 }); }
+    if (pg) { const ig = pg.instagram_business_account; Object.assign(out, { ok: true, pagina: pg.name, paginaId: pg.id, igId: ig.id, usuario: ig.username, foto: ig.profile_picture_url || "", seguidores: ig.followers_count || 0, posts: ig.media_count || 0 }); }
     else out.problemas.push((A.data || []).length ? "Nenhuma página tem Instagram Profissional ligado." : "A chave não enxerga nenhuma página do Facebook.");
   } catch (e) { out.problemas.push("Não consegui achar o Instagram da página: " + e.message); }
   if (out.ok && out.problemas.some(p => /content_publish/.test(p))) out.ok = false;
@@ -86,6 +86,7 @@ async function anda(db, c, p) {
 
 // relógio: publica o que venceu (e continua os vídeos em processamento)
 async function tick(db) {
+  try { await fotoSeguidores(db); } catch (_) {}
   const L = (await lista(db)).filter(p => (p.status === "agendado" && p.quando && Date.parse(p.quando) <= Date.now()) || p.status === "processando");
   if (!L.length) return { feitos: 0 };
   if (!(await db.hsetnx("ig:trava", String(Math.floor(Date.now() / 60000)), "1"))) return { ocupado: true };
@@ -119,4 +120,11 @@ Regras: português do Brasil, tom próximo e animado, gancho forte na 1ª linha,
   return { legenda: (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("").trim().slice(0, 2200) };
 }
 
-module.exports = { conta, lista, salva, tick, publicaAgora, apaga, lancamento, legendaIA };
+// guarda o número de seguidores 1x por dia (ig:seg  AAAA-MM-DD → n): é o histórico do crescimento
+async function fotoSeguidores(db, c) {
+  const hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+  if (!c && await db.hget("ig:seg", hoje).catch(() => null)) return;
+  c = c || await conta(db); if (c && c.ok && c.seguidores) await db.hset("ig:seg", hoje, String(c.seguidores));
+}
+
+module.exports = { g, fotoSeguidores, conta, lista, salva, tick, publicaAgora, apaga, lancamento, legendaIA };

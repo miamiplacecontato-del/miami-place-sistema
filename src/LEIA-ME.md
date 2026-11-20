@@ -19,6 +19,7 @@ A tela do app é montada a partir destas partes, na ordem de `ordem.json`.
 | 16-miami-phone | consultas do banco, Pixels, PDV rápido |
 | 17-diana | DIANA, Meta Ads, qualidade dos leads, análise do atendimento, Instagram, imprimir |
 | 17b-diana-recupera | Recuperar vendas (clientes parados com a mensagem de retomada pronta) |
+| 17d-diana-instagram | Instagram: Análise (esta semana × semana passada) e Automações (comentário/direct) |
 | 18-diana-automacoes | editor de automações (estilo DataCrazy) |
 | 19-acesso-site-os | acessos, venda do site, cupons, OS, peças, dinheiro, retorno, oferta do grupo |
 | 20-fidelidade-trocas | Miami 12 (películas), trocas e devoluções |
