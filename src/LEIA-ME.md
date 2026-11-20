@@ -17,6 +17,7 @@ A tela do app é montada a partir destas partes, na ordem de `ordem.json`.
 | 14-ads | anúncios, pixel, IA de anúncios, controle de tráfego, quadro do CRM |
 | 15-vendas-caixa | nova venda, menu de vendas, caixa, lucro real |
 | 16-miami-phone | consultas do banco, Pixels, PDV rápido |
+| 16z-diana-ds | DIANA: sistema de design (paleta oficial, Inter, ícones Lucide, botões .dbtn, cartões .dcard, campos .dinput, badges, skeleton) |
 | 17-diana | DIANA, Meta Ads, qualidade dos leads, análise do atendimento, Instagram, imprimir |
 | 17b-diana-recupera | Recuperar vendas (clientes parados com a mensagem de retomada pronta) |
 | 17d-diana-instagram | Instagram: Análise (esta semana × semana passada) e Automações (comentário/direct) |
