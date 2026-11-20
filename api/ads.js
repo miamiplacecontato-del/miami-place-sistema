@@ -763,6 +763,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ig_auto") return send(res, 200, await require("./_instaauto").painel(db));
     if (q.get("op") === "ig_midias") return send(res, 200, await require("./_instaauto").midias(db));
     if (q.get("op") === "ig") { const I = require("./_insta"); const [conta, posts] = await Promise.all([I.conta(db, q.get("fresca") === "1"), I.lista(db)]); const rel = JSON.parse((await db.hget("relogio", "ultimo").catch(() => null)) || "null"); return send(res, 200, { conta, posts, relogio: rel && rel.em }); }
+    if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));
     if (q.get("op") === "qualidade") return send(res, 200, await qualidade(db, q.get("p"), temMeta, { max: Math.min(25, +q.get("max") || 15) }));
