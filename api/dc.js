@@ -37,6 +37,18 @@ module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
   if (await require("./_lib").bloqueiaVendApp(req, res)) return; // CRM/conversas: só gerência
   try {
+    // ----- conectores SellFlux e Metrito (api/_conectores.js) -----
+    if (/^conect_/.test(q.get("op") || "")) {
+      if (await require("./_lib").soDono(req, res)) return;
+      const X = require("./_conectores"), db = store(), op = q.get("op"), b = req.method === "POST" ? await readBody(req).catch(() => ({})) : {};
+      try {
+        if (op === "conect_cfg") return send(res, 200, await X.cfg(db));
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        if (op === "conect_salva") return send(res, 200, await X.salva(db, b));
+        if (op === "conect_testa") return send(res, 200, await X.testa(db, b));
+        return send(res, 404, { error: { code: "op", message: "Operação desconhecida" } });
+      } catch (e) { return send(res, e.status || 500, { error: { code: "erro", message: e.message } }); }
+    }
     // ----- CRM próprio da DIANA: negócios (api/_negocios.js) -----
     if (/^neg_/.test(q.get("op") || "")) {
       const N = require("./_negocios"), db = store(), op = q.get("op").slice(4), L = require("./_lib"), por = (await L.nomeAssinatura(req).catch(() => "")) || "Gerência";

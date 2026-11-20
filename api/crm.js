@@ -191,7 +191,7 @@ async function processa(dc, x, a, alvo) {
   let lead = (await busca(x.tel)) || (sem9 && (await busca(sem9)));
   if (!lead) { lead = parse(await dc.call("DATACRAZY_lead_create", { name: x.nome, phone: "+" + x.tel })); lead = lead.data || lead; r.novo = true; }
   if (!lead || !lead.id) throw new Error("não consegui achar nem criar o lead");
-  if (/miamis*place/i.test(lead.name || "") || LOJA_TELS.includes(String(lead.phone || "").replace(/D/g, ""))) { r.pulado = "telefone da loja"; return r; }
+  if (/miami\s*place/i.test(lead.name || "") || LOJA_TELS.includes(String(lead.phone || "").replace(/\D/g, ""))) { r.pulado = "telefone da loja"; return r; }
   r.leadId = lead.id;
   const neg = (parse(await dc.call("DATACRAZY_lead_list_businesses", { id: lead.id, limit: 50 })) || {}).data || [];
   if (neg.some(b => b.pipelineId === alvo.pipeline && b.status === "in_process")) { r.pulado = "já tem negócio aberto nesse funil"; return r; }

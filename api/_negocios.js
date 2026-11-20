@@ -121,6 +121,7 @@ async function salva(db, b, por) {
       [f.id, et, campos.tel || null, campos.nome || null, campos.titulo || campos.produto || null, campos.valor || 0, campos.produto || null, vendedor || null, campos.origem || null])).rows[0];
     await ativ(k, n.id, "sistema", "Negócio criado" + (vendedor ? " · vendedor " + vendedor : ""), por);
     dispara(db, { tipo: "etapa", etapa: (f.etapas.find(e => e.id === et) || {}).nome || "" }, n);
+    await require("./_conectores").negocio(db, "criado", n, { funil: f.nome, etapa: (f.etapas.find(e => e.id === et) || {}).nome || "" });
     return limpa(n);
   });
 }
@@ -148,6 +149,7 @@ async function move(db, { id, etapa, funil }, por) {
   });
   if (r.igual) return { ok: true };
   dispara(db, { tipo: "etapa", etapa: r.e.nome }, r.n);
+  await require("./_conectores").negocio(db, "etapa", r.n, { etapa: r.e.nome, funil: r.f.nome });
   if (r.n.dc_id && r.e.dc_id) r.dc = await dcAcao("move", { ids: [r.n.dc_id], destinationStageId: r.e.dc_id });
   return { ok: true, antes: r.de, dc: r.dc };
 }
@@ -163,6 +165,7 @@ async function fecha(db, { id, status, motivo, valor, obs }, por) {
     return { n, antes: { status: n.status, motivo: n.motivo, valor: +n.valor } };
   });
   if (status === "ganho") dispara(db, { tipo: "ganho" }, r.n);
+  if (status !== "aberto") await require("./_conectores").negocio(db, status, r.n, { motivo });
   if (r.n.dc_id) {
     if (status === "ganho") r.dc = await dcAcao("win", { ids: [r.n.dc_id] });
     else if (status === "aberto") r.dc = await dcAcao("restore", { ids: [r.n.dc_id] });
@@ -334,11 +337,12 @@ async function tick(db) {
 }
 
 // cria o negócio a partir de uma conversa (botão "Criar negócio" no Atendimento / Recuperar vendas)
-async function deConversa(db, { tel, nome, origem }, por) {
+async function deConversa(db, { tel, nome, origem, produto, valor, vendedor }, por) {
   const t = tel55(tel); if (!t) throw erro("Telefone inválido");
   const ja = await pg(async k => (await k.query("select * from public.crm_negocio where status='aberto' and right(tel,8)=$1 order by movido_em desc limit 1", [t.slice(-8)])).rows[0]);
   if (ja) return { ...limpa(ja), jaExistia: true };
-  return salva(db, { tel: t, nome, origem: origem || "WhatsApp", distribuir: true }, por);
+  const vd = /sem vendedor/i.test(vendedor || "") ? "" : String(vendedor || "").split(/\s+/)[0].toUpperCase();
+  return salva(db, { tel: t, nome, origem: origem || "WhatsApp", produto, valor: valor || undefined, vendedor: vd, distribuir: !vd }, por);
 }
 
 module.exports = { quadro, detalhe, salva, move, fecha, nota, ativFeita, ativApaga, ativVolta, apaga, volta, agenda, relatorio, funisSalva, importaDC, tick, deConversa, motivos, _int: { pg, funis, tel55 } };
