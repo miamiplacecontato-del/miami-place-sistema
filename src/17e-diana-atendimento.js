@@ -3,7 +3,7 @@
 S.tr=S.tr||{d:{}};
 const trChave=()=>{const D=S.dan||{};return D.de?"de="+D.de+"&ate="+(D.ate||D.de):"dias="+(D.dias||30)};
 function trCarrega(){const T=S.tr,k=trChave();if(T.carr===k)return;T.carr=k;T.erro="";
- fetch("/api/ads?op=troca&"+k,{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);T.d[k]=j}).catch(e=>{T.erro=e.message}).finally(()=>{T.carr="";if(S.dianaSub==="analise")mpVai(false)})}
+ fetch("/api/ads?op=troca&"+k,{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);if(!j.atual)throw new Error("sem dados de troca agora");T.d[k]=j}).catch(e=>{T.erro=e.message}).finally(()=>{T.carr="";if(S.dianaSub==="analise")mpVai(false)})}
 const trDec=x=>x==null?"—":String(Math.round(x*10)/10).replace(".",",");
 const trMoeda=x=>"R$ "+Math.round(+x||0).toLocaleString("pt-BR");
 function trDelta(a,b,inv){if(a==null||b==null)return"";if(!b&&!a)return'<span style="color:#929299">igual</span>';if(!b)return'<span style="color:#22C55E">novo</span>';const p=Math.round((a-b)/b*100),bom=inv?p<=0:p>=0;return`<span style="color:${p===0?"#929299":bom?"#22C55E":"#EF4444"};font-weight:800">${p>0?"▲":p<0?"▼":"="} ${Math.abs(p)}%</span>`}
