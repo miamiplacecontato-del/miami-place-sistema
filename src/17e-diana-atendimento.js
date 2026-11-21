@@ -35,3 +35,29 @@ function trocaPainel(){const T=S.tr,k=trChave(),R=T.d[k];if(!R&&T.carr!==k&&!T.e
  const lista=`<details style="margin-top:14px"${T.abre?" open":""} data-trabre><summary style="cursor:pointer;font-weight:800">Quem quer dar o iPhone na troca (${L.length})</summary><div style="margin-top:8px">${L.map(x=>`<div ${x.conv?`data-danconv="${esc(x.conv)}" role="button" tabindex="0"`:""} style="display:flex;gap:10px;align-items:flex-start;padding:8px;border-bottom:1px solid #1E1E22;font-size:.8rem;${x.conv?"cursor:pointer":""}"><div style="flex:1;min-width:0"><b>${esc(x.nome||x.tel)}</b> <span style="color:#929299">${new Date(x.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span>${x.modelo?` <span style="background:#2a2410;color:#FFD978;border-radius:6px;padding:0 6px;font-size:.72rem;font-weight:800">${esc(x.modelo)}</span>`:""}${x.resultado==="comprou"?' <span style="color:#22C55E;font-weight:800;font-size:.72rem">✓ comprou</span>':""}<div style="color:#C4C4CC;margin-top:2px">“${esc(x.trecho)}”</div></div></div>`).join("")||'<div style="color:#929299">Ninguém no período.</div>'}</div></details>`;
  return`<div style="${box}">${tit}${frase}${kpis}${graf}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-top:16px">${mods}${fech}</div>${lista}</div>`}
 document.addEventListener("toggle",e=>{if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-trabre"))S.tr.abre=e.target.open},true);
+
+// ---------- relatório em PDF do tempo de resposta (usa a lista que está na tela, com os filtros) ----------
+function danTrRelatorio(){const D=S.dan,C=D._C||[];if(!C.length){toast("Nenhuma conversa nesse filtro");return}
+ const mn=v=>v==null?"—":v<60?Math.round(v)+" min":v<1440?(v/60).toFixed(1).replace(".",",")+" h":Math.round(v/1440)+" d";
+ const faixa=v=>v==null?"sem resposta":v<=10?"até 10 min":v<=30?"10 a 30 min":"mais de 30 min",cor=v=>v==null?"#666":v<=10?"#15803d":v<=30?"#b45309":"#b91c1c";
+ const T=C.map(c=>c.tResp).filter(v=>v!=null),med=T.length?T.reduce((a,b)=>a+b,0)/T.length:null,ord=[...T].sort((a,b)=>a-b),mediana=ord.length?ord[Math.floor(ord.length/2)]:null;
+ const cont=k=>C.filter(c=>faixa(c.tResp)===k).length,pct=n=>C.length?Math.round(n/C.length*100)+"%":"—";
+ const V={};C.forEach(c=>{const v=V[c.atendente]||(V[c.atendente]={n:0,t:[],l:0,s:0,comp:0});v.n++;if(c.tResp!=null){v.t.push(c.tResp);if(c.tResp>30)v.l++}else v.s++;if(c.comprou||c.resultado==="comprou")v.comp++});
+ const per=D.de?mpData(D.de)+" a "+mpData(D.ate||D.de):D.dias==="ontem"?"ontem":D.dias==1?"hoje":"últimos "+D.dias+" dias";
+ const linhasV=Object.entries(V).map(([n,v])=>[n,v,v.t.length?v.t.reduce((a,b)=>a+b,0)/v.t.length:null]).sort((a,b)=>(b[2]??1e9)-(a[2]??1e9));
+ const L=[...C].sort((a,b)=>(b.tResp??1e9)-(a.tResp??1e9));
+ const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Tempo de resposta · Miami Place</title><style>
+ body{font-family:Inter,Arial,sans-serif;color:#111;margin:28px;font-size:12px}h1{font-size:20px;margin:0}h2{font-size:14px;margin:22px 0 8px;border-bottom:2px solid #E5B94F;padding-bottom:4px}
+ .sub{color:#555;margin:4px 0 16px}.k{display:inline-block;border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:0 8px 8px 0;min-width:110px}.k b{display:block;font-size:17px}
+ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top}th{background:#f5f5f5;font-size:11px}td.n,th.n{text-align:right}
+ @media print{body{margin:12mm}tr{page-break-inside:avoid}}</style></head><body>
+ <h1>Tempo de resposta aos leads · Miami Place</h1><div class="sub">Período: ${esc(per)}${(D._fNome||[]).length?" · filtro: "+esc(D._fNome.join(" · ")):""} · gerado em ${new Date().toLocaleString("pt-BR")}</div>
+ <div class="k">Conversas<b>${C.length}</b></div><div class="k">Média<b>${mn(med)}</b></div><div class="k">Mediana<b>${mn(mediana)}</b></div>
+ ${["até 10 min","10 a 30 min","mais de 30 min","sem resposta"].map(k=>`<div class="k">${k}<b>${cont(k)} <span style="font-size:11px;color:#666">(${pct(cont(k))})</span></b></div>`).join("")}
+ <h2>Por vendedor</h2><table><tr><th>Vendedor</th><th class="n">Conversas</th><th class="n">Média</th><th class="n">+30 min</th><th class="n">Sem resposta</th><th class="n">Compraram</th></tr>
+ ${linhasV.map(([n,v,m])=>`<tr><td>${esc(n)}</td><td class="n">${v.n}</td><td class="n" style="color:${cor(m)}">${mn(m)}</td><td class="n">${v.l}</td><td class="n">${v.s}</td><td class="n">${v.comp}</td></tr>`).join("")}</table>
+ <h2>Clientes (do mais demorado para o mais rápido)</h2><table><tr><th>Cliente</th><th>Telefone</th><th>Vendedor</th><th>Última mensagem</th><th class="n">Respondeu em</th><th>Resultado</th></tr>
+ ${L.map(c=>`<tr><td>${esc(c.nome||"Cliente")}</td><td>${esc(c.tel||"")}</td><td>${esc(c.atendente||"")}</td><td>${new Date(c.ultima).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</td><td class="n" style="color:${cor(c.tResp)};font-weight:700">${c.tResp==null?"sem resposta":mn(c.tResp)}</td><td>${esc(c.comprou?"comprou":c.resultado||"")}</td></tr>`).join("")}</table>
+ <script>setTimeout(()=>print(),300)</scr${""}ipt></body></html>`;
+ const w=window.open("","_blank");if(!w){toast("Libere as janelas (pop-up) para gerar o PDF");return}w.document.open();w.document.write(html);w.document.close()}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-dantrpdf]");if(!t)return;e.preventDefault();e.stopPropagation();danTrRelatorio()},true);
