@@ -51,7 +51,7 @@ function danTrRelatorio(){const D=S.dan,C=D._C||[];if(!C.length){toast("Nenhuma 
  .sub{color:#555;margin:4px 0 16px}.k{display:inline-block;border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:0 8px 8px 0;min-width:110px}.k b{display:block;font-size:17px}
  table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top}th{background:#f5f5f5;font-size:11px}td.n,th.n{text-align:right}
  @media print{body{margin:12mm}tr{page-break-inside:avoid}}</style></head><body>
- <h1>Tempo de resposta aos leads · Miami Place</h1><div class="sub">Período: ${esc(per)}${(D._fNome||[]).length?" · filtro: "+esc(D._fNome.join(" · ")):""} · gerado em ${new Date().toLocaleString("pt-BR")}</div>
+ <h1>Tempo de resposta aos leads · ${esc((D.f&&D.f.atendente)||"Miami Place")}</h1><div class="sub">Período: ${esc(per)}${(D._fNome||[]).length?" · filtro: "+esc(D._fNome.join(" · ")):""} · gerado em ${new Date().toLocaleString("pt-BR")}</div>
  <div class="k">Conversas<b>${C.length}</b></div><div class="k">Média<b>${mn(med)}</b></div><div class="k">Mediana<b>${mn(mediana)}</b></div>
  ${["até 10 min","10 a 30 min","mais de 30 min","sem resposta"].map(k=>`<div class="k">${k}<b>${cont(k)} <span style="font-size:11px;color:#666">(${pct(cont(k))})</span></b></div>`).join("")}
  <h2>Por vendedor</h2><table><tr><th>Vendedor</th><th class="n">Conversas</th><th class="n">Média</th><th class="n">+30 min</th><th class="n">Sem resposta</th><th class="n">Compraram</th></tr>
