@@ -225,7 +225,9 @@ gsLogin().then(boot);
 // Atualização automática do app (todos os acessos): procura versão nova a cada 2 min e ao voltar para o app;
 // quando a versão nova assume, recarrega sozinho — mas não no meio de uma digitação (espera sair do campo ou o app ir para o fundo).
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});let _swRel=false,_swPend=false;
-  const digitando=()=>{const a=document.activeElement;return!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||!!document.querySelector(".vdmodal")};
+  // caixa de mensagem do chat vazia (ou só com a pré-resposta automática) não conta como "digitando": no Atendimento o cursor fica sempre nela e o app nunca atualizava
+  const digitando=()=>{const a=document.activeElement;if(a&&a.id==="chatMsg"&&(!a.value.trim()||a.dataset.pre==="1"))return!!document.querySelector(".vdmodal,#prModal");if(a&&a.isContentEditable)return true;return!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&String(a.value||"").trim())||!!document.querySelector(".vdmodal,#prModal")};
+  setInterval(()=>{if(_swPend&&!_swRel&&!digitando()){_swRel=true;location.reload()}},5000);
   const recarrega=()=>{if(_swRel)return;if(document.visibilityState==="visible"&&digitando()){_swPend=true;return}_swRel=true;location.reload()};
   if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",recarrega);
   const procura=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});

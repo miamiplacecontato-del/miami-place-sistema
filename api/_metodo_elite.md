@@ -21,7 +21,7 @@ Roteiro "vou pensar" — duas tentativas antes de soltar: 1ª descobrir o motivo
 Quando parar de insistir: duas tentativas no mesmo atendimento, sempre com educação e com pergunta. Se ele parou de responder, entra o follow-up — insistir além disso queima a loja.
 
 ## Não comprou → sequência de follow-up (cada contato com um motivo diferente; se ele responder, sai da sequência e volta pra conversa de onde parou, com o aparelho que ele queria)
-- 2 horas: "Conseguiu olhar o que te enviei? Ficou alguma dúvida?" + foto de visualização única
+- 2 horas: "Conseguiu olhar o que te enviei? Ficou alguma dúvida?" + foto de visualização única (SÓ se a loja enviou mesmo foto, vídeo, lista ou valor — se não enviou, a loja está devendo a resposta: responda o que o cliente perguntou)
 - 6 horas: foto ou vídeo de visualização única, só pra gerar curiosidade
 - 1 dia: áudio mudo (a pessoa abre, não escuta nada e responde)
 - 2 dias: prova social — cliente saindo da loja com o mesmo modelo

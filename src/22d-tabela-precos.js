@@ -1,0 +1,27 @@
+// 💲 TABELA DE PREÇOS (Conversas): a mesma tabela que a IA usa para responder. O gerente edita aqui e salva —
+// a IA passa a usar os valores novos em até 1 minuto. O vendedor só vê (serve de consulta rápida durante o atendimento).
+S.precos=null;
+const prBRL=v=>Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function precosBotao(){return`<button type="button" data-precos class="ghost sm" style="margin:0 0 8px 6px;border-color:#1E4A2E;color:#7EE2A8">💲 Tabela de preços</button>`}
+async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credentials:"same-origin"}).then(x=>x.json()).catch(()=>null);if(!r||!r.tabela)return toast("Não consegui abrir a tabela.");
+  S.precos=r.tabela.map(x=>({...x}));const pode=!mpEhVendApp();
+  const linha=(x,i)=>`<tr data-i="${i}"><td><input data-k="modelo" value="${esc(x.modelo)}" ${pode?"":"disabled"} placeholder="iPhone 17 Pro"></td><td><input data-k="memoria" value="${esc(x.memoria)}" ${pode?"":"disabled"} style="width:70px" placeholder="256GB"></td><td><select data-k="estado" ${pode?"":"disabled"}><option${x.estado==="lacrado"?" selected":""}>lacrado</option><option${x.estado==="seminovo"?" selected":""}>seminovo</option></select></td><td><input data-k="preco" value="${x.preco?prBRL(x.preco):""}" ${pode?"":"disabled"} style="width:100px" inputmode="decimal" placeholder="9.899,00"></td><td class="prparc" style="color:#A1A1AA;white-space:nowrap">${x.preco?"12x "+prBRL(Math.round(x.preco/12*100)/100):""}</td>${pode?`<td><button type="button" class="ghost sm" data-prtira="${i}" aria-label="Tirar">✕</button></td>`:""}</tr>`;
+  const o=document.createElement("div");o.id="prModal";o.style.cssText="position:fixed;inset:0;background:#000a;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
+  const pinta=()=>{o.innerHTML=`<div style="background:#15151B;border:1px solid #2A2A30;border-radius:14px;max-width:680px;width:100%;max-height:90vh;overflow:auto;padding:16px">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>💲 Tabela de preços</b><button type="button" class="ghost sm" data-prfecha>Fechar</button></div>
+   <div class="small muted" style="margin:6px 0 10px">A IA do Copiloto só manda preço desta tabela (ou que a loja já passou na conversa). Atualizada em ${esc(r.atualizado||"")}${r.por?" por "+esc(r.por):""}.${pode?" Mudou a etiqueta? Mude aqui e salve.":""}</div>
+   <table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="color:#7A7A82;text-align:left"><th>Modelo</th><th>Memória</th><th>Condição</th><th>À vista (R$)</th><th>Cartão</th>${pode?"<th></th>":""}</tr></thead><tbody>${S.precos.map(linha).join("")}</tbody></table>
+   ${pode?`<div style="display:flex;gap:8px;margin-top:12px;justify-content:space-between"><button type="button" class="ghost sm" data-prmais>+ Modelo</button><button type="button" class="pri sm" data-prsalva>Salvar tabela</button></div>`:""}</div>`};
+  pinta();document.body.appendChild(o);
+  o.addEventListener("input",e=>{const tr=e.target.closest("tr[data-i]");if(!tr)return;const x=S.precos[+tr.dataset.i];const k=e.target.dataset.k;
+    if(k==="preco"){x.preco=+String(e.target.value).replace(/[^\d,]/g,"").replace(",",".")||0;tr.querySelector(".prparc").textContent=x.preco?"12x "+prBRL(Math.round(x.preco/12*100)/100):""}else x[k]=e.target.value});
+  o.addEventListener("change",e=>{const tr=e.target.closest("tr[data-i]");if(tr&&e.target.dataset.k==="estado")S.precos[+tr.dataset.i].estado=e.target.value});
+  o.addEventListener("click",async e=>{const t=e.target;if(t===o||t.closest("[data-prfecha]")){o.remove();return}
+    if(t.closest("[data-prmais]")){S.precos.push({modelo:"",memoria:"",estado:"lacrado",preco:0});pinta();return}
+    const tira=t.closest("[data-prtira]");if(tira){const i=+tira.dataset.prtira,ant=S.precos[i];S.precos.splice(i,1);pinta();if(typeof rcBarraDesfaz==="function")rcBarraDesfaz("Modelo tirado (salve para valer)",()=>{S.precos.splice(i,0,ant);pinta()});return}
+    if(t.closest("[data-prsalva]")){t.disabled=true;t.textContent="Salvando…";
+      try{const rr=await fetch("/api/ads?op=precos_salva",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tabela:S.precos,quem:S.nome||"Paulo"})});const j=await rr.json();if(!rr.ok)throw new Error((j.error&&j.error.message)||"erro");
+        r.atualizado=j.atualizado;r.por=j.por;S.precos=j.tabela;pinta();toast("✅ Tabela salva — a IA já usa os preços novos")}catch(err){toast("Não salvou: "+err.message);t.disabled=false;t.textContent="Salvar tabela"}}})}
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-precos]")){e.preventDefault();precosAbre()}});
+// o botão entra ao lado de "⭐ Exemplos da loja"
+{const _ex=exemplosBotao;exemplosBotao=function(){return _ex()+precosBotao()}}
