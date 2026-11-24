@@ -417,8 +417,19 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
       if(S._abrindoFicha)return;S._abrindoFicha=true;toast("Abrindo o contato…");
       try{const j=await dcDireto("op=ficha&criar=1&nome="+encodeURIComponent(C.nome||"")+"&tel="+encodeURIComponent(String(C.tel||"").replace(/\D/g,""))+"&conv="+encodeURIComponent(C.id));const F=S.dc.lead[j.lead.id]||(S.dc.lead[j.lead.id]={});fichaMonta(F,j);F.msgs=null;C.lead=j.lead.id;if(j.lead.criado)toast("Cliente novo: cadastrei no CRM");ir(j.lead.id)}
       finally{S._abrindoFicha=false}return}
-    if(a.crm==="chatenviar"){const txt=v("chatMsg").trim();if(!txt)return;el.disabled=true;if(/^[gw]:/.test(String(S.crmChat.id))){const ehW=String(S.crmChat.id).startsWith("w:");const r=await fetch("/api/dc?op="+(ehW?"wsend":"gsend")+"&chat="+encodeURIComponent(S.crmChat.id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:txt})});const j=await r.json().catch(()=>({}));el.disabled=false;if(!r.ok)return alert((ehW?"Não enviou pelo WhatsApp da DIANA:":"Não enviou no grupo:")+"\n\n"+((j.error&&j.error.message)||r.status));const b=$("#chatMsg");if(b){b.value="";b.blur();b.dispatchEvent(new Event("input"))}toast(ehW?"Enviada pela DIANA":"Enviada no grupo");S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),1500);return}await dcCall("DATACRAZY_conversation_send_message",{id:S.crmChat.id,body:txt});const b=$("#chatMsg");if(b){b.value="";b.blur();b.dispatchEvent(new Event("input"))}toast("Enviada");
-      await dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_list");S.dc.chat.rolar=true;dcChat(true);return}
+    // ENVIO INSTANTÂNEO: a mensagem aparece na conversa na hora (cinza "enviando"), o campo limpa e já aceita a próxima;
+    // o envio de verdade termina por trás. Se falhar, a bolha fica vermelha com o motivo e o texto volta para o campo.
+    if(a.crm==="chatenviar"){const C=S.crmChat,txt=v("chatMsg").trim();if(!txt||!C)return;
+      const ta=$("#chatMsg");if(ta){ta.value="";ta.dispatchEvent(new Event("input"));ta.focus()}
+      const e={id:"t"+Date.now()+Math.random().toString(36).slice(2,5),conv:C.id,tipo:"TEXT",leg:txt,fase:"enviando…"};(S.envios=S.envios||[]).push(e);
+      const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
+      const pinta=()=>{const x=document.getElementById("env-"+e.id);if(x)x.outerHTML=envioHTML(e)};
+      (async()=>{try{
+        if(/^[gw]:/.test(String(C.id))){const ehW=String(C.id).startsWith("w:");const r=await fetch("/api/dc?op="+(ehW?"wsend":"gsend")+"&chat="+encodeURIComponent(C.id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status)}
+        else{await dcCall("DATACRAZY_conversation_send_message",{id:C.id,body:txt});dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_list")}
+        e.fase="enviada ✓";pinta();setTimeout(()=>{S.envios=(S.envios||[]).filter(x=>x!==e);if(S.crmChat&&S.crmChat.id===C.id){S.dc.chat.rolar=true;dcChat(true)}},1200)
+      }catch(er){e.erro=String(er.message||er).slice(0,120);pinta();toast("Não enviou: "+e.erro);const t2=$("#chatMsg");if(t2&&!t2.value){t2.value=txt;t2.dispatchEvent(new Event("input"))}}})();
+      return}
     if(a.crm==="fichaatualiza"){dcFicha(S.crmLead,true);return}
     if(a.crm==="buscar"){dcBuscar(($("#crmBusca")||{}).value||"");return}
     if(a.crm==="limpabusca"){S.crmBusca="";S.dc.busca=null;render();return}
@@ -624,6 +635,19 @@ const C3_CSS=`<style>
 body.chatcheio.teclado .c3m .crmchat.full~.crmenvia,body.teclado .c3m .crmchat.full~.crmenvia,body.chatcheio .c3m .crmenvia,.c3 .c3m .crmenvia{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;width:auto!important;margin:0!important;z-index:auto!important;transform:none!important}
 /* botão Imprimir/PDF some nas Conversas (ficava por cima dos Detalhes) */
 #btnImprime{display:none!important}
+/* TELA LIMPA nas Conversas: topo sem sino/empresa/plano/perfil, busca menor; abas, contagem, cabeçalho do contato e etapas menores */
+header:has(.dbusca){height:44px!important;padding:0 14px!important}
+header:has(.dbusca) [aria-label="Notificações"],header:has(.dbusca) .dempresa,header:has(.dbusca) .dplanochip,header:has(.dbusca) .dperfil{display:none!important}
+header:has(.dbusca) .dbusca{max-width:380px!important}header:has(.dbusca) .dbusca input{height:30px!important;font-size:.78rem!important;border-radius:8px!important}
+#dianaConteudo{padding-top:8px!important}#dianaConteudo>div[data-noprint]{margin-bottom:8px!important}#dianaConteudo>div[data-noprint] [data-ddnav]{padding:3px 10px!important;font-size:.74rem!important}
+.c3abas{top:8px!important}.c3abas button{padding:2px 9px!important;font-size:.72rem!important;min-height:0!important;height:26px!important}
+.c3l .c3top{padding:6px 8px 0!important}.c3l .c3top h3{font-size:.84rem!important;margin:0 0 5px!important}
+.c3stats{gap:4px!important;margin-bottom:5px!important}.c3st{padding:3px 2px!important;border-radius:6px!important;display:flex;align-items:baseline;justify-content:center;gap:4px}.c3st b{font-size:.8rem!important;display:inline!important}.c3st small{font-size:.58rem!important}
+.c3l #exBt{margin:0 8px 5px!important;padding:2px 8px!important;font-size:.68rem!important;height:24px!important}
+.c3m .chattopo{padding:5px 10px!important}.c3m .chattopo .avatar,.c3m .chattopo [class*=av]{width:30px!important;height:30px!important;min-width:30px!important;font-size:.75rem!important}.c3m .chattopo b{font-size:.84rem!important}.c3m .chattopo small{display:none!important}.c3m .chattopo button{min-height:0!important;padding:3px 8px!important}
+.c3etapas{padding:4px 10px!important}.c3et{min-width:44px!important;gap:1px!important}.c3et small{font-size:.56rem!important}.c3bol{width:13px!important;height:13px!important;font-size:.5rem!important;border-width:1.5px!important}.c3lin{margin-top:6px!important}
+.c3barra{padding:4px 10px!important;font-size:.68rem!important}.c3barra button{padding:2px 8px!important;font-size:.7rem!important;min-height:0!important}
+.c3cab{padding:8px 0 8px 14px!important;margin-bottom:8px!important;font-size:.88rem}
 </style>`;
 function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
  try{meio=C?crmChatView():`<div class="c3vazio">💬<br>Escolha uma conversa à esquerda.</div>`}finally{}
@@ -635,3 +659,5 @@ function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
 // marca a conversa aberta na lista e redesenha ao mudar o tamanho da janela (3 colunas ⇄ normal)
 new MutationObserver(()=>{if(!c3Ativo())return;const g=document.querySelector(".c3");if(g){const h=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-10));if(g.style.height!==h+"px")g.style.height=h+"px"}const id=S.crmChat&&String(S.crmChat.id);document.querySelectorAll(".c3 .convitem").forEach(b=>b.classList.toggle("c3sel",b.dataset.chat===id))}).observe(document.documentElement,{childList:true,subtree:true});
 let c3Era=null;addEventListener("resize",()=>{const g=document.querySelector(".c3");if(g)g.style.height=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-10))+"px";const a=matchMedia("(min-width:1200px)").matches;if(c3Era!==null&&a!==c3Era&&S.tab==="crm")render(true);c3Era=a});
+// computador: Enter envia, Shift+Enter pula linha (como no WhatsApp Web). Só no campo do chat.
+document.addEventListener("keydown",e=>{if(!e.target||e.target.id!=="chatMsg"||e.key!=="Enter"||e.shiftKey||e.isComposing||!matchMedia("(pointer:fine)").matches)return;e.preventDefault();const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()});
