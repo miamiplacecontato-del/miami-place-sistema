@@ -8,7 +8,9 @@ if(!MP_SITE){const VELHO=/Mercado Fone/gi,NOVO="Miami Phone",troca=t=>t.replace(
   const noElem=el=>{if(!tem(el.textContent))return;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))noTexto(n)};
   new MutationObserver(L=>{for(const m of L){if(m.type==="characterData")noTexto(m.target);else m.addedNodes.forEach(n=>{if(n.nodeType===3)noTexto(n);else if(n.nodeType===1)noElem(n)})}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
   const al=window.alert.bind(window),cf=window.confirm.bind(window),pr=window.prompt.bind(window);window.alert=m=>al(troca(String(m)));window.confirm=m=>cf(troca(String(m)));window.prompt=(m,d)=>pr(troca(String(m)),d)}
-if(MP_SITE){document.documentElement.classList.add("mpsite");document.title="Miami Phone";{const f=document.createElement("link");f.rel="stylesheet";f.href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";document.head.appendChild(f);const g=document.createElement("link");g.rel="stylesheet";g.href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";document.head.appendChild(g)}const si=window.setInterval.bind(window);window.setInterval=(f,ms,...a)=>ms>=5000?0:si(f,ms,...a)}
+if(MP_SITE){document.documentElement.classList.add("mpsite");document.title="Miami Phone";{const f=document.createElement("link");f.rel="stylesheet";f.href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";document.head.appendChild(f);const g=document.createElement("link");g.rel="stylesheet";g.href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";document.head.appendChild(g)}const si=window.setInterval.bind(window);window.siVivo=si;window.setInterval=(f,ms,...a)=>ms>=5000?0:si(f,ms,...a)}
+// relógio que SEMPRE roda (o site corta os relógios ≥5 s para economizar; o atendimento ao vivo e a atualização do app precisam deles)
+if(!window.siVivo)window.siVivo=window.setInterval.bind(window);
 const MF="MERCADO_FONE", DC="DATACRAZY";
 const CACHE_VER="v77";
 const TZ="America/Sao_Paulo";

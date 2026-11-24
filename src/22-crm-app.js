@@ -322,11 +322,13 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
   try{const r=await fetch("/api/dc?op=pulso",{credentials:"same-origin"});if(!r.ok)return;const j=await r.json(),novo={};(j.l||[]).forEach(x=>novo[x.id]=x.u);
     const ant=S.pulso;S.pulso=novo;if(!Object.keys(ant).length)return;
     const mudou=Object.keys(novo).filter(id=>ant[id]!==novo[id]);if(!mudou.length)return;
+    // tela de 3 colunas: com a conversa aberta, a lista da esquerda também atualiza (no máximo a cada 10 s; troca só a lista)
+    if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&mudou.some(id=>id!==S.crmChat.id)&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
     if(S.crmChat&&(mudou.includes(S.crmChat.id)||String(S.crmChat.id).startsWith("w:")))dcChat(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas")dcConv(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
   catch(_){}finally{S._pulso=false}}
-setInterval(crmPulso,5000);
+siVivo(crmPulso,5000);
 /* ---- CRM · Hoje: conversas do dia por atendente (calculado no servidor: api/conversas) ---- */
 async function dcHoje(fresh){if(S.dc._hoje)return;S.dc._hoje=true;
   try{const r=await fetch("/api/conversas"+(fresh?"?fresh=1":""),{credentials:"same-origin"});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
@@ -476,7 +478,7 @@ function crmAoVivo(forca,lead){if(!S.mcp||S.tab!=="crm")return;if(!forca&&Date.n
   if(S.crmSub==="conversas"){dcConv(true);dcHoje()}
   if(S.crmSub==="equipe")dcEspera();
   else if(S.crmSub==="funil"&&S.crmStage)dcStage(S.crmStage,true)}
-setInterval(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},30000);
+siVivo(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},30000);
 // fora do CRM: confere as conversas a cada 90 s só para a bolinha verde do ícone
 setInterval(()=>{if(document.visibilityState==="visible"&&S.mcp&&S.tab!=="crm")dcHoje()},180000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.mcp)return;
@@ -523,7 +525,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=
  const i=+(t.dataset.iausa??t.dataset.iaenvia),txt=iaTextoDe(i),ta=document.getElementById("chatMsg");if(!ta||!txt)return;ta.value=txt;ta.dispatchEvent(new Event("input"));
  if(t.hasAttribute("data-iaenvia")){const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()}else ta.focus()});
 // com a conversa aberta, confere a cada 45 s se a IA já leu as mensagens novas
-setInterval(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^[gw]:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
+siVivo(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^[gw]:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
 addEventListener("resize",()=>{const C=S.crmChat,b=document.getElementById("iaSug");if(C&&b&&+b.dataset.largo!==(iaLargo()?1:0))b.outerHTML=iaSugHTML(C)});
 
 // ---------- ⭐ FAVORITAS no chat de Conversas (as mesmas da Análise: Redis ana:fav) ----------

@@ -241,7 +241,7 @@ S.ig=S.ig||{};
 const IG_TIPO={foto:["Foto","image"],carrossel:["Carrossel","images"],reels:["Reels (vídeo)","film"],story:["Story","circle-play"]};
 const IG_ST={rascunho:["Rascunho","#929299"],agendado:["Agendado","#3B82F6"],processando:["Publicando…","#F59E0B"],publicado:["Publicado","#22C55E"],erro:["Erro","#EF4444"]};
 function igCarrega(fresca){const G=S.ig;if(G.carr)return;G.carr=true;fetch("/api/ads?op=ig"+(fresca?"&fresca=1":""),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j.error)G.erro=j.error.message;else{G.d=j;G.erro=""}}).catch(e=>{G.erro=e.message}).finally(()=>{G.carr=false;if(S.dianaSub==="instagram")mpVai(false)})}
-setInterval(()=>{if(S.dianaSub==="instagram"&&S.ig.aba==="agenda"&&!document.hidden&&!S.ig.ed)igCarrega()},45000);
+siVivo(()=>{if(S.dianaSub==="instagram"&&S.ig.aba==="agenda"&&!document.hidden&&!S.ig.ed)igCarrega()},45000);
 const igPost=async corpo=>{const r=await fetch("/api/ads",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)});const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j};
 // foto: vira JPEG e é cortada para uma proporção que o Instagram aceita (4:5 a 1,91:1); story fica 9:16
 async function igPrepara(file,tipo){if(!/^image\//.test(file.type))return file;const img=await new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=URL.createObjectURL(file)});

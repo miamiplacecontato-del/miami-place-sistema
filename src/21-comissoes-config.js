@@ -98,7 +98,7 @@ async function ntPrefsSalvar(p){ntSalvaLocal(p);render();if(S.nt.sub){try{await 
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",ev=>{const m=ev.data||{};if(m.tipo!=="aviso")return;const p=ntPrefs();
   const qual=m.aviso&&m.aviso.tipo==="msg"?"msg":m.aviso&&m.aviso.pix?"pix":m.aviso&&m.aviso.iph?"iphone":"venda";if(p.som)tocar((p.tons||{})[qual]||p.tom);toast((m.aviso&&m.aviso.title)||"Nova venda");if(m.aviso&&m.aviso.tipo==="venda"){loadVendas(false,true);loadFluxo(true)}if(m.aviso&&m.aviso.tipo==="msg")crmAoVivo(true,m.aviso.lead);ntCarregar()});
 // Com o app aberto, ele mesmo pede ao servidor para conferir as vendas (assim avisa mesmo se a automação do n8n parar)
-setInterval(()=>{if(document.visibilityState==="visible"&&!S.nt.semBanco)ntApi("check",{}).catch(e=>{if(e.code==="not_configured")S.nt.semBanco=true})},90000);
+siVivo(()=>{if(document.visibilityState==="visible"&&!S.nt.semBanco)ntApi("check",{}).catch(e=>{if(e.code==="not_configured")S.nt.semBanco=true})},90000);
 const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<1?"agora":m<60?"há "+m+" min":m<1440?"há "+Math.round(m/60)+" h":"há "+Math.round(m/1440)+" dias"};
 VIEWS.notif=()=>{const N=S.nt,p=ntPrefs();if(N.hist===null&&!N.erro){if(!N.carregando){N.carregando=true;ntCarregar().finally(()=>{N.carregando=false})}return loadingCard("Abrindo as notificações…")}
   const ativo=!!N.sub,perm=("Notification" in window)?Notification.permission:"default";

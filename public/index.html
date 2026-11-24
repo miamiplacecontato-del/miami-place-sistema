@@ -1529,7 +1529,9 @@ if(!MP_SITE){const VELHO=/Mercado Fone/gi,NOVO="Miami Phone",troca=t=>t.replace(
   const noElem=el=>{if(!tem(el.textContent))return;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))noTexto(n)};
   new MutationObserver(L=>{for(const m of L){if(m.type==="characterData")noTexto(m.target);else m.addedNodes.forEach(n=>{if(n.nodeType===3)noTexto(n);else if(n.nodeType===1)noElem(n)})}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
   const al=window.alert.bind(window),cf=window.confirm.bind(window),pr=window.prompt.bind(window);window.alert=m=>al(troca(String(m)));window.confirm=m=>cf(troca(String(m)));window.prompt=(m,d)=>pr(troca(String(m)),d)}
-if(MP_SITE){document.documentElement.classList.add("mpsite");document.title="Miami Phone";{const f=document.createElement("link");f.rel="stylesheet";f.href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";document.head.appendChild(f);const g=document.createElement("link");g.rel="stylesheet";g.href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";document.head.appendChild(g)}const si=window.setInterval.bind(window);window.setInterval=(f,ms,...a)=>ms>=5000?0:si(f,ms,...a)}
+if(MP_SITE){document.documentElement.classList.add("mpsite");document.title="Miami Phone";{const f=document.createElement("link");f.rel="stylesheet";f.href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";document.head.appendChild(f);const g=document.createElement("link");g.rel="stylesheet";g.href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";document.head.appendChild(g)}const si=window.setInterval.bind(window);window.siVivo=si;window.setInterval=(f,ms,...a)=>ms>=5000?0:si(f,ms,...a)}
+// relógio que SEMPRE roda (o site corta os relógios ≥5 s para economizar; o atendimento ao vivo e a atualização do app precisam deles)
+if(!window.siVivo)window.siVivo=window.setInterval.bind(window);
 const MF="MERCADO_FONE", DC="DATACRAZY";
 const CACHE_VER="v77";
 const TZ="America/Sao_Paulo";
@@ -4497,7 +4499,7 @@ S.ig=S.ig||{};
 const IG_TIPO={foto:["Foto","image"],carrossel:["Carrossel","images"],reels:["Reels (vídeo)","film"],story:["Story","circle-play"]};
 const IG_ST={rascunho:["Rascunho","#929299"],agendado:["Agendado","#3B82F6"],processando:["Publicando…","#F59E0B"],publicado:["Publicado","#22C55E"],erro:["Erro","#EF4444"]};
 function igCarrega(fresca){const G=S.ig;if(G.carr)return;G.carr=true;fetch("/api/ads?op=ig"+(fresca?"&fresca=1":""),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j.error)G.erro=j.error.message;else{G.d=j;G.erro=""}}).catch(e=>{G.erro=e.message}).finally(()=>{G.carr=false;if(S.dianaSub==="instagram")mpVai(false)})}
-setInterval(()=>{if(S.dianaSub==="instagram"&&S.ig.aba==="agenda"&&!document.hidden&&!S.ig.ed)igCarrega()},45000);
+siVivo(()=>{if(S.dianaSub==="instagram"&&S.ig.aba==="agenda"&&!document.hidden&&!S.ig.ed)igCarrega()},45000);
 const igPost=async corpo=>{const r=await fetch("/api/ads",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)});const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j};
 // foto: vira JPEG e é cortada para uma proporção que o Instagram aceita (4:5 a 1,91:1); story fica 9:16
 async function igPrepara(file,tipo){if(!/^image\//.test(file.type))return file;const img=await new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=URL.createObjectURL(file)});
@@ -5181,7 +5183,7 @@ document.addEventListener("dragover",e=>{const z=e.target.closest&&e.target.clos
 document.addEventListener("dragleave",e=>{const z=e.target.closest&&e.target.closest("[data-ngcol],[data-ngsolta]");if(z)z.style.outline=""},true);
 document.addEventListener("drop",e=>{const z=e.target.closest&&e.target.closest("[data-ngcol],[data-ngsolta]");if(!z)return;e.preventDefault();z.style.outline="";const id=+e.dataTransfer.getData("text/plain");if(!id)return;
  if(z.hasAttribute("data-ngcol"))ngMove(id,z.dataset.ngcol);else if(z.dataset.ngsolta==="ganho")ngFecha(id,"ganho");else{S.ng.perde={id,motivo:"",obs:""};mpVai(false)}},true);
-setInterval(()=>{if(S.dianaSub==="negocios"&&!document.hidden&&S.ng.d&&!S.ng.det&&!S.ng.novo&&!S.ng.perde&&Date.now()-(S.ng.em||0)>120000)ngCarrega(true)},30000);
+siVivo(()=>{if(S.dianaSub==="negocios"&&!document.hidden&&S.ng.d&&!S.ng.det&&!S.ng.novo&&!S.ng.perde&&Date.now()-(S.ng.em||0)>120000)ngCarrega(true)},30000);
 
 // ---------- Integrações: conectores SellFlux e Metrito (cartões no topo de DIANA › Integrações) ----------
 S.cn=S.cn||{rasc:{}};
@@ -7331,7 +7333,7 @@ async function ntPrefsSalvar(p){ntSalvaLocal(p);render();if(S.nt.sub){try{await 
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",ev=>{const m=ev.data||{};if(m.tipo!=="aviso")return;const p=ntPrefs();
   const qual=m.aviso&&m.aviso.tipo==="msg"?"msg":m.aviso&&m.aviso.pix?"pix":m.aviso&&m.aviso.iph?"iphone":"venda";if(p.som)tocar((p.tons||{})[qual]||p.tom);toast((m.aviso&&m.aviso.title)||"Nova venda");if(m.aviso&&m.aviso.tipo==="venda"){loadVendas(false,true);loadFluxo(true)}if(m.aviso&&m.aviso.tipo==="msg")crmAoVivo(true,m.aviso.lead);ntCarregar()});
 // Com o app aberto, ele mesmo pede ao servidor para conferir as vendas (assim avisa mesmo se a automação do n8n parar)
-setInterval(()=>{if(document.visibilityState==="visible"&&!S.nt.semBanco)ntApi("check",{}).catch(e=>{if(e.code==="not_configured")S.nt.semBanco=true})},90000);
+siVivo(()=>{if(document.visibilityState==="visible"&&!S.nt.semBanco)ntApi("check",{}).catch(e=>{if(e.code==="not_configured")S.nt.semBanco=true})},90000);
 const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<1?"agora":m<60?"há "+m+" min":m<1440?"há "+Math.round(m/60)+" h":"há "+Math.round(m/1440)+" dias"};
 VIEWS.notif=()=>{const N=S.nt,p=ntPrefs();if(N.hist===null&&!N.erro){if(!N.carregando){N.carregando=true;ntCarregar().finally(()=>{N.carregando=false})}return loadingCard("Abrindo as notificações…")}
   const ativo=!!N.sub,perm=("Notification" in window)?Notification.permission:"default";
@@ -7736,11 +7738,13 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
   try{const r=await fetch("/api/dc?op=pulso",{credentials:"same-origin"});if(!r.ok)return;const j=await r.json(),novo={};(j.l||[]).forEach(x=>novo[x.id]=x.u);
     const ant=S.pulso;S.pulso=novo;if(!Object.keys(ant).length)return;
     const mudou=Object.keys(novo).filter(id=>ant[id]!==novo[id]);if(!mudou.length)return;
+    // tela de 3 colunas: com a conversa aberta, a lista da esquerda também atualiza (no máximo a cada 10 s; troca só a lista)
+    if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&mudou.some(id=>id!==S.crmChat.id)&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
     if(S.crmChat&&(mudou.includes(S.crmChat.id)||String(S.crmChat.id).startsWith("w:")))dcChat(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas")dcConv(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
   catch(_){}finally{S._pulso=false}}
-setInterval(crmPulso,5000);
+siVivo(crmPulso,5000);
 /* ---- CRM · Hoje: conversas do dia por atendente (calculado no servidor: api/conversas) ---- */
 async function dcHoje(fresh){if(S.dc._hoje)return;S.dc._hoje=true;
   try{const r=await fetch("/api/conversas"+(fresh?"?fresh=1":""),{credentials:"same-origin"});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
@@ -7890,7 +7894,7 @@ function crmAoVivo(forca,lead){if(!S.mcp||S.tab!=="crm")return;if(!forca&&Date.n
   if(S.crmSub==="conversas"){dcConv(true);dcHoje()}
   if(S.crmSub==="equipe")dcEspera();
   else if(S.crmSub==="funil"&&S.crmStage)dcStage(S.crmStage,true)}
-setInterval(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},30000);
+siVivo(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},30000);
 // fora do CRM: confere as conversas a cada 90 s só para a bolinha verde do ícone
 setInterval(()=>{if(document.visibilityState==="visible"&&S.mcp&&S.tab!=="crm")dcHoje()},180000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.mcp)return;
@@ -7937,7 +7941,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=
  const i=+(t.dataset.iausa??t.dataset.iaenvia),txt=iaTextoDe(i),ta=document.getElementById("chatMsg");if(!ta||!txt)return;ta.value=txt;ta.dispatchEvent(new Event("input"));
  if(t.hasAttribute("data-iaenvia")){const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()}else ta.focus()});
 // com a conversa aberta, confere a cada 45 s se a IA já leu as mensagens novas
-setInterval(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^[gw]:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
+siVivo(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^[gw]:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
 addEventListener("resize",()=>{const C=S.crmChat,b=document.getElementById("iaSug");if(C&&b&&+b.dataset.largo!==(iaLargo()?1:0))b.outerHTML=iaSugHTML(C)});
 
 // ---------- ⭐ FAVORITAS no chat de Conversas (as mesmas da Análise: Redis ana:fav) ----------
@@ -8733,11 +8737,11 @@ gsLogin().then(boot);
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});let _swRel=false,_swPend=false;
   // caixa de mensagem do chat vazia (ou só com a pré-resposta automática) não conta como "digitando": no Atendimento o cursor fica sempre nela e o app nunca atualizava
   const digitando=()=>{const a=document.activeElement;if(a&&a.id==="chatMsg"&&(!a.value.trim()||a.dataset.pre==="1"))return!!document.querySelector(".vdmodal,#prModal");if(a&&a.isContentEditable)return true;return!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&String(a.value||"").trim())||!!document.querySelector(".vdmodal,#prModal")};
-  setInterval(()=>{if(_swPend&&!_swRel&&!digitando()){_swRel=true;location.reload()}},5000);
+  siVivo(()=>{if(_swPend&&!_swRel&&!digitando()){_swRel=true;location.reload()}},5000);
   const recarrega=()=>{if(_swRel)return;if(document.visibilityState==="visible"&&digitando()){_swPend=true;return}_swRel=true;location.reload()};
   if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",recarrega);
   const procura=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
-  setInterval(()=>{if(document.visibilityState==="visible")procura()},120000);
+  siVivo(()=>{if(document.visibilityState==="visible")procura()},120000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")procura();else if(_swPend){_swRel=true;location.reload()}});
   document.addEventListener("focusout",()=>{if(_swPend)setTimeout(()=>{if(!digitando())recarrega()},400)});}
 </script>

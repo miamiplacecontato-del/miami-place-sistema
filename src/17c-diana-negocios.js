@@ -211,7 +211,7 @@ document.addEventListener("dragover",e=>{const z=e.target.closest&&e.target.clos
 document.addEventListener("dragleave",e=>{const z=e.target.closest&&e.target.closest("[data-ngcol],[data-ngsolta]");if(z)z.style.outline=""},true);
 document.addEventListener("drop",e=>{const z=e.target.closest&&e.target.closest("[data-ngcol],[data-ngsolta]");if(!z)return;e.preventDefault();z.style.outline="";const id=+e.dataTransfer.getData("text/plain");if(!id)return;
  if(z.hasAttribute("data-ngcol"))ngMove(id,z.dataset.ngcol);else if(z.dataset.ngsolta==="ganho")ngFecha(id,"ganho");else{S.ng.perde={id,motivo:"",obs:""};mpVai(false)}},true);
-setInterval(()=>{if(S.dianaSub==="negocios"&&!document.hidden&&S.ng.d&&!S.ng.det&&!S.ng.novo&&!S.ng.perde&&Date.now()-(S.ng.em||0)>120000)ngCarrega(true)},30000);
+siVivo(()=>{if(S.dianaSub==="negocios"&&!document.hidden&&S.ng.d&&!S.ng.det&&!S.ng.novo&&!S.ng.perde&&Date.now()-(S.ng.em||0)>120000)ngCarrega(true)},30000);
 
 // ---------- Integrações: conectores SellFlux e Metrito (cartões no topo de DIANA › Integrações) ----------
 S.cn=S.cn||{rasc:{}};

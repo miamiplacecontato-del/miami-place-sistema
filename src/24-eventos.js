@@ -227,10 +227,10 @@ gsLogin().then(boot);
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{});let _swRel=false,_swPend=false;
   // caixa de mensagem do chat vazia (ou só com a pré-resposta automática) não conta como "digitando": no Atendimento o cursor fica sempre nela e o app nunca atualizava
   const digitando=()=>{const a=document.activeElement;if(a&&a.id==="chatMsg"&&(!a.value.trim()||a.dataset.pre==="1"))return!!document.querySelector(".vdmodal,#prModal");if(a&&a.isContentEditable)return true;return!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&String(a.value||"").trim())||!!document.querySelector(".vdmodal,#prModal")};
-  setInterval(()=>{if(_swPend&&!_swRel&&!digitando()){_swRel=true;location.reload()}},5000);
+  siVivo(()=>{if(_swPend&&!_swRel&&!digitando()){_swRel=true;location.reload()}},5000);
   const recarrega=()=>{if(_swRel)return;if(document.visibilityState==="visible"&&digitando()){_swPend=true;return}_swRel=true;location.reload()};
   if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",recarrega);
   const procura=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
-  setInterval(()=>{if(document.visibilityState==="visible")procura()},120000);
+  siVivo(()=>{if(document.visibilityState==="visible")procura()},120000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")procura();else if(_swPend){_swRel=true;location.reload()}});
   document.addEventListener("focusout",()=>{if(_swPend)setTimeout(()=>{if(!digitando())recarrega()},400)});}
