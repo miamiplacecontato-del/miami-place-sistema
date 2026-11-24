@@ -518,7 +518,7 @@ function dianaCampanhas(){
  return dianaShell("campanhas",main);
 }
 function dianaAtendimento(){ // o Atendimento é o próprio CRM: troca para ele
- setTimeout(()=>{if(S.tab==="crm")return;if(!S.crmSub||S.crmSub==="painel")S.crmSub="conversas";S.crmChat=null;S.crmLead=null;history.replaceState(null,"","#crm/"+S.crmSub);S.semAnim=true;route();try{crmAoVivo(true)}catch(_){}},0);
+ setTimeout(()=>{if(S.tab==="crm")return;if(!S.crmSub||S.crmSub==="painel")S.crmSub="conversas";S.crmChat=null;S.crmLead=null;history.pushState({},"","#crm/"+S.crmSub);S.semAnim=true;route();try{crmAoVivo(true)}catch(_){}},0);
  return dianaShell("atendimento",'<div style="color:#929299;padding:40px;text-align:center"><i class="fa-solid fa-spinner fa-spin"></i> Abrindo o atendimento…</div>');
 }
 function dianaConfig(){
