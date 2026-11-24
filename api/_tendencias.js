@@ -102,7 +102,7 @@ async function coleta(db, o = {}) {
 }
 
 // ---------- análise de um post com IA (roteiro para a loja) ----------
-const SCH = { type: "object", required: ["resumo", "por_que_funciona", "gancho", "formato", "base_da_analise", "pessoa_falando", "fala", "oportunidade", "risco", "roteiro", "legenda", "hashtags", "ideia_imagem"],
+const SCH = { type: "object", required: ["resumo", "por_que_funciona", "gancho", "formato", "base_da_analise", "pessoa_falando", "fala", "legenda_pt", "oportunidade", "risco", "roteiro", "legenda", "hashtags", "ideia_imagem"],
   properties: {
     resumo: { type: "string", description: "o que o post faz, em 1-2 frases" },
     por_que_funciona: { type: "string", description: "por que esse conteúdo prende a atenção / engaja (comportamento do público). Diferencie fato de hipótese" },
@@ -110,6 +110,7 @@ const SCH = { type: "object", required: ["resumo", "por_que_funciona", "gancho",
     formato: { type: "string", description: "formato (ex.: reels falado na câmera, antes e depois, carrossel de dicas, meme, unboxing)" },
     base_da_analise: { type: "string", enum: ["video_assistido", "imagem_e_legenda", "so_legenda_e_numeros"] },
     pessoa_falando: { type: "boolean", description: "true se o vídeo é uma pessoa falando para a câmera (apresentador, review, dica falada). Só true se você ASSISTIU e viu isso" },
+    legenda_pt: { type: "string", description: "a legenda ORIGINAL do post traduzida para português do Brasil (fiel, sem acrescentar nada). Se já estiver em português, repita igual" },
     fala: { type: "string", description: "o que a pessoa fala no vídeo (resumo fiel das falas, em português), vazio se não há fala ou você não assistiu" },
     oportunidade: { type: "string", description: "como a Miami Place pode aproveitar isso (original, sem copiar)" },
     risco: { type: "string", description: "cuidado ou limitação (saturação, direito de imagem, não combina com a loja…)" },
@@ -163,7 +164,7 @@ async function lista(db, q = {}) {
     const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, video, pais, likes, comments, views, publicado, score, salvo, analisado_em, analise
       from public.trend_items where publicado > now() - interval '30 days' and ($1 = '' or legenda ilike '%' || $1 || '%') and ($2 = '' or tag = $2) and ($3::boolean is false or salvo)
       and ($4 = '' or ($4 = 'br' and coalesce(pais,'br') = 'br') or ($4 = 'fora' and coalesce(pais,'br') <> 'br')) and ($5::boolean is false or coalesce((analise->>'pessoa_falando')::boolean, false))
-      order by ${ord} limit 120`, [busca, tag, q.salvos === "1", ["br", "fora"].includes(q.pais) ? q.pais : "", q.pessoa === "1"])).rows;
+      order by (case when coalesce(pais,'br')='br' then 0 else 1 end), ${ord} limit 120`, [busca, tag, q.salvos === "1", ["br", "fora"].includes(q.pais) ? q.pais : "", q.pessoa === "1"])).rows;
     const tags = (await k.query("select tag, count(*) n from public.trend_items where publicado > now() - interval '30 days' group by tag order by n desc")).rows;
     const cont = (await k.query("select count(*) filter (where coalesce(pais,'br')='br') br, count(*) filter (where coalesce(pais,'br')<>'br') fora, count(*) filter (where analise is not null) roteiros, count(*) filter (where coalesce((analise->>'pessoa_falando')::boolean,false)) pessoa, count(*) total from public.trend_items where publicado > now() - interval '30 days'")).rows[0];
     const ult = JSON.parse((await db.hget("tend:ult", "v").catch(() => null)) || "null"), tm = JSON.parse((await db.hget("tend:temas", "v").catch(() => null)) || "null");
