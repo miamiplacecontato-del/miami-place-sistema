@@ -93,6 +93,8 @@ async function coleta(db, o = {}) {
     // nota 0–10 = percentil da velocidade (posts dos últimos 30 dias)
     await k.query(`update public.trend_items t set score = round((s.p * 10)::numeric, 1) from (select id, percent_rank() over (order by velocidade) p from public.trend_items where plataforma='instagram' and publicado > now() - interval '30 days') s where t.id = s.id`);
     await k.query("delete from public.trend_snap where em < now() - interval '60 days'");
+    // o país do perfil vale para TODOS os posts dele (inclusive os coletados antes)
+    for (const u of perfis) await k.query("update public.trend_items set pais=$2 where lower(tag)=lower($1) and coalesce(pais,'') <> $2", ["@" + u, paisDe(cfg, u)]);
     { const todos = (await k.query("select id, legenda, tag from public.trend_items where not salvo")).rows.filter(r => !NICHO.test(String(r.legenda || "") + " " + (String(r.tag).startsWith("@") ? "" : r.tag))).map(r => r.id);
       if (todos.length) { await k.query("delete from public.trend_snap where item_id = any($1)", [todos]); await k.query("delete from public.trend_items where id = any($1)", [todos]); } }
   } finally { await k.end().catch(() => {}); }
