@@ -197,7 +197,9 @@ async function tick(db) {
   const t = JSON.parse((await db.hget("tend:temas", "v").catch(() => null)) || "null");
   if (!t || Date.now() - t.em > DIA) { try { out.temas = (await temas(db)).temas.length; } catch (e) { out.temas = { erro: String(e.message || e).slice(0, 160) }; } }
   try { const dia = new Date().toISOString().slice(0, 10), feitos = +((await db.hget("tend:roteiros", dia).catch(() => 0)) || 0), pausa = +((await db.hget("tend:roteiros", "pausa").catch(() => 0)) || 0);
-    if (feitos < 80 && pausa < Date.now()) { const k = await pg(); let ids = []; try { ids = (await k.query("select id from public.trend_items where analise is null and publicado > now() - interval '14 days' order by (case when coalesce(pais,'br')='br' then 1 else 0 end) desc, score desc nulls last limit 3")).rows.map(r => r.id); } finally { await k.end().catch(() => {}); }
+    // prioridade da cota grátis: primeiro a SEMANA (roteiros automáticos só depois que ela existe), no máximo 25 por dia
+    const Sx = await lerSemana(db), temSemana = Sx && maisDias(Sx.inicio, 6) >= hojeBR();
+    if (temSemana && feitos < 25 && pausa < Date.now()) { const k = await pg(); let ids = []; try { ids = (await k.query("select id from public.trend_items where analise is null and publicado > now() - interval '14 days' order by (case when coalesce(pais,'br')='br' then 1 else 0 end) desc, score desc nulls last limit 3")).rows.map(r => r.id); } finally { await k.end().catch(() => {}); }
       out.analisados = 0; for (const id of ids) { try { await analisa(db, id); out.analisados++; } catch (e) { if (/ocupado|cota|quota|429/i.test(e.message || "")) { await db.hset("tend:roteiros", "pausa", String(Date.now() + 60 * 60000)).catch(() => {}); break; } } }
       if (out.analisados) await db.hset("tend:roteiros", dia, String(feitos + out.analisados)).catch(() => {}); } } catch (_) {}
   return out;
