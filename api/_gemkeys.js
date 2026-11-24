@@ -24,7 +24,7 @@ async function chama(modelo, corpo, ms = 40000) {
     const j = await r.json().catch(() => ({})), msg = String((j.error && (j.error.message || j.error.status)) || "");
     ult = { r: { ok: r.ok, status: r.status }, j };
     if (r.ok) return ult;
-    const recusada = r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY/i.test(msg));
+    const recusada = r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY|free tier is not available|billing/i.test(msg));
     const cota = r.status === 429 && /quota|exhaust|limit/i.test(msg + " " + JSON.stringify(j.error && j.error.details || ""));
     if (recusada) { fora.set(c, Date.now() + 6 * 36e5); continue; }
     if (cota) { fora.set(c, Date.now() + 10 * 60000); continue; }

@@ -676,6 +676,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("conectores", 100000)) R.conectores = await require("./_conectores").tick(db); } catch (e) { R.conectores = { erro: e.message }; } })(),
           (async () => { try { if (await vez("negocios", 100000)) R.negocios = await require("./_negocios").tick(db); } catch (e) { R.negocios = { erro: e.message }; } })(),
           (async () => { try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("tendencias", 600000)) R.tendencias = await require("./_tendencias").tick(db); } catch (e) { R.tendencias = { erro: e.message }; } })(),
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
           (async () => { try { if (await vez("qualidade", 110000)) { const r = await qualidade(db, "mes", temMeta, { max: 10, maxMs: 40000 }); R.qualidade = { lidas: r.feitosAgora, faltam: r.pendentes }; } } catch (e) { R.qualidade = { erro: e.message }; } })()
         ]);
@@ -703,6 +704,14 @@ module.exports = async (req, res) => {
         const it = { k, conv, em, texto: String(b.texto || "").slice(0, 800), cliente: !!b.cliente, nome: String(b.nome || "").slice(0, 80), tel: String(b.tel || "").slice(0, 20), atendente: String(b.atendente || "").slice(0, 40), nota: String(b.nota || "").slice(0, 300), criado: Date.now() };
         await db.hset("ana:fav", k, JSON.stringify(it)); return send(res, 200, { ok: true, item: it }); }
       if (b.op === "analise_aquece") return send(res, 200, await require("./_analise").aquece(db, { max: Math.min(8, +b.max || 4), maxMs: Math.min(240000, +b.maxMs || 50000), dias: Math.min(120, +b.dias || 90) }));
+      // TENDÊNCIAS (Trend Intelligence): coleta do Instagram, análise com roteiro, temas do momento, salvar, hashtags
+      if (/^tend_/.test(b.op || "")) { const T = require("./_tendencias");
+        if (b.op === "tend_coleta") return send(res, 200, await T.coleta(db));
+        if (b.op === "tend_analisa") return send(res, 200, await T.analisa(db, String(b.id || "")));
+        if (b.op === "tend_temas") return send(res, 200, await T.temas(db));
+        if (b.op === "tend_salva") return send(res, 200, await T.salva(String(b.id || ""), !!b.on));
+        if (b.op === "tend_cfg") return send(res, 200, await T.config(db, b.tags));
+        return send(res, 400, { error: { code: "op", message: "op inválida" } }); }
       if (b.op === "analise_refaz") return send(res, 200, await require("./_analise").refaz(db, String(b.id || "")));
       if (b.op === "analise_teste_audio") return send(res, 200, await require("./_analise").testaTranscricao(String(b.url || "")));
       if (b.op === "qualidade_aquece") { const r = await qualidade(db, "mes", temMeta, { max: 12, maxMs: 45000 }); let r2 = null; if (!r.pendentes && !r.limite) r2 = await qualidade(db, "90d", temMeta, { max: 12, maxMs: 45000 }); return send(res, 200, { mes: { lidas: r.feitosAgora, faltam: r.pendentes }, d90: r2 && { lidas: r2.feitosAgora, faltam: r2.pendentes } }); }
@@ -774,6 +783,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ana_fav") { const H = (await db.hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
+    if (q.get("op") === "tend") return send(res, 200, await require("./_tendencias").lista(db, { ord: q.get("ord"), q: q.get("q"), tag: q.get("tag"), salvos: q.get("salvos") }));
     if (q.get("op") === "procurados") return send(res, 200, await require("./_analise").procurados(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));
     if (q.get("op") === "qualidade") return send(res, 200, await qualidade(db, q.get("p"), temMeta, { max: Math.min(25, +q.get("max") || 15) }));

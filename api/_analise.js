@@ -382,7 +382,8 @@ async function aquece(db, o = {}) {
     return Date.parse(c.ult) > Date.parse(r.ultima_msg || 0) + 30000 && Date.now() - Date.parse(r.analisado_em) > espera(c); }).sort((a, b) => Date.parse(b.ult) - Date.parse(a.ult));
   // depois das novas, refaz as antigas (análise da versão anterior) das mais recentes para as mais velhas, sem mexer no CRM (já passaram)
   const ja = new Set(novas.map(c => c.id)), velhas = o.semVelhas ? [] : L.filter(c => !ja.has(c.id) && R[c.id] && !R[c.id].vazio && R[c.id].v < VERSAO && Date.now() - Date.parse(c.ult) < 30 * 864e5).map(c => ({ ...c, velha: true }));
-  const precisa = novas.concat(velhas);
+  // conversas antigas (versão velha da IA) só quando não tem conversa nova esperando, e 1 por volta: poupa a cota grátis do Gemini para o copiloto ao vivo
+  const precisa = novas.length ? novas : velhas.slice(0, 1);
   const V = await vendasDe(precisa.slice(0, 20).map(c => c.tel).filter(Boolean), new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10), hojeBR());
   let feitas = 0, erros = 0;
   for (const c of precisa) { if (Date.now() > ate || feitas >= (o.max ?? 4)) break;
@@ -460,4 +461,4 @@ async function refaz(db, id) { const L = await listaConvs(db, 120).catch(() => [
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 
-module.exports = { fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
