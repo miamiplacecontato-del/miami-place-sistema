@@ -165,6 +165,8 @@ async function gemini(modelos, corpo) {
     if (r.status === 404 || r.status === 503 || r.status >= 500) break; // não existe ou está sobrecarregado: vai para o próximo modelo
     await new Promise(z => setTimeout(z, r.status === 429 ? 4000 : 1500));
   } }
+  // RESERVA: Gemini sem cota/ocupado → Groq (gpt-oss-120b; áudio pelo Whisper). Pesquisa no Google não tem reserva.
+  const G = require("./_groq"); if (G.tem() && !(corpo.tools || []).length) { try { return await G.comoGemini(corpo, { nivel: "forte" }); } catch (e) { ult += " · " + e.message; } }
   throw new Error("Gemini ocupado: " + ult.slice(0, 200));
 }
 // o Gemini não aceita "additionalProperties" no esquema: tira antes de mandar
