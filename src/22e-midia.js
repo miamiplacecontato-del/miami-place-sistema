@@ -53,17 +53,3 @@ document.addEventListener("change",e=>{if(e.target&&e.target.id==="midArq"){cons
 .midaud{display:flex;align-items:center;justify-content:center;height:100%;font-size:2rem}.midtag{position:absolute;top:4px;left:4px;font-size:.8rem;background:#000a;border-radius:6px;padding:1px 4px}
 .c3mid button{display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;text-align:center;border:1px solid #2E2E36!important;padding:3px 8px!important;font-size:.7rem!important}.c3mid button.pri{background:#E5B94F!important;color:#111!important;border-color:#E5B94F!important}.c3mid .midfil .on{border-color:#A78BFA!important}
 .midnome{font-size:.72rem;padding:5px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#D4D4D8}.midbts{display:flex;gap:4px;padding:6px}.midbts .pri{flex:1}`;document.head.appendChild(st)})();
-// 🧮 CALCULADORA (ao lado de Mídia e Template): a calculadora de venda e troca do Miami Phone, a mesma de lá (mesmas taxas e contas),
-// numa gaveta do lado direito. Fica aberta por trás (abre na hora da 2ª vez em diante).
-function calcGaveta(){let g=document.getElementById("calcGav");
-  if(g){g.classList.toggle("on");return}
-  const host=location.hostname.replace(/^(diana|sistema)\./,"miamiphone."),url=(/^miamiphone\./.test(host)?"https://"+host:location.origin)+"/#/calc";
-  g=document.createElement("div");g.id="calcGav";g.className="on";
-  g.innerHTML=`<div class="cgtopo"><b>🧮 Calculadora</b><span class="small muted">a mesma do Miami Phone</span><button type="button" class="ghost sm" data-calcgav>Fechar</button></div><iframe src="${esc(url)}" title="Calculadora" loading="eager"></iframe>`;
-  document.body.appendChild(g)}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-c3calc],[data-calcgav]");if(!b)return;e.preventDefault();if(b.hasAttribute("data-calcgav")){const g=document.getElementById("calcGav");if(g)g.classList.remove("on")}else calcGaveta()});
-{const _b2=c3Barra;c3Barra=function(C){return _b2.apply(this,arguments).replace('<button type="button" class="ghost sm" data-c3mid>','<button type="button" class="ghost sm" data-c3calc>🧮 Calculadora</button><button type="button" class="ghost sm" data-c3mid>')}}
-(()=>{const st=document.createElement("style");st.textContent=`.c3barra [data-c3calc]{margin-left:auto}.c3barra [data-c3mid]{margin-left:0!important}
-#calcGav{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:#0F0F13;border-left:1px solid #2A2A30;box-shadow:-12px 0 30px #000a;z-index:300;display:flex;flex-direction:column;transform:translateX(105%);transition:transform .2s}
-#calcGav.on{transform:none}#calcGav .cgtopo{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #232328}#calcGav .cgtopo button{margin-left:auto}
-#calcGav iframe{flex:1;border:0;width:100%;background:#0F0F13}`;document.head.appendChild(st)})();
