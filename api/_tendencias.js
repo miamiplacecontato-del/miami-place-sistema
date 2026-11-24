@@ -29,6 +29,9 @@ async function pg() {
   }
   return k;
 }
+// perfis de referência (Business Discovery: não precisa de aprovação da Meta) — lojas, criadores de tecnologia e concorrentes
+const PERFIS_PADRAO = ["apple", "mkbhd", "ijustine", "macmagazine", "tecmundo", "canaltech", "olhardigital", "techtudo", "iplace", "fastshopoficial", "magazineluiza", "samsungbrasil"];
+const perfisDe = async db => { try { const c = JSON.parse((await db.hget("tend:cfg", "v")) || "null"); if (c && Array.isArray(c.perfis) && c.perfis.length) return c.perfis.slice(0, 40); } catch (_) {} return PERFIS_PADRAO; };
 const tagsDe = async db => { try { const c = JSON.parse((await db.hget("tend:cfg", "v")) || "null"); if (c && Array.isArray(c.tags) && c.tags.length) return c.tags.slice(0, 25); } catch (_) {} return TAGS_PADRAO; };
 async function hashtagId(db, igId, tag) {
   const c = await db.hget("tend:hid", tag).catch(() => null); if (c) return c;
@@ -40,15 +43,25 @@ const CAMPOS = "id,caption,media_type,comments_count,like_count,permalink,timest
 // ---------- coleta (relógio a cada 6 h, ou botão "Atualizar agora") ----------
 async function coleta(db, o = {}) {
   const c = await conta(db); if (!c.igId) throw new Error("Instagram da loja não está ligado: " + (c.problemas || []).join("; "));
-  const tags = await tagsDe(db), achados = new Map(), erros = [];
-  for (const tag of tags) {
+  const tags = await tagsDe(db), perfis = await perfisDe(db), achados = new Map(), erros = [];
+  // 1) perfis de referência (funciona com a chave atual)
+  for (const u of perfis) {
+    try { const j = await g(c.igId, { fields: "business_discovery.username(" + u + "){username,followers_count,media.limit(25){" + CAMPOS + "}}" });
+      const b = j.business_discovery || {};
+      for (const p of (b.media && b.media.data) || []) { if (!p.id || achados.has(p.id)) continue; achados.set(p.id, { ...p, tag: "@" + (b.username || u), seguidores: +b.followers_count || 0 }); }
+    } catch (e) { erros.push("@" + u + ": " + String(e.message || e).slice(0, 100)); if (/\(#(4|17|32)\)/.test(e.message || "")) break; }
+  }
+  // 2) hashtags (só depois que a Meta aprovar "Instagram Public Content Access"; sem isso, tenta de novo 1x por semana)
+  const semHash = +((await db.hget("tend:ult", "semHash").catch(() => 0)) || 0) > Date.now();
+  for (const tag of semHash ? [] : tags) {
     try {
       const hid = await hashtagId(db, c.igId, tag);
       for (const tipo of ["top_media", "recent_media"]) {
         const j = await g(hid + "/" + tipo, { user_id: c.igId, fields: CAMPOS, limit: "30" });
         for (const p of j.data || []) { if (!p.id || achados.has(p.id)) continue; achados.set(p.id, { ...p, tag }); }
       }
-    } catch (e) { erros.push(tag + ": " + String(e.message || e).slice(0, 120)); if (/limit|#24|too many/i.test(e.message || "")) break; }
+    } catch (e) { if (/Public Content Access|\(#10\)/i.test(e.message || "")) { erros.push("hashtags: a Meta ainda não liberou a busca por hashtag (precisa da aprovação Instagram Public Content Access)"); await db.hset("tend:ult", "semHash", String(Date.now() + 7 * DIA)).catch(() => {}); break; }
+      erros.push("#" + tag + ": " + String(e.message || e).slice(0, 120)); if (/limit|#24|too many/i.test(e.message || "")) break; }
   }
   const k = await pg();
   try {
@@ -56,6 +69,8 @@ async function coleta(db, o = {}) {
     for (const p of achados.values()) {
       const likes = Number.isFinite(+p.like_count) ? +p.like_count : null, com = +p.comments_count || 0, pub = p.timestamp ? Date.parse(p.timestamp) : Date.now();
       const eng = (likes || 0) + 3 * com, horas = Math.max(1, (Date.now() - pub) / 36e5); let vel = eng / Math.pow(horas, 0.6);
+      // post de perfil: mede pelo tamanho da conta (engajamento por mil seguidores) — perfil pequeno que bombou também aparece
+      if (p.seguidores) vel = vel * 1000 / Math.max(1000, p.seguidores);
       const a = ant[p.id]; if (a) { const dh = Math.max(0.5, (Date.now() - Date.parse(a.atualizado)) / 36e5), cres = ((likes || 0) + 3 * com - (+a.likes || 0) - 3 * (+a.comments || 0)) / dh; if (cres > vel) vel = cres; }
       const midia = p.media_url || ((p.children && p.children.data || []).find(x => x.media_url) || {}).media_url || "";
       await k.query(`insert into public.trend_items (id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, velocidade, coletado, atualizado)
@@ -127,19 +142,22 @@ async function lista(db, q = {}) {
   const k = await pg();
   try {
     const ord = { viral: "score desc nulls last", curtidas: "likes desc nulls last", recentes: "publicado desc", engajamento: "(coalesce(likes,0) + 3*comments) desc" }[q.ord] || "score desc nulls last";
-    const busca = String(q.q || "").trim().slice(0, 60), tag = String(q.tag || "").replace(/[^\wÀ-ú]/g, "").slice(0, 40);
+    const busca = String(q.q || "").trim().slice(0, 60), tag = String(q.tag || "").replace(/[^\w@.À-ú]/g, "").slice(0, 40);
     const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, score, salvo, analisado_em, analise
       from public.trend_items where publicado > now() - interval '30 days' and ($1 = '' or legenda ilike '%' || $1 || '%') and ($2 = '' or tag = $2) and ($3::boolean is false or salvo)
       order by ${ord} limit 120`, [busca, tag, q.salvos === "1"])).rows;
     const tags = (await k.query("select tag, count(*) n from public.trend_items where publicado > now() - interval '30 days' group by tag order by n desc")).rows;
     const ult = JSON.parse((await db.hget("tend:ult", "v").catch(() => null)) || "null"), tm = JSON.parse((await db.hget("tend:temas", "v").catch(() => null)) || "null");
-    return { itens: R, tags, ultima: ult, temas: tm, config: { tags: await tagsDe(db) } };
+    return { itens: R, tags, ultima: ult, temas: tm, config: { tags: await tagsDe(db), perfis: await perfisDe(db) } };
   } finally { await k.end().catch(() => {}); }
 }
 async function salva(id, on) { const k = await pg(); try { await k.query("update public.trend_items set salvo=$2 where id=$1", [String(id), !!on]); return { ok: true }; } finally { await k.end().catch(() => {}); } }
-async function config(db, tags) {
+async function config(db, tags, perfis) {
   const L = [...new Set((tags || []).map(t => String(t).toLowerCase().replace(/^#/, "").replace(/[^a-z0-9_à-ú]/gi, "")).filter(Boolean))].slice(0, 25);
-  if (!L.length) throw new Error("coloque pelo menos uma hashtag"); await db.hset("tend:cfg", "v", JSON.stringify({ tags: L })); return { tags: L };
+  const P = [...new Set((perfis || []).map(t => String(t).toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_.]/g, "")).filter(Boolean))].slice(0, 40);
+  const ant = JSON.parse((await db.hget("tend:cfg", "v").catch(() => null)) || "null") || {};
+  const v = { tags: L.length ? L : ant.tags || TAGS_PADRAO, perfis: P.length ? P : ant.perfis || PERFIS_PADRAO };
+  await db.hset("tend:cfg", "v", JSON.stringify(v)); return v;
 }
 // relógio: coleta a cada 6 h; analisa sozinho os 3 posts mais virais ainda sem análise; temas 1x por dia
 async function tick(db) {

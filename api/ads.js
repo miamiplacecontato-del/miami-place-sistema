@@ -710,7 +710,7 @@ module.exports = async (req, res) => {
         if (b.op === "tend_analisa") return send(res, 200, await T.analisa(db, String(b.id || "")));
         if (b.op === "tend_temas") return send(res, 200, await T.temas(db));
         if (b.op === "tend_salva") return send(res, 200, await T.salva(String(b.id || ""), !!b.on));
-        if (b.op === "tend_cfg") return send(res, 200, await T.config(db, b.tags));
+        if (b.op === "tend_cfg") return send(res, 200, await T.config(db, b.tags, b.perfis));
         return send(res, 400, { error: { code: "op", message: "op inválida" } }); }
       if (b.op === "analise_refaz") return send(res, 200, await require("./_analise").refaz(db, String(b.id || "")));
       if (b.op === "analise_teste_audio") return send(res, 200, await require("./_analise").testaTranscricao(String(b.url || "")));
