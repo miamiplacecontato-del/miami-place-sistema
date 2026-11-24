@@ -23,6 +23,8 @@
   "20-fidelidade-trocas.js",
   "21-comissoes-config.js",
   "22-crm-app.js",
+  "22b-pre-resposta.js",
+  "22c-chat-fluido.js",
   "23-ferramentas.js",
   "24-eventos.js",
   "99-fim.html"

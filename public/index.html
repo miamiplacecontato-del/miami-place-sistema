@@ -7489,7 +7489,7 @@ function crmNovoForm(p){dcAtend();const pipe=S.dc.pipes.find(x=>x.id===(S.crmNov
 const horaCurta=s=>{const d=new Date(s),hj=new Date();const mesmoDia=d.toDateString()===hj.toDateString();const ontem=new Date(hj-864e5).toDateString()===d.toDateString();
   return mesmoDia?d.toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}):ontem?"ontem":d.toLocaleDateString("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit"})};
 async function dcChat(fresh){const C=S.crmChat;if(!C)return;S.dc.chat=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat:{id:C.id,msgs:null};
-  try{const m=await dcDireto(String(C.id).startsWith("g:")?"op=gmsgs&chat="+encodeURIComponent(C.id):String(C.id).startsWith("w:")?"op=wmsgs&chat="+encodeURIComponent(C.id):"op=msgs&id="+encodeURIComponent(C.id));if(S.crmChat&&S.crmChat.id===C.id)S.dc.chat.msgs=m.slice().reverse()}catch(e){dcErro(e)}if(!chatPinta())render()}
+  try{const m=await dcDireto(String(C.id).startsWith("g:")?"op=gmsgs&chat="+encodeURIComponent(C.id):String(C.id).startsWith("w:")?"op=wmsgs&chat="+encodeURIComponent(C.id):"op=msgs&id="+encodeURIComponent(C.id));if(S.crmChat&&S.crmChat.id===C.id&&S.dc.chat&&S.dc.chat.id===C.id){S.dc.chat.msgs=m.slice().reverse();(S.msgCache||(S.msgCache={}))[C.id]=S.dc.chat.msgs}}catch(e){dcErro(e)}if(!S.crmChat||S.crmChat.id!==C.id)return;if(!chatPinta())render()}
 // Mensagem nova entra direto na conversa aberta, sem redesenhar a tela (assim chega mesmo com o teclado aberto e o texto digitado fica)
 function chatPinta(){const cb=$("#chatBox"),C=S.crmChat,ch=S.dc.chat;if(!cb||!C||!ch||ch.id!==C.id||!ch.msgs)return false;
   const n=ch.msgs.length,u=ch.msgs[n-1]||{},env=(S.envios||[]).filter(e=>e.conv===C.id),sig=n+"|"+(u.id||"")+"|"+(u.status||"")+"|"+env.length;
@@ -7501,7 +7501,7 @@ function chatPinta(){const cb=$("#chatBox"),C=S.crmChat,ch=S.dc.chat;if(!cb||!C|
   else cb.scrollTop=ch.topo||0;
   // chegou mensagem do cliente com a conversa aberta: um toque leve, como no WhatsApp
   if(nova&&ch.vistos!=null&&u.received)tique();
-  ch.vistos=n;return true}
+  ch.vistos=n;try{preResposta(C,ch)}catch(_){}return true}
 // Mensagens no estilo WhatsApp: balão com "rabinho" no primeiro de cada sequência, hora e ✓✓ dentro do balão, áudio com ondinhas
 const horaHM=s=>new Date(s).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
 const diaChave=s=>new Date(s).toLocaleDateString("en-CA",{timeZone:TZ});
@@ -7905,7 +7905,7 @@ const IA_TEMP={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"},IA_RISCO={alto:"
 const IA_INT={comprar:"Quer comprar",comparando:"Comparando lojas/modelos",pesquisando:"Só pesquisando",duvida:"Tirando dúvida",pos_venda:"Pós-venda",nao_era_venda:"Não é venda"};
 const IA_URG={hoje:"Hoje",esta_semana:"Esta semana",este_mes:"Este mês",mais_para_frente:"Mais para frente",nao_sabe:"Não disse"};
 const iaLargo=()=>matchMedia("(min-width:1200px)").matches;
-function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{const ant=JSON.stringify(S.iaSug[C.id]||null);S.iaSug[C.id]=j||{tem:false};
+function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{const ant=JSON.stringify(S.iaSug[C.id]||null);S.iaSug[C.id]=j||{tem:false};try{if(S.crmChat&&S.crmChat.id===C.id)preResposta(C,S.dc.chat)}catch(_){}
  if(S.crmChat&&S.crmChat.id===C.id&&(!quieto||ant!==JSON.stringify(S.iaSug[C.id]))){const r3=c3Ativo()&&document.querySelector(".c3r");if(r3){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y;const e2=document.getElementById("c3Etapas");if(e2)e2.outerHTML=c3Etapas(C);return}const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C)}})}
 const iaChip=(t,c)=>t?`<span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55">${esc(t)}</span>`:"";
 const iaHa=d=>{if(!d)return"";const m=Math.round((Date.now()-Date.parse(d))/6e4);return m<1?"agora":m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" d"};
@@ -8011,6 +8011,8 @@ function c3Detalhes(C){if(!C)return`<div class="c3vazio">Escolha uma conversa pa
   ${w||g?"":iaSugHTML(C)}
   ${sec("Etapa do funil",etapa)}${sec("Linha do tempo",linha)}`}
 const C3_CSS=`<style>
+#dianaConteudo:has(>.c3){padding:2px 4px 4px!important}
+.c3{border-radius:10px!important}
 .c3{display:grid;grid-template-columns:330px minmax(0,1fr) 340px;height:calc(100vh - 200px);min-height:520px;border:1px solid #232328;border-radius:14px;overflow:hidden;background:#0F0F13}
 .c3>section{min-width:0;display:flex;flex-direction:column;overflow:hidden}.c3l{border-right:1px solid #232328}.c3r{border-left:1px solid #232328;overflow-y:auto!important;padding:0 14px 14px;display:block!important}
 .c3l .c3top{padding:12px 12px 0}.c3l .c3top h3{margin:0 0 10px;font-size:1rem}.c3l #convLista{flex:1;overflow-y:auto;padding:0 8px 8px}.c3l .convbusca,.c3l .lseg,.c3l .row{margin-left:12px!important;margin-right:12px!important}.c3l #exBt{margin:0 12px 8px!important}
@@ -8071,10 +8073,80 @@ function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
  S._c3=false;return h}
 {const _v=VIEWS.crm;VIEWS.crm=()=>{if(c3Ativo()){siteHashSync();return dianaShell("atendimento",c3HTML())}return _v()}}
 // marca a conversa aberta na lista e redesenha ao mudar o tamanho da janela (3 colunas ⇄ normal)
-new MutationObserver(()=>{if(!c3Ativo())return;const g=document.querySelector(".c3");if(g){const h=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-10));if(g.style.height!==h+"px")g.style.height=h+"px"}const id=S.crmChat&&String(S.crmChat.id);document.querySelectorAll(".c3 .convitem").forEach(b=>b.classList.toggle("c3sel",b.dataset.chat===id))}).observe(document.documentElement,{childList:true,subtree:true});
-let c3Era=null;addEventListener("resize",()=>{const g=document.querySelector(".c3");if(g)g.style.height=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-10))+"px";const a=matchMedia("(min-width:1200px)").matches;if(c3Era!==null&&a!==c3Era&&S.tab==="crm")render(true);c3Era=a});
+let c3MoQ=false;new MutationObserver(()=>{if(c3MoQ||!c3Ativo())return;c3MoQ=true;requestAnimationFrame(()=>{c3MoQ=false;c3Marca()})}).observe(document.getElementById("main")||document.body,{childList:true,subtree:true});
+function c3Marca(){const g=document.querySelector(".c3");if(g){const h=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-4));if(g.style.height!==h+"px")g.style.height=h+"px"}const id=S.crmChat&&String(S.crmChat.id);document.querySelectorAll(".c3 .convitem").forEach(b=>{const on=b.dataset.chat===id;if(b.classList.contains("c3sel")!==on)b.classList.toggle("c3sel",on)})}
+let c3Era=null;addEventListener("resize",()=>{const g=document.querySelector(".c3");if(g)g.style.height=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-4))+"px";const a=matchMedia("(min-width:1200px)").matches;if(c3Era!==null&&a!==c3Era&&S.tab==="crm")render(true);c3Era=a});
 // computador: Enter envia, Shift+Enter pula linha (como no WhatsApp Web). Só no campo do chat.
 document.addEventListener("keydown",e=>{if(!e.target||e.target.id!=="chatMsg"||e.key!=="Enter"||e.shiftKey||e.isComposing||!matchMedia("(pointer:fine)").matches)return;e.preventDefault();const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()});
+
+// PRÉ-RESPOSTA AUTOMÁTICA (1º contato): quando o cliente chega (anúncio, site, formulário) e ninguém respondeu ainda,
+// o campo de mensagem já abre com a apresentação pronta: "Letícia, prazer! Meu nome é Paulo..." — é só revisar e mandar junto com as tabelas.
+// Não manda nada sozinho. Se a pessoa já começou a digitar, não mexe.
+S.preResp={};
+const PR_AUTO=/bem[- ]?vindo|mensagem de sauda|aus[eê]ncia|obrigad[oa] (por|pelo) (seu )?contato|em breve (um|nossa|retornaremos)/i;
+function prPrimeiro(n){n=String(n||"").trim().split(/\s+/)[0]||"";if(!n||/\d|^\+|^cliente$/i.test(n))return"";return n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()}
+function prCampo(txt,rot){const m=String(txt||"").match(new RegExp("(?:^|\\n)\\s*"+rot+"\\s*:\\s*([^\\n]+)","i"));return m?m[1].trim().replace(/[.!]+$/,""):""}
+function prTexto(C,msgs){
+  const rec=msgs.filter(m=>m.received),env=msgs.filter(m=>!m.received);
+  // só no começo: nenhuma resposta nossa depois que o cliente escreveu (saudação automática não conta)
+  const primRec=rec[0];if(!primRec)return"";
+  const humanas=env.filter(m=>!PR_AUTO.test(String(m.body||""))&&Date.parse(m.createdAt)>=Date.parse(primRec.createdAt));
+  if(humanas.length)return"";
+  if(!msgs[msgs.length-1].received)return"";
+  const tudo=rec.map(m=>String(m.body||"")).join("\n");
+  const anterior=env.some(m=>!PR_AUTO.test(String(m.body||""))&&Date.parse(m.createdAt)<Date.parse(primRec.createdAt));
+  const cli=prPrimeiro(prCampo(tudo,"Nome"))||prPrimeiro((tudo.match(/(?:meu nome [eé]|me chamo|aqui [eé] (?:a|o))\s+([A-Za-zÀ-ú]+)/i)||[])[1])||prPrimeiro(C.nome);
+  const eu=prPrimeiro(S.nome)||"Paulo";
+  let quer=prCampo(tudo,"Procuro")||prCampo(tudo,"Modelo")||"";
+  const mod=(quer+" "+tudo).match(/iphone\s*\d{1,2}\s*(?:pro\s*max|pro|plus|max|mini|e)?/i);
+  const especifico=mod&&/\d/.test(mod[0])?mod[0].replace(/\s+/g," ").replace(/iphone/i,"iPhone").replace(/\b(pro|max|plus|mini)\b/gi,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).trim():"";
+  const ola=(cli?cli+", prazer! ":"Olá, prazer! ")+"Meu nome é "+eu+" 😊 ";
+  const acao=anterior?"Vou dar continuidade no seu atendimento.":"Vou dar início no seu atendimento.";
+  const fim=especifico?" Vi que você tem interesse no "+especifico+", já vou te mandar as opções que tenho aqui na loja! Tem preferência de cor ou armazenamento?":" Vou te apresentar todos os iPhones da loja. Me fala qual modelo específico você tem interesse que eu te mando aqui!";
+  return ola+acao+fim}
+// TROCA DE ATENDENTE: a conversa vinha com outro vendedor (mensagens assinadas "*Luiz GDS:*") e quem está logado ainda não
+// falou com esse cliente → começa se apresentando ("…meu nome é Paulo, vou dar continuidade no seu atendimento") + a resposta do Copiloto.
+const prSemAc=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)return"";
+  const eu=prPrimeiro(S.nome)||"Paulo",loja=msgs.filter(m=>!m.received&&!PR_AUTO.test(String(m.body||"")));
+  const ass=loja.map(m=>(String(m.body||"").match(/^\s*\*([^*:\n]{2,40}):\*/)||[])[1]).filter(Boolean);
+  if(!ass.length||ass.some(a=>prSemAc(a).split(/\s+/)[0]===prSemAc(eu)))return"";
+  const tudo=msgs.filter(m=>m.received).map(m=>String(m.body||"")).join("\n");
+  const cli=prPrimeiro(prCampo(tudo,"Nome"))||prPrimeiro(C.nome);
+  const intro=(cli?cli+", tudo bem? ":"Oi, tudo bem? ")+"Prazer, meu nome é "+eu+" 😊 Vou dar continuidade no seu atendimento por aqui!";
+  const ok=sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>=Date.parse(u.createdAt);
+  const resto=ok?String(sug.mensagem).replace(/^\s*(oi+|ol[aá]|fala|opa|e a[ií]|bom dia|boa tarde|boa noite)\b[^!?.\n]*[!?.,]+\s*/i,"").replace(/^./,c=>c.toUpperCase()):"";
+  return intro+(resto?"\n\n"+resto:"")}
+function preResposta(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
+  const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");if(S.preResp[k]===chave)return;S.preResp[k]=chave;
+  const ta=document.getElementById("chatMsg");if(!ta||(ta.value.trim()&&ta.dataset.pre!=="1"))return;
+  // 2º caso: a loja falou por último e o cliente sumiu há 20+ min → a reativação do Copiloto (com contexto) já vem escrita
+  const u=ch.msgs[ch.msgs.length-1],sil=u&&!u.received?Date.now()-Date.parse(u.createdAt):0;
+  const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"");if(!t)return;
+  ta.value=t;ta.dataset.pre="1";ta.dispatchEvent(new Event("input",{bubbles:true}));
+  try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
+
+// TROCA DE CONTATO FLUIDA: cada conversa aberta fica guardada na memória (S.msgCache) — ao voltar nela abre na hora,
+// sem "Abrindo a conversa…", e atualiza por trás. Passar o mouse num contato já adianta o download das mensagens.
+// A rolagem vai para o fim e continua no fim enquanto as fotos carregam (antes a conversa "pulava").
+S.msgCache=S.msgCache||{};
+{const _abre=abreChat;
+ abreChat=function(C){const id=String(C&&C.id||""),cache=S.msgCache[id];
+  if(!cache||/^g:/.test(id))return _abre(C);
+  S.crmChat=C;S.dc.chat={id:C.id,msgs:cache,rolar:true};S.dc.rolarChat=true;
+  history.pushState({gsChat:C.id},"",location.hash||"#crm");render(true);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>chatFim(id)));
+  setTimeout(()=>{if(S.crmChat&&String(S.crmChat.id)===id)dcChat(true)},60)}}
+// leva a conversa para o fim e segura no fim enquanto as imagens terminam de carregar
+function chatFim(id){const cb=document.getElementById("chatBox");if(!cb||!S.crmChat||String(S.crmChat.id)!==id)return;
+  const fim=()=>{if(S.dc.chat&&S.dc.chat.noFim===false)return;cb.scrollTop=cb.scrollHeight};fim();
+  cb.querySelectorAll("img").forEach(x=>{if(!x.complete)x.addEventListener("load",fim,{once:true})});setTimeout(fim,250)}
+// mouse parado em cima do contato por 0,25 s → baixa as mensagens antes do clique (no máximo 10 por minuto, para não estourar o DataCrazy)
+{let tm=null,ult=[];const busca=new Set();
+ document.addEventListener("mouseover",e=>{const it=e.target.closest&&e.target.closest(".convitem[data-chat]");clearTimeout(tm);if(!it)return;
+  const id=it.dataset.chat;if(!id||S.msgCache[id]||busca.has(id)||/^g:/.test(id))return;
+  tm=setTimeout(async()=>{const ag=Date.now();ult=ult.filter(t=>ag-t<60000);if(ult.length>=10)return;ult.push(ag);busca.add(id);
+   try{const m=await dcDireto(id.startsWith("w:")?"op=wmsgs&chat="+encodeURIComponent(id):"op=msgs&id="+encodeURIComponent(id));if(Array.isArray(m)&&!S.msgCache[id])S.msgCache[id]=m.slice().reverse()}catch(_){}busca.delete(id)},250)},{passive:true})}
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};

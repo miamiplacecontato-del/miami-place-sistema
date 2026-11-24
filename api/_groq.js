@@ -33,17 +33,20 @@ async function comoGemini(corpo, o = {}) {
   const msgs = [];
   if (sis || esquema) msgs.push({ role: "system", content: (sis || "") + (esquema ? `\n\nResponda SOMENTE com um JSON válido que siga exatamente este esquema (todos os campos "required" presentes):\n${JSON.stringify(esquema)}` : "") });
   msgs.push({ role: "user", content: txt.slice(-90000) + (semMidia ? "\n\n(Atenção: a imagem/vídeo do post NÃO está disponível para você — use só o texto.)" : "") });
-  const modelo = MOD[o.nivel] || MOD.forte, pede = async (m, curto) => {
-    const body = { model: m, messages: curto ? [msgs[0], { role: "user", content: msgs[msgs.length - 1].content.slice(-24000) }].filter(Boolean) : msgs, temperature: gc.temperature ?? 0.4, max_completion_tokens: 8000 };
-    if (esquema || /json/i.test(gc.responseMimeType || "")) body.response_format = { type: "json_object" };
+  const modelo = MOD[o.nivel] || MOD.forte, pede = async (m, curto, solto) => {
+    const body = { model: m, messages: curto ? [msgs[0], { role: "user", content: msgs[msgs.length - 1].content.slice(-12000) }].filter(Boolean) : msgs, temperature: solto ? 0.2 : gc.temperature ?? 0.4, max_completion_tokens: esquema ? 3500 : 8000 }; // plano grátis conta a resposta máxima no limite por minuto
+    if (!solto && (esquema || /json/i.test(gc.responseMimeType || ""))) body.response_format = { type: "json_object" };
     const r = await fetch(BASE + "/chat/completions", { method: "POST", headers: { ...hdr(), "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
     const j = await r.json().catch(() => ({})); return { r, j };
   };
   let { r, j } = await pede(modelo);
   if (r.status === 413 || (r.status === 429 && /token|TPM|too large/i.test(JSON.stringify(j)))) ({ r, j } = await pede(modelo, true)); // conversa grande demais: manda o final
   if (!r.ok && o.nivel !== "rapido" && r.status === 429) ({ r, j } = await pede(MOD.rapido, true));   // limite do modelo forte: tenta o rápido
-  if (!r.ok) throw new Error("Groq: " + ((j.error && j.error.message) || "HTTP " + r.status).slice(0, 180));
-  const out = String(((j.choices || [])[0] || {}).message ? j.choices[0].message.content || "" : "").replace(/^```(json)?\s*|\s*```$/g, "");
+  // o Groq recusou o JSON que o próprio modelo gerou: tenta de novo sem a trava de formato e recorta o { ... }
+  if (r.status === 400 && /validate JSON|json_validate/i.test(JSON.stringify(j))) ({ r, j } = await pede(modelo, false, true));
+  if (!r.ok) throw new Error("Groq: " + ((j.error && j.error.message) || "HTTP " + r.status).slice(0, 400));
+  let out = String(((j.choices || [])[0] || {}).message ? j.choices[0].message.content || "" : "").replace(/^```(json)?\s*|\s*```$/g, "");
+  if (esquema && out.trim()[0] !== "{") { const a = out.indexOf("{"), b = out.lastIndexOf("}"); if (a >= 0 && b > a) out = out.slice(a, b + 1); }
   return { candidates: [{ content: { parts: [{ text: out }] } }], _modelo: "groq/" + (j.model || modelo), _semMidia: semMidia, _audios: nAud };
 }
 module.exports = { tem, comoGemini, transcreve, MOD };
