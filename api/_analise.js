@@ -1,4 +1,5 @@
 "use strict";
+const GK = require("./_gemkeys");
 // ANÁLISE DO ATENDIMENTO — lê cada conversa do WhatsApp (DataCrazy), transcreve os áudios (AI Gateway da Vercel),
 // pede ao Claude o sentido real da conversa (resultado, erros e acertos do vendedor, só-orçamento, objeções) e guarda no banco.
 // Rotas em api/ads.js: GET op=analise | op=analise_conversa&id= · POST op=analise_aquece | op=analise_refaz {id}
@@ -21,7 +22,11 @@ const RESULTADOS = {
   perdido_preco: "Perdido por preço", perdido_outro: "Perdido por outro motivo", cliente_sumiu: "Cliente parou de responder", loja_nao_respondeu: "Loja não respondeu",
   nao_era_venda: "Não era venda (suporte, outro assunto)"
 };
-const SCHEMA = { type: "object", additionalProperties: false, required: ["resumo", "vendedor_na_conversa", "resultado", "objecao_principal", "objecao_trecho", "so_orcamento", "produto", "valor_citado", "temperatura", "objecoes", "nota_atendimento", "erros", "acertos", "proximo_passo"],
+const FASES = ["inicio_sem_resposta", "atendimento", "orcamento", "negociacao", "visita", "compra_futura", "comprou", "pos_venda", "perdido", "nao_era_venda"];
+const FASE_NOME = { inicio_sem_resposta: "Início sem resposta", atendimento: "Em atendimento", orcamento: "Orçamento passado", negociacao: "Negociação", visita: "Visita combinada", compra_futura: "Vai comprar depois", comprou: "Comprou", pos_venda: "Pós-venda", perdido: "Perdido", nao_era_venda: "Não era venda" };
+const VERSAO = 2; // sobe quando a análise ganha campos novos: as conversas antigas são refeitas aos poucos
+const SCHEMA = { type: "object", additionalProperties: false, required: ["resumo", "vendedor_na_conversa", "resultado", "objecao_principal", "objecao_trecho", "so_orcamento", "produto", "valor_citado", "temperatura", "objecoes", "nota_atendimento", "erros", "acertos", "proximo_passo",
+    "mensagem_sugerida", "fase", "pos_venda", "compra_futura", "compra_futura_quando", "retomar_em_dias", "iphone_procurado", "memoria_procurada", "condicao_procurada", "troca", "troca_aparelho", "valor_negociado", "nome_cliente", "estoque"],
   properties: {
     resumo: { type: "string", description: "2 a 3 frases: o que o cliente queria, o que a loja fez e como terminou" },
     vendedor_na_conversa: { type: "string", enum: ["Lívia", "Luiz", "Paulo", "César", "Camila", "nao_identificado"], description: "Quem da loja atendeu, se a pessoa se apresentou ou assinou na conversa (ex.: 'aqui é a Lívia', 'Luiz:'). Mensagem automática 'equipe Miami Place' não conta. Se não der para saber: nao_identificado" },
@@ -36,14 +41,34 @@ const SCHEMA = { type: "object", additionalProperties: false, required: ["resumo
     nota_atendimento: { type: "integer", description: "0 a 10: quão bem a loja conduziu a venda" },
     erros: { type: "array", items: { type: "object", additionalProperties: false, required: ["tipo", "detalhe"], properties: { tipo: { type: "string", enum: Object.keys(ERROS) }, detalhe: { type: "string", description: "o que aconteceu, citando a conversa" } } } },
     acertos: { type: "array", items: { type: "string" } },
-    proximo_passo: { type: "string", description: "o que o vendedor deve fazer agora com esse cliente (mensagem curta pronta, se fizer sentido)" }
+    proximo_passo: { type: "string", description: "o conselho para o vendedor: o que fazer agora com esse cliente, levando em conta o ESTOQUE da loja" },
+    mensagem_sugerida: { type: "string", description: "mensagem de WhatsApp pronta para mandar AGORA ao cliente (curta, natural, sem colchetes nem espaços para preencher). Vazio se não for para mandar nada (ex.: comprou ontem e está tudo certo)" },
+    fase: { type: "string", enum: FASES, description: "em que ponto do funil o cliente está AGORA" },
+    pos_venda: { type: "boolean", description: "true se a parte recente da conversa é DEPOIS de o cliente já ter comprado (entrega, garantia, dúvida de uso, pós-venda da loja)" },
+    compra_futura: { type: "boolean", description: "true se o cliente disse que vai comprar mais para frente (quando receber, mês que vem, no 13º, depois do Natal…)" },
+    compra_futura_quando: { type: "string", description: "quando o cliente disse que compra (as palavras dele), vazio se não disse" },
+    retomar_em_dias: { type: "integer", description: "daqui a quantos dias a loja deve chamar de novo (0 = hoje). Use o que o cliente disse; se nada, 2 para quem sumiu no meio da negociação, 0 se a loja está devendo resposta" },
+    iphone_procurado: { type: "string", description: "modelo de iPhone que o cliente quer COMPRAR, padronizado: 'iPhone 16 Pro Max', 'iPhone 13', 'iPhone 17 Pro'… Sem memória e sem cor. Vazio se não for iPhone ou não disse" },
+    memoria_procurada: { type: "string", description: "memória que o cliente quer (128GB, 256GB, 512GB, 1TB), vazio se não disse" },
+    condicao_procurada: { type: "string", enum: ["lacrado", "seminovo", "tanto_faz", "nao_disse"], description: "se o cliente quer lacrado (novo) ou seminovo" },
+    troca: { type: "string", enum: ["vai_dar", "nao_vai_dar", "nao_falou"], description: "vai_dar = o cliente quer dar o aparelho dele na troca; nao_vai_dar = o cliente DISSE que não tem / não vai dar aparelho na troca; nao_falou = o assunto não apareceu" },
+    troca_aparelho: { type: "string", description: "aparelho que o cliente oferece na troca (ex.: iPhone 12 128GB), vazio se não houver" },
+    valor_negociado: { type: "number", description: "último valor em reais que está na mesa para fechar (o último preço que a loja passou ou que os dois combinaram). 0 se não houve valor" },
+    nome_cliente: { type: "string", description: "nome do cliente como ele se apresentou ou foi chamado na conversa (vazio se não aparece)" },
+    estoque: { type: "string", enum: ["tem", "nao_tem", "parecido", "nao_se_aplica"], description: "comparando com o ESTOQUE ATUAL enviado: tem o que o cliente quer, não tem, ou tem um parecido" }
   } };
 const SISTEMA = `Você avalia atendimentos de WhatsApp da Miami Place, loja de iPhone (lacrados e seminovos) no Shopping Serramar em Caraguatatuba-SP. Vende à vista, no PIX, parcelado no cartão e aceita aparelho usado na troca.
 Leia a conversa inteira (os áudios já vêm transcritos, marcados com 🎤) e diga o que realmente aconteceu.
 Regras:
 - A loja funciona das 10h às 22h, todos os dias. Mensagem que chegou com a loja fechada e foi respondida logo depois que a loja abriu NÃO é demora; só aponte "demorou_responder" se a demora foi dentro do horário da loja.
 - Avalie a LOJA (o vendedor), não o cliente. Mensagens automáticas de boas-vindas não contam como resposta do vendedor.
-- "so_orcamento" = a loja só passou preço/orçamento e não conduziu (não perguntou a necessidade, não ofereceu parcelamento/troca, não convidou para a loja, não pediu o fechamento e não voltou a chamar).
+- "so_orcamento" = true SOMENTE quando a loja PASSOU UM VALOR (preço) ao cliente e, depois do valor, não mandou mais nada: nenhuma pergunta, nenhum convite, nenhuma volta. Se a loja ainda NÃO passou valor, so_orcamento é false.
+- Início de atendimento: se a loja só cumprimentou/perguntou e o cliente não respondeu mais, resultado = "cliente_sumiu", fase = "inicio_sem_resposta", so_orcamento = false. Se a loja também não voltou a chamar depois, aponte "sem_follow_up". Não diga que "mandou orçamento" se não mandou.
+- PÓS-VENDA: se há compra registrada ou a conversa mostra que o cliente JÁ COMPROU (retirou, pagou, entrega, garantia, dúvida de uso, mensagem de pós-venda da loja), então resultado = "comprou", fase = "pos_venda" (ou "comprou" se a compra é desta conversa), pos_venda = true e objecao_principal = "nenhuma". Comentário de "tá caro" depois de fechar NÃO é objeção. Não aponte erro de venda numa conversa de pós-venda, só de atendimento.
+- COMPRA FUTURA: se o cliente disse que compra mais para frente, compra_futura = true, resultado = "vai_comprar", fase = "compra_futura", e retomar_em_dias = quando ele disse (ex.: "mês que vem" ≈ 25).
+- DADOS: use o nome que aparece na conversa (nome_cliente). Modelo, memória e valor só se aparecem de verdade na conversa; não chute.
+- TROCA: "nao_vai_dar" só quando o cliente DISSE que não tem ou não vai dar aparelho. Se ninguém falou, é "nao_falou".
+- ESTOQUE: você recebe o estoque atual de iPhones da loja. O próximo passo e a mensagem precisam respeitar o estoque: se o cliente quer ver o aparelho na loja e NÃO temos, não convide para ver aquele aparelho; ofereça encomenda (com prazo) ou o modelo parecido que temos. Se temos, convide para ver de perto e diga que está separado.
 - Só aponte erro que aparece na conversa, com o trecho ou o fato. Não invente.
 - Se o cliente comprou (informado no fim), o resultado é "comprou".
 - nota_atendimento: 9-10 conduziu muito bem; 6-8 bom com falhas; 3-5 fraco; 0-2 abandonou o cliente.
@@ -70,12 +95,12 @@ const minutosLoja = (a, b) => { a = +a; b = +b; if (!(b > a)) return 0; let m = 
 // ---------- transcrição (AI Gateway da Vercel; guarda o texto de cada áudio para não pagar duas vezes) ----------
 async function transcreve(k, url, tok) {
   const c = (await k.query("select texto, erro from public.conv_audio where url=$1", [url])).rows[0]; if (c && (c.texto || /grande|vazio/.test(c.erro || ""))) return c.texto || "";
-  if (!tok && !process.env.GEMINI_API_KEY) throw new Error("Transcrição sem acesso à IA (falta GEMINI_API_KEY ou o AI Gateway)");
+  if (!tok && !GK.tem()) throw new Error("Transcrição sem acesso à IA (falta GEMINI_API_KEY ou o AI Gateway)");
   const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error("áudio não baixou (" + r.status + ")");
   const buf = Buffer.from(await r.arrayBuffer()), mt = String(r.headers.get("content-type") || "audio/ogg").split(";")[0];
   if (!buf.length || buf.length > 18 * 1024 * 1024) { await k.query("insert into public.conv_audio (url, erro) values ($1,$2) on conflict (url) do update set erro=excluded.erro", [url, buf.length ? "grande demais" : "vazio"]); return ""; }
   // com a chave do Gemini: transcreve pelo Google (plano grátis)
-  if (process.env.GEMINI_API_KEY) {
+  if (GK.tem()) {
     const j = await gemini(GEM_AUDIO, { contents: [{ role: "user", parts: [{ inline_data: { mime_type: mt, data: buf.toString("base64") } }, { text: "Transcreva este áudio de WhatsApp em português do Brasil, exatamente como foi falado (sem resumir, sem comentar). Se não houver fala, responda [sem fala]." }] }] });
     const texto = gemTexto(j).trim();
     await k.query("insert into public.conv_audio (url, texto) values ($1,$2) on conflict (url) do update set texto=excluded.texto, erro=null", [url, texto]);
@@ -101,9 +126,8 @@ async function gemini(modelos, corpo) {
   // passa por todos os modelos; se todos estiverem sobrecarregados, espera 20 s e tenta mais uma volta
   for (let volta = 0; volta < 2; volta++) { if (volta) await new Promise(z => setTimeout(z, 20000));
   for (const m of modelos) for (let t = 0; t < 2; t++) {
-    let r; try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(40000), headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) }); }
+    let r, j; try { ({ r, j } = await GK.chama(m, corpo, 40000)); } // rodízio das chaves: cota acabou numa, usa a próxima
     catch (e) { ult = m + ": demorou demais / sem conexão"; break; } // travou: tenta o próximo modelo
-    const j = await r.json().catch(() => ({}));
     if (r.ok && (j.candidates || []).length) { j._modelo = m; return j; }
     ult = m + ": " + ((j.error && j.error.message) || ("HTTP " + r.status)) + ((j.promptFeedback && j.promptFeedback.blockReason) ? " (bloqueado: " + j.promptFeedback.blockReason + ")" : "");
     if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error("Gemini recusou: " + ult.slice(0, 200));
@@ -146,6 +170,33 @@ async function listaConvs(db, dias) {
   return L;
 }
 
+// ---------- estoque de iPhones agora (para a IA não convidar para ver aparelho que a loja não tem) ----------
+let estCache = { em: 0, t: "" };
+async function estoqueTexto(k) {
+  if (Date.now() - estCache.em < 10 * 60000 && estCache.t) return estCache.t;
+  let L = [];
+  try { L = (await k.query(`select initcap(lower(modelo)) modelo, coalesce(memoria,'') memoria, coalesce(estado,'') estado, sum(quantidade)::int q, min(venda)::float8 preco
+      from public.produtos where quantidade > 0 and upper(coalesce(tipo,'')) = 'IPHONE' group by 1,2,3 order by 1,2`)).rows; } catch (_) { return "ESTOQUE ATUAL: não consegui ler (não afirme que tem ou não tem)."; }
+  const t = L.length ? "ESTOQUE ATUAL DE IPHONES DA LOJA (o que não está aqui não tem na loja agora, só por encomenda):\n" + L.map(x => `- ${x.modelo.replace(/^Iphone/, "iPhone")} ${x.memoria} ${/novo/i.test(x.estado) && !/semi/i.test(x.estado) ? "lacrado" : x.estado.toLowerCase()} · ${x.q} un · R$ ${Math.round(x.preco || 0)}`).join("\n") : "ESTOQUE ATUAL: nenhum iPhone em estoque (só encomenda).";
+  estCache = { em: Date.now(), t }; return t;
+}
+// confere o que a IA devolveu (regras que não podem falhar)
+function arruma(d, comprou) {
+  d.v = VERSAO;
+  if (!FASES.includes(d.fase)) d.fase = d.resultado === "comprou" ? "comprou" : d.resultado === "vai_comprar" ? "compra_futura" : /^perdido/.test(d.resultado || "") ? "perdido" : d.resultado === "nao_era_venda" ? "nao_era_venda" : "atendimento";
+  if (comprou) { d.resultado = "comprou"; if (!["comprou", "pos_venda"].includes(d.fase)) d.fase = "comprou"; }
+  if (d.pos_venda || d.fase === "pos_venda") { d.pos_venda = true; d.resultado = "comprou"; d.objecao_principal = "nenhuma"; d.objecao_trecho = ""; d.so_orcamento = false; d.erros = (d.erros || []).filter(e => !["nao_pediu_fechamento", "nao_quebrou_objecao", "so_mandou_preco", "nao_ofereceu_parcelamento", "nao_ofereceu_troca"].includes(e.tipo)); }
+  if (d.fase === "inicio_sem_resposta") d.so_orcamento = false;
+  if (d.so_orcamento && !String(d.valor_citado || "").trim() && !(+d.valor_negociado > 0)) d.so_orcamento = false; // sem valor passado não é "só orçamento"
+  d.valor_negociado = Math.max(0, Math.round(+d.valor_negociado || 0));
+  d.retomar_em_dias = Math.max(0, Math.min(120, Math.round(+d.retomar_em_dias || 0)));
+  d.iphone_procurado = String(d.iphone_procurado || "").replace(/\s+/g, " ").replace(/^i ?phone/i, "iPhone").replace(/\b(pro max|pro|plus|mini|max)\b/gi, s => s.replace(/\b\w/g, c => c.toUpperCase())).trim();
+  if (d.iphone_procurado && !/^iPhone /.test(d.iphone_procurado)) d.iphone_procurado = "iPhone " + d.iphone_procurado;
+  if (/\b(\d+)\s*gb|\btb\b/i.test(d.iphone_procurado)) d.iphone_procurado = d.iphone_procurado.replace(/\s*\d+\s*(gb|tb)\b.*$/i, "").trim();
+  if (/[[\]]|R\$\s*X/i.test(d.mensagem_sugerida || "")) d.mensagem_sugerida = ""; // mensagem com espaço para preencher não vai pronta
+  return d;
+}
+
 // ---------- analisa UMA conversa ----------
 const Q_AUTO = /bem-?vind|como (vc|voc[eê]) se chama|um consultor entrar|qual (o )?seu nome|obrigad[oa] pelo contato|em breve (um|nossa)/i;
 async function analisaUma(db, cv, F, o = {}) {
@@ -165,7 +216,7 @@ async function analisaUma(db, cv, F, o = {}) {
     const linhas = [];
     // modo Gemini: os áudios vão JUNTO com a conversa num pedido só (1 pedido por conversa, cabe na cota grátis);
     // áudio que já tem transcrição guardada entra como texto
-    const modoGem = !process.env.ANTHROPIC_API_KEY && !!process.env.GEMINI_API_KEY, audios = [], urlsAud = [];
+    const modoGem = !process.env.ANTHROPIC_API_KEY && GK.tem(), audios = [], urlsAud = [];
     for (const m of R) for (const a of m.attachments || []) if (ehAudio(a) && a.url) urlsAud.push(a.url);
     const jaTx = urlsAud.length ? Object.fromEntries((await k.query("select url, texto from public.conv_audio where url = any($1) and texto is not null", [urlsAud])).rows.map(r => [r.url, r.texto])) : {};
     let bytesAud = 0;
@@ -188,11 +239,11 @@ async function analisaUma(db, cv, F, o = {}) {
     let dados = null, erro = null;
     if (!cli.length || linhas.length < 2) dados = { resumo: "Sem conversa do cliente para avaliar.", resultado: "nao_era_venda", objecao_principal: "nenhuma", objecao_trecho: "", so_orcamento: false, produto: "", valor_citado: "", temperatura: "frio", objecoes: [], nota_atendimento: null, erros: [], acertos: [], proximo_passo: "", vazio: true };
     else {
-      const compras = o.compras || [];
-      const txt = `Cliente: ${cv.nome || "?"} · vendedor responsável: ${vd.atendente}${vd.funil ? " (funil " + vd.funil + ")" : ""}\nTempo até a 1ª resposta de uma pessoa da loja (contando só o horário da loja, 10h às 22h): ${tResp == null ? "a loja não respondeu" : tResp + " min"}\n${compras.length ? "COMPROU NA LOJA: " + compras.map(v => v.produtos + " R$ " + v.total).join("; ") : "Não há compra registrada desse cliente no período."}\n\nCONVERSA:\n${linhas.join("\n").slice(-60000)}`;
+      const compras = o.compras || [], est = await estoqueTexto(k);
+      const txt = `${est}\nHoje: ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}\n\nCliente:${cv.nome || "?"} · vendedor responsável: ${vd.atendente}${vd.funil ? " (funil " + vd.funil + ")" : ""}\nTempo até a 1ª resposta de uma pessoa da loja (contando só o horário da loja, 10h às 22h): ${tResp == null ? "a loja não respondeu" : tResp + " min"}\n${compras.length ? "COMPROU NA LOJA: " + compras.map(v => v.produtos + " R$ " + v.total).join("; ") : "Não há compra registrada desse cliente no período."}\n\nCONVERSA:\n${linhas.join("\n").slice(-60000)}`;
       // ordem: chave do Claude no servidor → Gemini (chave grátis) → AI Gateway da Vercel
       const Anthropic = require("@anthropic-ai/sdk"), direto = !!process.env.ANTHROPIC_API_KEY, gtok = tokGateway();
-      if (!direto && process.env.GEMINI_API_KEY) {
+      if (!direto && GK.tem()) {
         try {
           const sch = semAdd(SCHEMA); if (audios.length) { sch.properties = { ...sch.properties, transcricoes: { type: "array", description: "Transcrição de cada ÁUDIO #n, exatamente como foi falado", items: { type: "object", required: ["n", "texto"], properties: { n: { type: "integer" }, texto: { type: "string" } } } } }; sch.required = [...sch.required, "transcricoes"]; }
           const partes = [{ text: txt + (audios.length ? "\n\nOs áudios marcados como [ÁUDIO #n] vêm a seguir, na ordem. Ouça todos, use o que foi falado na análise e devolva a transcrição de cada um em 'transcricoes'." : "") }];
@@ -206,7 +257,7 @@ async function analisaUma(db, cv, F, o = {}) {
         } catch (e) { erro = String(e.message || e).slice(0, 200); }
       }
       else if (!direto && !gtok) { erro = "sem acesso à IA (falta ANTHROPIC_API_KEY, GEMINI_API_KEY ou o AI Gateway)"; }
-      const usaClaude = direto || !process.env.GEMINI_API_KEY;
+      const usaClaude = direto || !GK.tem();
       const client = !usaClaude ? null : direto ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 120000, maxRetries: 1 }) : new Anthropic({ authToken: gtok, apiKey: null, baseURL: "https://ai-gateway.vercel.sh", timeout: 120000, maxRetries: 1 });
       if (usaClaude && !erro) try {
         const pedido = { model: direto ? MODELO : MODELO_GW, max_tokens: 4000, output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } }, system: SISTEMA, messages: [{ role: "user", content: txt }] };
@@ -218,10 +269,14 @@ async function analisaUma(db, cv, F, o = {}) {
       }
     }
     if (dados && falhaAud) dados.aviso_audio = falhaAud;
+    if (dados && !dados.vazio) arruma(dados, (o.compras || []).length > 0);
     if (dados && base.atendente === "Sem vendedor definido" && dados.vendedor_na_conversa && dados.vendedor_na_conversa !== "nao_identificado") { base.atendente = dados.vendedor_na_conversa; dados.vendedor_pela_conversa = true; }
     await k.query(`insert into public.conv_analise (conv_id, tel, nome, atendente, funil, inicio, ultima_msg, analisado_em, n_msgs, n_audios, t_resp, dados, erro) values ($1,$2,$3,$4,$5,$6,$7,now(),$8,$9,$10,$11,$12)
       on conflict (conv_id) do update set tel=excluded.tel, nome=excluded.nome, atendente=excluded.atendente, funil=excluded.funil, inicio=excluded.inicio, ultima_msg=excluded.ultima_msg, analisado_em=now(), n_msgs=excluded.n_msgs, n_audios=excluded.n_audios, t_resp=excluded.t_resp, dados=coalesce(excluded.dados, public.conv_analise.dados), erro=excluded.erro`,
       [base.conv_id, base.tel, base.nome, base.atendente, base.funil, base.inicio, base.ultima_msg, base.n_msgs, base.n_audios, base.t_resp, dados ? JSON.stringify(dados) : null, erro]);
+    // CRM automático: move o negócio do cliente para a etapa certa, guarda o valor e agenda a reativação
+    if (dados && !dados.vazio && !erro && cv.tel && !o.semCrm) { try { dados.crm = await require("./_negocios").daAnalise(db, { tel: cv.tel, nome: dados.nome_cliente || cv.nome, conv_id: cv.id, dados });
+      if (dados.crm && dados.crm.feito) await k.query("update public.conv_analise set dados = jsonb_set(dados, '{crm}', $2::jsonb) where conv_id=$1", [cv.id, JSON.stringify(dados.crm)]); } catch (e) { dados.crm = { erro: String(e.message || e).slice(0, 160) }; } }
     return { ...base, dados, erro };
   } finally { await k.end().catch(() => {}); }
 }
@@ -236,13 +291,16 @@ const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_P
 // ---------- aquece: analisa as conversas novas/alteradas aos poucos ----------
 async function aquece(db, o = {}) {
   const ate = Date.now() + (o.maxMs || 50000), dias = o.dias || 90, L = await listaConvs(db, dias), F = await funis(db);
-  const k = await pg(); let R; try { R = Object.fromEntries((await k.query("select conv_id, ultima_msg, analisado_em, erro from public.conv_analise where conv_id = any($1)", [L.map(c => c.id)])).rows.map(r => [r.conv_id, r])); } finally { await k.end().catch(() => {}); }
-  const precisa = L.filter(c => { const r = R[c.id]; if (!r) return true; if (r.erro && Date.now() - Date.parse(r.analisado_em) > 5 * 60000) return true;
+  const k = await pg(); let R; try { R = Object.fromEntries((await k.query("select conv_id, ultima_msg, analisado_em, erro, coalesce((dados->>'v')::int, 1) v, coalesce((dados->>'vazio')::boolean, false) vazio from public.conv_analise where conv_id = any($1)", [L.map(c => c.id)])).rows.map(r => [r.conv_id, r])); } finally { await k.end().catch(() => {}); }
+  const novas = L.filter(c => { const r = R[c.id]; if (!r) return true; if (r.erro && Date.now() - Date.parse(r.analisado_em) > 5 * 60000) return true;
     return Date.parse(c.ult) > Date.parse(r.ultima_msg || 0) + 60000 && Date.now() - Date.parse(r.analisado_em) > 30 * 60000; });
+  // depois das novas, refaz as antigas (análise da versão anterior) das mais recentes para as mais velhas, sem mexer no CRM (já passaram)
+  const ja = new Set(novas.map(c => c.id)), velhas = o.semVelhas ? [] : L.filter(c => !ja.has(c.id) && R[c.id] && !R[c.id].vazio && R[c.id].v < VERSAO && Date.now() - Date.parse(c.ult) < 30 * 864e5).map(c => ({ ...c, velha: true }));
+  const precisa = novas.concat(velhas);
   const V = await vendasDe(precisa.slice(0, 20).map(c => c.tel).filter(Boolean), new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10), hojeBR());
   let feitas = 0, erros = 0;
   for (const c of precisa) { if (Date.now() > ate || feitas >= (o.max ?? 4)) break;
-    try { const r = await analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [] }); feitas++; if (r.erro) erros++; } catch (e) { erros++; if (e.status === 429) break; } }
+    try { const r = await analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [], semCrm: !!c.velha }); feitas++; if (r.erro) erros++; } catch (e) { erros++; if (e.status === 429) break; } }
   return { conversas: L.length, faltavam: precisa.length, feitas, erros, faltam: Math.max(0, precisa.length - feitas) };
 }
 
@@ -258,7 +316,8 @@ async function relatorio(db, o = {}) {
   const conv = rows.map(r => { const d = r.dados || {}, comp = V[String(r.tel || "").slice(-8)] || [];
     return { id: r.conv_id, tel: r.tel, nome: r.nome, atendente: r.atendente || "Sem vendedor definido", ultima: r.ultima_msg, nMsgs: r.n_msgs, nAudios: r.n_audios, tResp: r.t_resp, erro: r.erro,
       resultado: comp.length ? "comprou" : d.resultado || null, soOrcamento: !comp.length && !!d.so_orcamento, nota: d.nota_atendimento ?? null, temperatura: d.temperatura || "", produto: d.produto || "", valor: d.valor_citado || "",
-      resumo: d.resumo || "", objecao: d.objecao_principal || "", objecaoTrecho: d.objecao_trecho || "", erros: (d.erros || []).map(e => e.tipo).filter(e => !(e === "demorou_responder" && r.t_resp != null && r.t_resp <= 15)), vazio: !!d.vazio, comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0) }; });
+      resumo: d.resumo || "", objecao: d.objecao_principal || "", objecaoTrecho: d.objecao_trecho || "", erros: (d.erros || []).map(e => e.tipo).filter(e => !(e === "demorou_responder" && r.t_resp != null && r.t_resp <= 15)), vazio: !!d.vazio, comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0),
+      fase: comp.length ? (d.fase === "pos_venda" ? "pos_venda" : "comprou") : d.fase || "", iphone: d.iphone_procurado || "", condicao: d.condicao_procurada || "", troca: d.troca || "", valorNeg: d.valor_negociado || 0, futura: !!d.compra_futura, crm: d.crm && d.crm.feito ? d.crm.feito : "" }; });
   const validas = conv.filter(c => !c.vazio && c.resultado && c.resultado !== "nao_era_venda");
   const med = L => { const x = L.filter(v => v != null).sort((a, b) => a - b); return x.length ? x[Math.floor(x.length / 2)] : null; }, media = L => { const x = L.filter(v => v != null); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
   const conta = L => { const m = {}; L.forEach(c => c.erros.forEach(e => m[e] = (m[e] || 0) + 1)); return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([tipo, n]) => ({ tipo, nome: ERROS[tipo] || tipo, n })); };
@@ -273,7 +332,29 @@ async function relatorio(db, o = {}) {
   const resultados = validas.reduce((m, c) => (m[c.resultado] = (m[c.resultado] || 0) + 1, m), {});
   const travadas = conv.filter(c => !c.resultado && c.erro), naoVenda = conv.filter(c => c.vazio || c.resultado === "nao_era_venda").length;
   return { dias, de, ate, total: conv.length, analisadas: validas.length, semVenda: naoVenda, travadas: travadas.length, erroIA: travadas.length ? travadas[0].erro : "", notaMedia: media(validas.map(c => c.nota)), soOrcamento: validas.filter(c => c.soOrcamento).length, compraram: validas.filter(c => c.comprou).length,
-    tResp: med(validas.map(c => c.tResp)), lentas: validas.filter(c => c.tResp != null && c.tResp > 30).length, erros: conta(validas), objecoes, comObjecao: comObj.length, resultados, atendentes, conversas: conv, NOMES: { ERROS, RESULTADOS, OBJECOES } };
+    tResp: med(validas.map(c => c.tResp)), lentas: validas.filter(c => c.tResp != null && c.tResp > 30).length, erros: conta(validas), objecoes, comObjecao: comObj.length, resultados, atendentes, conversas: conv, NOMES: { ERROS, RESULTADOS, OBJECOES, FASES: FASE_NOME } };
+}
+
+// ---------- o que o pessoal está procurando: iPhone (lacrado/seminovo), troca, fases do funil — período atual × anterior ----------
+async function procurados(db, o = {}) {
+  const hj = hojeBR(), menos = (d, n) => new Date(Date.parse(d + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10), ehDia = s => /^\d{4}-\d\d-\d\d$/.test(String(s || ""));
+  let de, ate; if (ehDia(o.de)) { de = o.de; ate = ehDia(o.ate) ? o.ate : o.de; if (ate < de) [de, ate] = [ate, de]; } else if (o.dias === "ontem") { de = ate = menos(hj, 1); } else { const n = Math.min(120, Math.max(1, +o.dias || 30)); de = menos(hj, n - 1); ate = hj; }
+  const dias = Math.round((Date.parse(ate) - Date.parse(de)) / 864e5) + 1, deAnt = menos(de, dias), T = d => new Date(d + "T00:00:00-03:00").toISOString(), T2 = d => new Date(d + "T23:59:59.999-03:00").toISOString();
+  const k = await pg(); let rows;
+  try { rows = (await k.query(`select conv_id, nome, tel, ultima_msg, dados from public.conv_analise where dados is not null and not coalesce((dados->>'vazio')::boolean,false) and ultima_msg >= $1 and ultima_msg <= $2`, [T(deAnt), T2(ate)])).rows; } finally { await k.end().catch(() => {}); }
+  const per = r => new Date(r.ultima_msg) >= new Date(T(de)) ? "a" : "b", base = () => ({ conversas: 0, v2: 0, modelos: {}, cond: { lacrado: 0, seminovo: 0, tanto_faz: 0, nao_disse: 0 }, troca: { vai_dar: 0, nao_vai_dar: 0, nao_falou: 0 }, fases: {}, futura: 0, valorMesa: 0 });
+  const P = { a: base(), b: base() }, futuras = [], trocaSim = [];
+  for (const r of rows) {
+    const d = r.dados || {}, p = P[per(r)]; if (d.resultado === "nao_era_venda") continue; p.conversas++;
+    if (d.v >= 2) { p.v2++; p.cond[d.condicao_procurada || "nao_disse"] = (p.cond[d.condicao_procurada || "nao_disse"] || 0) + 1; p.troca[d.troca || "nao_falou"] = (p.troca[d.troca || "nao_falou"] || 0) + 1; p.fases[d.fase] = (p.fases[d.fase] || 0) + 1;
+      if (d.compra_futura) p.futura++; if (d.fase !== "comprou" && d.fase !== "pos_venda" && d.fase !== "perdido") p.valorMesa += +d.valor_negociado || 0; }
+    const mod = d.iphone_procurado || ""; if (mod) { const m = p.modelos[mod] = p.modelos[mod] || { n: 0, lacrado: 0, seminovo: 0, compraram: 0 }; m.n++; if (d.condicao_procurada === "lacrado") m.lacrado++; if (d.condicao_procurada === "seminovo") m.seminovo++; if (d.resultado === "comprou") m.compraram++; }
+    if (per(r) === "a" && d.compra_futura) futuras.push({ id: r.conv_id, nome: d.nome_cliente || r.nome, tel: r.tel, quando: d.compra_futura_quando || "", modelo: mod, ultima: r.ultima_msg, retomar: new Date(Date.parse(r.ultima_msg) + (d.retomar_em_dias || 0) * 864e5).toISOString() });
+    if (per(r) === "a" && d.troca === "vai_dar") trocaSim.push({ id: r.conv_id, nome: d.nome_cliente || r.nome, aparelho: d.troca_aparelho || "", quer: mod, resultado: d.resultado });
+  }
+  const mods = Object.entries(P.a.modelos).map(([nome, m]) => ({ nome, ...m, antes: (P.b.modelos[nome] || { n: 0 }).n })).sort((x, y) => y.n - x.n).slice(0, 15);
+  for (const p of ["a", "b"]) delete P[p].modelos;
+  return { de, ate, dias, atual: P.a, anterior: P.b, modelos: mods, futuras: futuras.sort((x, y) => x.retomar.localeCompare(y.retomar)).slice(0, 60), trocaSim: trocaSim.slice(0, 60), FASE_NOME };
 }
 
 // ---------- detalhe de uma conversa: mensagens (com áudio transcrito) + análise ----------
@@ -286,11 +367,11 @@ async function detalhe(db, id) {
       if (a && a.tel) M = (await k.query("select id, criado_em as \"createdAt\", cliente as received, interna as \"isInternal\", texto as body, anexos as attachments from public.conv_hist where right(tel,8)=$1 order by criado_em", [String(a.tel).slice(-8)])).rows; }
     const urls = M.flatMap(m => (m.attachments || []).filter(ehAudio).map(x => x.url)).filter(Boolean);
     const T = urls.length ? Object.fromEntries((await k.query("select url, texto from public.conv_audio where url = any($1)", [urls])).rows.map(r => [r.url, r.texto])) : {};
-    return { analise: a, nomes: { ERROS, RESULTADOS, OBJECOES }, mensagens: M.map(m => ({ em: m.createdAt, cliente: !!m.received, interna: !!m.isInternal, texto: m.body || "", anexos: (m.attachments || []).map(x => ({ ...x, audio: ehAudio(x), transcricao: T[x.url] || "" })) })) };
+    return { analise: a, nomes: { ERROS, RESULTADOS, OBJECOES, FASES: FASE_NOME }, mensagens: M.map(m => ({ em: m.createdAt, cliente: !!m.received, interna: !!m.isInternal, texto: m.body || "", anexos: (m.attachments || []).map(x => ({ ...x, audio: ehAudio(x), transcricao: T[x.url] || "" })) })) };
   } finally { await k.end().catch(() => {}); }
 }
 async function refaz(db, id) { const L = await listaConvs(db, 120).catch(() => []), c = L.find(x => x.id === id); if (!c) throw new Error("Conversa não está na lista dos últimos 120 dias"); const F = await funis(db); const V = await vendasDe([c.tel], new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), hojeBR()); return analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [] }); }
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 
-module.exports = { minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };

@@ -1,4 +1,5 @@
 "use strict";
+const GK = require("./_gemkeys");
 // INSTAGRAM · Agenda de posts da DIANA — publica sozinha na hora marcada pela API oficial (Instagram Graph API, conta Profissional
 // ligada à Página do Facebook). Foto, carrossel, Reels e Story. Guarda tudo no Redis (ig:posts) e roda no "tick" (relógio do banco a cada 2 min).
 const { store } = require("./_lib");
@@ -110,13 +111,12 @@ async function lancamento(db, b) {
 
 // legenda com IA (Gemini, se tiver a chave)
 async function legendaIA(b) {
-  if (!process.env.GEMINI_API_KEY) throw new Error("Sem chave da IA para legenda");
+  if (!GK.tem()) throw new Error("Sem chave da IA para legenda");
   const pedido = `Escreva uma legenda de Instagram para a Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba-SP; vende à vista, PIX, parcelado e aceita o usado na troca).
 Campanha: ${b.campanha || "-"} · Post: ${b.titulo || "-"} · Formato: ${b.tipo || "foto"}
 O que o post mostra / objetivo: ${b.ideia || b.legenda || "-"}
 Regras: português do Brasil, tom próximo e animado, gancho forte na 1ª linha, até 900 caracteres, chamada para ação clara (chamar no WhatsApp / vir à loja), 3 a 8 hashtags locais e do produto no fim. Responda só com a legenda.`;
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", { method: "POST", headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: pedido }] }] }), signal: AbortSignal.timeout(40000) });
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || "IA ocupada");
+  const { r, j } = await GK.chama("gemini-3.5-flash-lite", { contents: [{ role: "user", parts: [{ text: pedido }] }] }, 40000); if (!r.ok) throw new Error((j.error && j.error.message) || "IA ocupada");
   return { legenda: (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("").trim().slice(0, 2200) };
 }
 

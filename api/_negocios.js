@@ -336,6 +336,56 @@ async function tick(db) {
   return out;
 }
 
+// ---------- CRM AUTOMÁTICO: a análise da IA move o negócio sozinha ----------
+// Fase da conversa → etapa do funil do negócio (procura pelo NOME da etapa, então serve para qualquer funil, inclusive os do DataCrazy).
+// Só anda para frente; nunca tira de etapa final (convertido, pós-venda, perdido). Ganho continua vindo da venda no Miami Phone.
+const ETAPA_DA_FASE = {
+  atendimento: /contato (feito|realizado)|em atendimento/i,
+  orcamento: /or[cç]amento/i,
+  negociacao: /negocia/i,
+  visita: /visita/i,
+  compra_futura: /futur|reativ|aguardando retorno|n[aã]o quero agora|depois/i,
+  perdido: [/perdid/i, /n[aã]o comprou/i, /sem interesse/i],
+};
+const ETAPA_FINAL = /convertid|comprou|retirad|pago|p[oó]s[- ]?(venda|compra)|perdid|n[aã]o comprou|outro lugar|sem interesse|n[aã]o quero agora/i;
+const horaLoja = dias => { // daqui a N dias, às 10h30 (Brasília)
+  const d = new Date(Date.now() + dias * 864e5), dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+  return new Date(dia + "T10:30:00-03:00").toISOString();
+};
+async function daAnalise(db, { tel, nome, conv_id, dados: d }) {
+  const t8 = so(tel).slice(-8); if (t8.length < 8 || !d) return null;
+  const F = await pg(funis);
+  const n = await pg(async k => (await k.query("select * from public.crm_negocio where status='aberto' and right(tel,8)=$1 order by movido_em desc limit 1", [t8])).rows[0]);
+  if (!n) return null;
+  const f = F.find(x => x.id === n.funil_id); if (!f) return null;
+  const out = {}, ci = f.etapas.findIndex(e => e.id === n.etapa_id), atual = f.etapas[ci] || {};
+  // 1) etapa
+  let rx = ETAPA_DA_FASE[d.fase];
+  if (d.fase === "perdido" && d.objecao_principal === "concorrencia" && f.etapas.some(e => /outro lugar/i.test(e.nome))) rx = /outro lugar/i;
+  if (rx && !ETAPA_FINAL.test(atual.nome || "")) {
+    let ti = -1; for (const r of [].concat(rx)) { ti = f.etapas.findIndex(e => r.test(e.nome)); if (ti >= 0) break; } // em ordem de preferência
+    const pode = ti >= 0 && ti !== ci && (ti > ci || d.fase === "compra_futura" || d.fase === "perdido");
+    if (pode) { await move(db, { id: n.id, etapa: f.etapas[ti].id }, "DIANA (IA)"); out.feito = (atual.nome ? atual.nome + " → " : "") + f.etapas[ti].nome; }
+  }
+  // 2) último valor na mesa, produto e o que a IA entendeu
+  const ia = { fase: d.fase, temperatura: d.temperatura, troca: d.troca, troca_aparelho: d.troca_aparelho || "", condicao: d.condicao_procurada, compra_futura: d.compra_futura_quando || (d.compra_futura ? "sim" : ""), conv: conv_id, em: Date.now() };
+  const prod = d.iphone_procurado ? [d.iphone_procurado, d.memoria_procurada, d.condicao_procurada === "lacrado" ? "lacrado" : d.condicao_procurada === "seminovo" ? "seminovo" : ""].filter(Boolean).join(" ") : "";
+  await pg(async k => {
+    const val = +d.valor_negociado > 0 && Math.round(+d.valor_negociado) !== Math.round(+n.valor || 0) ? Math.round(+d.valor_negociado) : null;
+    await k.query("update public.crm_negocio set valor = coalesce($2, valor), produto = coalesce(nullif(produto,''), $3), campos = coalesce(campos,'{}'::jsonb) || jsonb_build_object('ia', $4::jsonb) where id=$1", [n.id, val, prod || null, JSON.stringify(ia)]);
+    if (val) { await ativ(k, n.id, "nota", "🤖 Valor na mesa: R$ " + val.toLocaleString("pt-BR") + (prod ? " · " + prod : ""), "DIANA (IA)"); out.valor = val; }
+    // 3) reativação: cliente vai comprar depois, ou sumiu depois do orçamento/negociação → tarefa com a mensagem pronta (o celular do vendedor avisa na hora)
+    const sumiu = ["cliente_sumiu", "orcamento_sem_retorno", "em_negociacao", "vai_comprar"].includes(d.resultado) && ["orcamento", "negociacao", "visita", "compra_futura"].includes(d.fase);
+    if ((d.compra_futura || sumiu) && d.retomar_em_dias > 0) {
+      const ja = (await k.query("select id from public.crm_ativ where negocio_id=$1 and tipo='tarefa' and not feito and texto like '🤖 Reativar%' limit 1", [n.id])).rows[0];
+      if (!ja) { const quando = horaLoja(d.retomar_em_dias), txtT = "🤖 Reativar " + (nome || "cliente") + (d.compra_futura_quando ? " (disse: " + d.compra_futura_quando + ")" : "") + (d.mensagem_sugerida ? "\nMensagem: " + d.mensagem_sugerida : d.proximo_passo ? "\n" + d.proximo_passo : "");
+        await ativ(k, n.id, "tarefa", txtT, "DIANA (IA)", { quando, feito: false }); out.tarefa = quando; }
+    }
+  });
+  if (out.feito || out.valor || out.tarefa) out.negocio = n.id;
+  return out;
+}
+
 // cria o negócio a partir de uma conversa (botão "Criar negócio" no Atendimento / Recuperar vendas)
 async function deConversa(db, { tel, nome, origem, produto, valor, vendedor }, por) {
   const t = tel55(tel); if (!t) throw erro("Telefone inválido");
@@ -345,4 +395,4 @@ async function deConversa(db, { tel, nome, origem, produto, valor, vendedor }, p
   return salva(db, { tel: t, nome, origem: origem || "WhatsApp", produto, valor: valor || undefined, vendedor: vd, distribuir: !vd }, por);
 }
 
-module.exports = { quadro, detalhe, salva, move, fecha, nota, ativFeita, ativApaga, ativVolta, apaga, volta, agenda, relatorio, funisSalva, importaDC, tick, deConversa, motivos, _int: { pg, funis, tel55 } };
+module.exports = { daAnalise, quadro, detalhe, salva, move, fecha, nota, ativFeita, ativApaga, ativVolta, apaga, volta, agenda, relatorio, funisSalva, importaDC, tick, deConversa, motivos, _int: { pg, funis, tel55 } };

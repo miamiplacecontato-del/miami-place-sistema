@@ -85,13 +85,13 @@ function mpEstoqueMudou(){const m=S.mp;if(!m)return;for(const k of Object.keys(m
    em /?mpsite&volta=1&editar=ID, e um botão leva de volta ao app, que relê tudo ao abrir. */
 /* Site: voltar/avançar com dois dedos no touchpad (ou o botão Voltar do navegador): cada tela vira uma página do histórico, igual ao Mercado Fone */
 let mpNavUlt=null;
-const mpNavChave=()=>{const m=mpS();return JSON.stringify({tab:S.tab,sub:m.sub,p:(m.pilha||[]).map(x=>[x.t,x.id]),v:S.vdPag||null,f:m.filtro||null})};
+const mpNavChave=()=>{const m=mpS();return JSON.stringify({tab:S.tab,sub:m.sub,p:(m.pilha||[]).map(x=>[x.t,x.id]),v:S.vdPag||null,f:m.filtro||null,d:MP_DIANA?[S.dianaSub||"",S.dianaAutoId||"",(S.ig||{}).aba||"",(S.dan&&S.dan.det&&S.dan.det.id)||""]:null})};
 function mpNavMarca(){if(!MP_SITE||!S.mp)return;const k=mpNavChave();if(k===mpNavUlt)return;const st=history.state||{};mpNavUlt=k;
   if(st.mpNav===undefined)history.replaceState({...st,mpNav:k},"",location.href);else if(st.mpNav!==k)history.pushState({mpNav:k,...(S.vdPag?{gsVdPag:1}:{})},"",location.href)}
 if(MP_SITE){const _render=render;render=function(top){const r=_render.apply(this,arguments);try{mpNavMarca()}catch(_){}return r};
   addEventListener("popstate",e=>{const st=e.state||{};if(st.mpNav===undefined||st.gsEstEd)return;if(document.querySelector(".vdmodal")){document.querySelectorAll(".vdmodal").forEach(x=>x.remove())}
     e.stopImmediatePropagation();let n;try{n=JSON.parse(st.mpNav)}catch(_){return}const m=mpS();mpNavUlt=st.mpNav;
-    S.tab=n.tab||"mp";m.sub=n.sub||"painel";m.pilha=(n.p||[]).map(([t,id])=>({t,id,y:0}));S.vdPag=n.v||null;if(n.f)m.filtro=n.f;const d=document.querySelector(".mpsd");if(d)d.remove();window.scrollTo(0,0);_render(true)},true)}
+    S.tab=n.tab||"mp";m.sub=n.sub||"painel";m.pilha=(n.p||[]).map(([t,id])=>({t,id,y:0}));S.vdPag=n.v||null;if(n.f)m.filtro=n.f;if(n.d){S.dianaSub=n.d[0]||"dashboard";S.dianaAutoId=n.d[1]||null;if(S.ig)S.ig.aba=n.d[2]||"analise";const did=n.d[3];if(S.dan){if(!did)S.dan.det=null;else if(!S.dan.det||S.dan.det.id!==did)setTimeout(()=>danDetalhe(did),0)}}const d=document.querySelector(".mpsd");if(d)d.remove();window.scrollTo(0,0);_render(true)},true)}
 function mpAbreDoApp(){const q=new URLSearchParams(location.search),id=+q.get("editar");
   if(q.has("volta")&&!document.getElementById("mpVoltaApp")){const b=document.createElement("a");b.id="mpVoltaApp";b.href="/";b.textContent="← Voltar ao app";b.style.cssText="position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:9999;background:#111;color:#fff;padding:10px 16px;border-radius:99px;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)";document.body.appendChild(b);document.body.style.paddingBottom="80px"}
   if(id>0)setTimeout(()=>{id>=90000000?mpSiteEditar(id):mpVendaEditar(id,"concluido")},400)}

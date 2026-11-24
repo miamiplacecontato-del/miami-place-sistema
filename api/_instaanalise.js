@@ -1,4 +1,5 @@
 "use strict";
+const GK = require("./_gemkeys");
 // INSTAGRAM · Análise da conta (crescimento, alcance, posts que deram bom, melhor horário, público) — compara o período
 // atual com o anterior (ex.: esta semana × semana passada). Lê a API oficial (instagram_manage_insights) e guarda 20 min no Redis.
 const { g, conta, fotoSeguidores } = require("./_insta");
@@ -173,7 +174,7 @@ async function resumoAuto(db, ini, iniAnt) {
 
 // análise escrita pela IA (Gemini), como a do atendimento
 async function analiseIA(db, o = {}) {
-  if (!process.env.GEMINI_API_KEY) throw new Error("Sem chave da IA");
+  if (!GK.tem()) throw new Error("Sem chave da IA");
   const R = await analise(db, { dias: o.dias });
   const chave = "ia" + R.dias, raw = await db.hget("ig:analise", chave).catch(() => null), c = raw ? JSON.parse(raw) : null;
   if (c && c.base === R.em && !o.fresca) return c;
@@ -188,8 +189,7 @@ COMO FOI (3 frases com os números que mais importam, comparando com o período 
 O QUE DEU CERTO (2 a 3 itens, citando o post/formato)
 O QUE PRECISA MELHORAR (2 a 3 itens)
 PLANO DA PRÓXIMA SEMANA (5 ações práticas com dia e formato: ex. "Terça 19h: Reels comparando iPhone 15 × 16")`;
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", { method: "POST", headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: pedido }] }] }), signal: AbortSignal.timeout(50000) });
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || "IA ocupada");
+  const { r, j } = await GK.chama("gemini-3.5-flash-lite", { contents: [{ role: "user", parts: [{ text: pedido }] }] }, 50000); if (!r.ok) throw new Error((j.error && j.error.message) || "IA ocupada");
   const texto = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("").replace(/\*\*/g, "").trim();
   const out = { base: R.em, em: Date.now(), texto };
   await db.hset("ig:analise", chave, JSON.stringify(out)).catch(() => {});

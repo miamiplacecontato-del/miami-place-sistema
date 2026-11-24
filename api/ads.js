@@ -694,6 +694,10 @@ module.exports = async (req, res) => {
         if (b.op === "ig_auto_roda") return send(res, 200, await A.tick(db));
         if (b.op === "ig_analise_ia") return send(res, 200, await require("./_instaanalise").analiseIA(db, b));
       }
+      if (b.op === "ana_fav") { const conv = String(b.conv || "").slice(0, 80), em = String(b.em || "").slice(0, 40); if (!conv || !em) return send(res, 400, { error: { code: "valor", message: "Mensagem sem identificação" } }); const k = conv + "|" + em;
+        if (b.acao === "tira") { await db.hdel("ana:fav", k); return send(res, 200, { ok: true, k }); }
+        const it = { k, conv, em, texto: String(b.texto || "").slice(0, 800), cliente: !!b.cliente, nome: String(b.nome || "").slice(0, 80), tel: String(b.tel || "").slice(0, 20), atendente: String(b.atendente || "").slice(0, 40), nota: String(b.nota || "").slice(0, 300), criado: Date.now() };
+        await db.hset("ana:fav", k, JSON.stringify(it)); return send(res, 200, { ok: true, item: it }); }
       if (b.op === "analise_aquece") return send(res, 200, await require("./_analise").aquece(db, { max: Math.min(8, +b.max || 4), maxMs: Math.min(240000, +b.maxMs || 50000), dias: Math.min(120, +b.dias || 90) }));
       if (b.op === "analise_refaz") return send(res, 200, await require("./_analise").refaz(db, String(b.id || "")));
       if (b.op === "analise_teste_audio") return send(res, 200, await require("./_analise").testaTranscricao(String(b.url || "")));
@@ -763,8 +767,10 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ig_auto") return send(res, 200, await require("./_instaauto").painel(db));
     if (q.get("op") === "ig_midias") return send(res, 200, await require("./_instaauto").midias(db));
     if (q.get("op") === "ig") { const I = require("./_insta"); const [conta, posts] = await Promise.all([I.conta(db, q.get("fresca") === "1"), I.lista(db)]); const rel = JSON.parse((await db.hget("relogio", "ultimo").catch(() => null)) || "null"); return send(res, 200, { conta, posts, relogio: rel && rel.em }); }
+    if (q.get("op") === "ana_fav") { const H = (await db.hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
+    if (q.get("op") === "procurados") return send(res, 200, await require("./_analise").procurados(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));
     if (q.get("op") === "qualidade") return send(res, 200, await qualidade(db, q.get("p"), temMeta, { max: Math.min(25, +q.get("max") || 15) }));
     // gasto, conversas, cliques e impressões de cada dia (controle de tráfego do app)
