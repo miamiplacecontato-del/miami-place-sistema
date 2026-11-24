@@ -55,11 +55,13 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
 function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)for(let i=ch.msgs.length-1;i>=0;i--){const m=ch.msgs[i];if(m.received)continue;const a=(String(m.body||"").match(/^\s*\*([^*:\n]{2,40}):\*/)||[])[1];if(a)return a.trim()}
   const env=(S.envios||[]).filter(e=>C&&e.conv===C.id);if(env.length)return S.nome||"Paulo Cesar";return C&&C.quem||""}
 function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
-  const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");if(S.preResp[k]===chave)return;S.preResp[k]=chave;
-  const ta=document.getElementById("chatMsg");if(!ta||(ta.value.trim()&&ta.dataset.pre!=="1"))return;
+  const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");
+  const ta=document.getElementById("chatMsg");if(!ta||ta.dataset.prk===k+"|"+chave||(ta.value.trim()&&ta.dataset.pre!=="1"))return;ta.dataset.prk=k+"|"+chave;
   // 2º caso: a loja falou por último e o cliente sumiu há 20+ min → a reativação do Copiloto (com contexto) já vem escrita
   const u=ch.msgs[ch.msgs.length-1],sil=u&&!u.received?Date.now()-Date.parse(u.createdAt):0;
-  const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"");if(!t)return;
+  const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"")
+   // 3º caso (atendimento com a IA): o cliente falou por último e a IA já leu essa mensagem → a resposta recomendada vem escrita
+   ||(u&&u.received&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>=Date.parse(u.createdAt)?sug.mensagem:"");if(!t)return;
   ta.value=t;ta.dataset.pre="1";ta.dispatchEvent(new Event("input",{bubbles:true}));
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
@@ -67,3 +69,5 @@ document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="c
 // a IA escreve {VENDEDOR} onde entra o nome de quem atende → troca pelo primeiro nome de quem está logado
 function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||""));
   return{...j,mensagem:tr(j.mensagem),alternativas:(j.alternativas||[]).map(tr),midiaRoteiro:tr(j.midiaRoteiro)}}
+// depois de cada redesenho da tela, a caixa nova recebe de volta o texto pronto (se continuar valendo)
+{const _r=render;render=function(){const x=_r.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{if(S.crmChat&&S.dc&&S.dc.chat&&S.dc.chat.id===S.crmChat.id)preResposta(S.crmChat,S.dc.chat)}catch(_){}}));return x}}

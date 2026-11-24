@@ -8141,11 +8141,13 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
 function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)for(let i=ch.msgs.length-1;i>=0;i--){const m=ch.msgs[i];if(m.received)continue;const a=(String(m.body||"").match(/^\s*\*([^*:\n]{2,40}):\*/)||[])[1];if(a)return a.trim()}
   const env=(S.envios||[]).filter(e=>C&&e.conv===C.id);if(env.length)return S.nome||"Paulo Cesar";return C&&C.quem||""}
 function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
-  const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");if(S.preResp[k]===chave)return;S.preResp[k]=chave;
-  const ta=document.getElementById("chatMsg");if(!ta||(ta.value.trim()&&ta.dataset.pre!=="1"))return;
+  const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");
+  const ta=document.getElementById("chatMsg");if(!ta||ta.dataset.prk===k+"|"+chave||(ta.value.trim()&&ta.dataset.pre!=="1"))return;ta.dataset.prk=k+"|"+chave;
   // 2º caso: a loja falou por último e o cliente sumiu há 20+ min → a reativação do Copiloto (com contexto) já vem escrita
   const u=ch.msgs[ch.msgs.length-1],sil=u&&!u.received?Date.now()-Date.parse(u.createdAt):0;
-  const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"");if(!t)return;
+  const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"")
+   // 3º caso (atendimento com a IA): o cliente falou por último e a IA já leu essa mensagem → a resposta recomendada vem escrita
+   ||(u&&u.received&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>=Date.parse(u.createdAt)?sug.mensagem:"");if(!t)return;
   ta.value=t;ta.dataset.pre="1";ta.dispatchEvent(new Event("input",{bubbles:true}));
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
@@ -8153,6 +8155,8 @@ document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="c
 // a IA escreve {VENDEDOR} onde entra o nome de quem atende → troca pelo primeiro nome de quem está logado
 function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||""));
   return{...j,mensagem:tr(j.mensagem),alternativas:(j.alternativas||[]).map(tr),midiaRoteiro:tr(j.midiaRoteiro)}}
+// depois de cada redesenho da tela, a caixa nova recebe de volta o texto pronto (se continuar valendo)
+{const _r=render;render=function(){const x=_r.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{if(S.crmChat&&S.dc&&S.dc.chat&&S.dc.chat.id===S.crmChat.id)preResposta(S.crmChat,S.dc.chat)}catch(_){}}));return x}}
 
 // TROCA DE CONTATO FLUIDA: cada conversa aberta fica guardada na memória (S.msgCache) — ao voltar nela abre na hora,
 // sem "Abrindo a conversa…", e atualiza por trás. Passar o mouse num contato já adianta o download das mensagens.
@@ -8186,6 +8190,26 @@ function marcaVisto(id){id=String(id||"");if(!id)return;const ch=S.dc&&S.dc.chat
   document.querySelectorAll('.convitem[data-chat="'+id.replace(/"/g,"")+'"] .wabadge').forEach(b=>b.remove())}
 {const _cp=chatPinta;chatPinta=function(){const r=_cp.apply(this,arguments);if(r&&S.crmChat&&!document.hidden)marcaVisto(S.crmChat.id);return r}}
 {const _ab=abreChat;abreChat=function(C){const r=_ab.apply(this,arguments);if(C&&C.id)setTimeout(()=>marcaVisto(C.id),300);return r}}
+// COPILOTO AO VIVO: cada mensagem nova do cliente (com a conversa aberta) → a IA relê na hora (espera 6 s para juntar
+// mensagens em sequência). A resposta nova entra no 📋 Template (com ✨) e já vem escrita na caixa se ela estiver vazia.
+S.iaAuto={};
+function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^[gw]:/.test(String(C.id)))return;const u=ch.msgs[ch.msgs.length-1];if(!u.received)return;
+  const id=String(C.id),q=u.createdAt;const sug=(S.iaSug||{})[C.id];
+  if(sug&&sug.analisado_em&&Date.parse(sug.analisado_em)>=Date.parse(q))return; // já é a resposta para essa mensagem
+  if(S.iaAuto[id]&&S.iaAuto[id].q===q)return;clearTimeout((S.iaAuto[id]||{}).tm);
+  S.iaAuto[id]={q,tm:setTimeout(()=>iaAutoRoda(C,q),6000)};iaAutoBotao(true)}
+async function iaAutoRoda(C,q){const id=String(C.id);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}
+  try{const r=await fetch("/api/ads?op=ia_auto",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:C.nome||"",tel:C.tel||""})});const j=await r.json().catch(()=>({}));
+    if(j&&j.tem){S.iaSug[C.id]=iaComNome(j);try{preResposta(C,S.dc.chat)}catch(_){}const r3=document.querySelector(".c3r");if(r3&&typeof c3Detalhes==="function"){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y}
+      const b=document.getElementById("iaSug");if(b&&typeof iaSugHTML==="function")b.outerHTML=iaSugHTML(C);
+      const p=document.getElementById("c3Tpl"),bt=document.querySelector("[data-c3tpl]");if(p&&bt){p.remove();bt.click()}else if(bt){bt.classList.add("iaNova");S.iaNovaId=id}}
+    else if(j&&j.pulou)setTimeout(()=>iaBusca(C,true),15000)}catch(_){}iaAutoBotao(false)}
+function iaAutoBotao(on){S.iaPensaId=on&&S.crmChat?String(S.crmChat.id):null;const bt=document.querySelector("[data-c3tpl]");if(!bt)return;bt.classList.toggle("iaPensa",!!on)}
+{const _cp2=chatPinta;chatPinta=function(){const r=_cp2.apply(this,arguments);try{if(r)iaAutoVer(S.crmChat,S.dc.chat)}catch(_){}return r}}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-c3tpl]");if(b){b.classList.remove("iaNova");S.iaNovaId=null}},true);
+// o redesenho da tela mantém o "pensando…" e o "✨ nova" no botão Template
+{const _b=c3Barra;c3Barra=function(C){const h=_b.apply(this,arguments),id=C&&String(C.id),cl=(S.iaPensaId===id?" iaPensa":"")+(S.iaNovaId===id?" iaNova":"");return cl?h.replace('class="ghost sm" data-c3tpl','class="ghost sm'+cl+'" data-c3tpl'):h}}
+(()=>{const st=document.createElement("style");st.textContent='[data-c3tpl].iaPensa::after{content:" 🤖 pensando…";color:#A78BFA}[data-c3tpl].iaNova{border-color:#A78BFA!important;box-shadow:0 0 0 2px #A78BFA55}[data-c3tpl].iaNova::after{content:" ✨ nova";color:#C4B5FD}';document.head.appendChild(st)})();
 
 // 💲 TABELA DE PREÇOS (Conversas): a mesma tabela que a IA usa para responder. O gerente edita aqui e salva —
 // a IA passa a usar os valores novos em até 1 minuto. O vendedor só vê (serve de consulta rápida durante o atendimento).
@@ -8213,7 +8237,21 @@ async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credential
         r.atualizado=j.atualizado;r.por=j.por;S.precos=j.tabela;pinta();toast("✅ Tabela salva — a IA já usa os preços novos")}catch(err){toast("Não salvou: "+err.message);t.disabled=false;t.textContent="Salvar tabela"}}})}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-precos]")){e.preventDefault();precosAbre()}});
 // o botão entra ao lado de "⭐ Exemplos da loja"
-{const _ex=exemplosBotao;exemplosBotao=function(){return _ex()+precosBotao()}}
+{const _ex=exemplosBotao;exemplosBotao=function(){if(S._c3){favGaranta();return""}return _ex()+precosBotao()}}
+// tela de 3 colunas: ⭐ e 💲 viram dois ícones pequenos no canto de cima, ao lado de "Conversas" (lista mais limpa)
+{const _c=c3HTML;c3HTML=function(){const h=_c.apply(this,arguments),n=Object.keys(S.danFav||{}).length;
+  const ic='<span class="c3mini"><button type="button" data-exemplos title="Exemplos da loja (respostas favoritas)">⭐'+(n?"<sup>"+n+"</sup>":"")+'</button><button type="button" data-precos title="Tabela de preços">💲</button></span>';
+  return h.replace("<h3>Conversas</h3>",'<h3 style="display:flex;justify-content:space-between;align-items:center">Conversas'+ic+"</h3>")}}
+(()=>{const st=document.createElement("style");st.textContent=".c3mini{display:flex;gap:4px}.c3mini button{width:26px;height:26px;padding:0;border-radius:8px;border:1px solid #2A2A30;background:#17171C;font-size:.78rem;line-height:1;cursor:pointer;position:relative}.c3mini button:hover{border-color:#5A4A1E}.c3mini sup{position:absolute;top:-5px;right:-5px;background:#5A4A1E;color:#FFD978;border-radius:8px;font-size:.55rem;padding:1px 4px}";document.head.appendChild(st)})();
+// ÍCONE E NOME DA ABA: na DIANA aparece a logo da DIANA (barras douradas); no Miami Phone volta o ícone de sempre
+const DIANA_ICO="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A3"/><stop offset=".6" stop-color="#E5B94F"/><stop offset="1" stop-color="#B7882C"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#15151B"/><rect x="13" y="34" width="9" height="17" rx="3" fill="url(#g)"/><rect x="27.5" y="24" width="9" height="27" rx="3" fill="url(#g)"/><rect x="42" y="13" width="9" height="38" rx="3" fill="url(#g)"/></svg>');
+let abaEra=null;
+function abaMarca(){const naDiana=MP_DIANA||(!/^miamiphone\./.test(location.hostname)&&!!document.querySelector(".dshell"));if(naDiana===abaEra)return;abaEra=naDiana;
+  let l=document.querySelector('link[rel="icon"]');if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l)}
+  if(!l.dataset.orig)l.dataset.orig=l.getAttribute("href")||"/icon-192.png";
+  if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA · Miami Place"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
+{const _r2=render;render=function(){const x=_r2.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{abaMarca()}catch(_){}}));return x}}
+setTimeout(()=>{try{abaMarca()}catch(_){}},1500);
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};

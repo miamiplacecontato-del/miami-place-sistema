@@ -24,4 +24,18 @@ async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credential
         r.atualizado=j.atualizado;r.por=j.por;S.precos=j.tabela;pinta();toast("✅ Tabela salva — a IA já usa os preços novos")}catch(err){toast("Não salvou: "+err.message);t.disabled=false;t.textContent="Salvar tabela"}}})}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-precos]")){e.preventDefault();precosAbre()}});
 // o botão entra ao lado de "⭐ Exemplos da loja"
-{const _ex=exemplosBotao;exemplosBotao=function(){return _ex()+precosBotao()}}
+{const _ex=exemplosBotao;exemplosBotao=function(){if(S._c3){favGaranta();return""}return _ex()+precosBotao()}}
+// tela de 3 colunas: ⭐ e 💲 viram dois ícones pequenos no canto de cima, ao lado de "Conversas" (lista mais limpa)
+{const _c=c3HTML;c3HTML=function(){const h=_c.apply(this,arguments),n=Object.keys(S.danFav||{}).length;
+  const ic='<span class="c3mini"><button type="button" data-exemplos title="Exemplos da loja (respostas favoritas)">⭐'+(n?"<sup>"+n+"</sup>":"")+'</button><button type="button" data-precos title="Tabela de preços">💲</button></span>';
+  return h.replace("<h3>Conversas</h3>",'<h3 style="display:flex;justify-content:space-between;align-items:center">Conversas'+ic+"</h3>")}}
+(()=>{const st=document.createElement("style");st.textContent=".c3mini{display:flex;gap:4px}.c3mini button{width:26px;height:26px;padding:0;border-radius:8px;border:1px solid #2A2A30;background:#17171C;font-size:.78rem;line-height:1;cursor:pointer;position:relative}.c3mini button:hover{border-color:#5A4A1E}.c3mini sup{position:absolute;top:-5px;right:-5px;background:#5A4A1E;color:#FFD978;border-radius:8px;font-size:.55rem;padding:1px 4px}";document.head.appendChild(st)})();
+// ÍCONE E NOME DA ABA: na DIANA aparece a logo da DIANA (barras douradas); no Miami Phone volta o ícone de sempre
+const DIANA_ICO="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A3"/><stop offset=".6" stop-color="#E5B94F"/><stop offset="1" stop-color="#B7882C"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#15151B"/><rect x="13" y="34" width="9" height="17" rx="3" fill="url(#g)"/><rect x="27.5" y="24" width="9" height="27" rx="3" fill="url(#g)"/><rect x="42" y="13" width="9" height="38" rx="3" fill="url(#g)"/></svg>');
+let abaEra=null;
+function abaMarca(){const naDiana=MP_DIANA||(!/^miamiphone\./.test(location.hostname)&&!!document.querySelector(".dshell"));if(naDiana===abaEra)return;abaEra=naDiana;
+  let l=document.querySelector('link[rel="icon"]');if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l)}
+  if(!l.dataset.orig)l.dataset.orig=l.getAttribute("href")||"/icon-192.png";
+  if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA · Miami Place"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
+{const _r2=render;render=function(){const x=_r2.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{abaMarca()}catch(_){}}));return x}}
+setTimeout(()=>{try{abaMarca()}catch(_){}},1500);

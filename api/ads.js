@@ -634,6 +634,16 @@ async function iaFinaliza(j, d, mem, db, extra) {
 module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
   // sugestão da IA para a conversa aberta no chat: liberada também para o vendedor (é ele quem responde)
+  // COPILOTO AO VIVO: chegou mensagem do cliente com a conversa aberta → relê na hora (vendedor também pode).
+  // Trava: no máximo 1 releitura por conversa a cada 20 s e 12 por minuto no total (poupa a cota da IA).
+  if (req.method === "POST" && /op=ia_auto/.test(req.url)) { const b2 = await readBody(req).catch(() => ({})), id = String(b2.id || "").slice(0, 80), db2 = store();
+    if (!id || /^[gw]:/.test(id)) return send(res, 400, { error: { code: "valor", message: "conversa inválida" } });
+    const min = Math.floor(Date.now() / 60000), cnt = String((await db2.hget("ia:auto", "_n").catch(() => "")) || "").split(":"), n = +cnt[0] === min ? +cnt[1] || 0 : 0;
+    const ult = +((await db2.hget("ia:auto", id).catch(() => 0)) || 0);
+    if (n >= 12 || Date.now() - ult < 20000) return send(res, 200, { pulou: true });
+    await db2.hset("ia:auto", id, String(Date.now())).catch(() => {}); await db2.hset("ia:auto", "_n", min + ":" + (n + 1)).catch(() => {});
+    const A = require("./_analise"); try { await A.refaz(db2, id, { c: { nome: b2.nome, tel: b2.tel } }); } catch (e) { return send(res, 200, { erro: String(e.message || e).slice(0, 160) }); }
+    return send(res, 200, await A.sugestao(id)); }
   // tabela de preços: todos veem; só o gerente salva
   { const qp = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && qp.get("op") === "precos") { const P = require("./_precos"); const t = await P.carrega(store()); return send(res, 200, { ...t, padrao: !t.por && t === P.PADRAO }); } }
   if (req.method === "POST" && /op=precos_salva/.test(req.url)) { req.body = await readBody(req).catch(() => ({})); if (await require("./_lib").ehVendApp(req)) return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente muda a tabela de preços." } });
