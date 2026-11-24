@@ -219,7 +219,7 @@ const SCH_SEM = { type: "object", required: ["aprendizado", "dias"], properties:
       cenas: { type: "array", items: { type: "object", required: ["tempo", "mostrar", "falar", "texto_tela"], properties: { tempo: { type: "string" }, mostrar: { type: "string" }, falar: { type: "string" }, texto_tela: { type: "string" } } } },
       chamada: { type: "string" } } },
     legenda: { type: "string" }, hashtags: { type: "array", items: { type: "string" } },
-    ia_cenas: { type: "array", description: "SÓ para tipo ia: 4 a 6 telas do vídeo animado, cada uma com um texto GRANDE curto (até 6 palavras) e um subtítulo curto. Para gravado: lista vazia", items: { type: "object", required: ["texto", "sub"], properties: { texto: { type: "string" }, sub: { type: "string" } } } }
+    ia_cenas: { type: "array", description: "SÓ para tipo ia: 4 a 5 telas de um Reels animado (cada tela ~2 s). Tela 1 = GANCHO forte (pergunta ou afirmação que para o dedo). Escreva o modelo do iPhone por extenso no texto (ex.: 'iPhone 16 Pro Max') para aparecer a foto certa, e o preço do ESTOQUE como 'R$ 6.199' quando for oferta. texto = GRANDE, até 6 palavras; sub = complemento curto (até 7 palavras). A última tela leva a chamada (ex.: 'Seu usado entra na troca'). Para gravado: lista vazia", items: { type: "object", required: ["texto", "sub"], properties: { texto: { type: "string" }, sub: { type: "string" } } } }
   } } } } };
 const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const maisDias = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DIA).toISOString().slice(0, 10);

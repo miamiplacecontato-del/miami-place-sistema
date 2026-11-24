@@ -8,7 +8,7 @@ const SEC = "segredo-teste", PORT = 3095;
 if (!fs.existsSync(SP + "/ui-db.json")) fs.writeFileSync(SP + "/ui-db.json", "{}");
 const srv = spawn("node", [APP + "/scripts/dev.js"], { cwd: APP, env: { ...process.env, APP_PASSWORD: "teste", SESSION_SECRET: SEC, DEV_DB_FILE: SP + "/ui-db.json", PORT: String(PORT), DATACRAZY_API_TOKEN: process.env.DC_REAL ? E.DATACRAZY_API_TOKEN : "token-invalido-teste", SUPABASE_DB_URL: E.SUPABASE_DB_URL, GEMINI_API_KEYS: "", META_ACCESS_TOKEN: "falso-teste" }, stdio: ["ignore", "ignore", fs.openSync(SP + "/foto-srv.log", "w")] });
 const ck = crypto.createHmac("sha256", SEC).update("gerencia-sucesso-v1:gerente").digest("hex");
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--host-resolver-rules=MAP diana.teste 127.0.0.1", "--remote-debugging-port=9415", "--user-data-dir=" + path.join(SP, "chrf" + Date.now()), "about:blank"], { stdio: "ignore" });
+const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP diana.teste 127.0.0.1", "--remote-debugging-port=9415", "--user-data-dir=" + path.join(SP, "chrf" + Date.now()), "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   let ws; for (let i = 0; i < 60; i++) { try { const l = await (await fetch("http://127.0.0.1:9415/json")).json(); const p = l.find(x => x.type === "page"); if (p) { ws = p.webSocketDebuggerUrl; break; } } catch (_) {} await sleep(250); }
