@@ -191,6 +191,9 @@ async function tick(db) {
   const out = {};
   const u = JSON.parse((await db.hget("tend:ult", "v").catch(() => null)) || "null");
   if (!u || Date.now() - u.em > 6 * 36e5) { try { out.coleta = await coleta(db); } catch (e) { out.coleta = { erro: String(e.message || e).slice(0, 200) }; await db.hset("tend:ult", "v", JSON.stringify({ em: Date.now(), erro: out.coleta.erro })).catch(() => {}); } }
+  try { const S = await lerSemana(db), fimS = S ? maisDias(S.inicio, 6) : null, ult = +((await db.hget("tend:semana", "auto").catch(() => 0)) || 0);
+    if ((!S || fimS <= maisDias(hojeBR(), 1)) && Date.now() - ult > 3 * 36e5) { await db.hset("tend:semana", "auto", String(Date.now()));
+      const ini = S && fimS >= hojeBR() ? maisDias(fimS, 1) : maisDias(hojeBR(), 1); out.semana = (await semanaFundo(db, { inicio: ini, auto: true, esperar: true })).job.status; } } catch (e) { out.semana = { erro: String(e.message || e).slice(0, 120) }; }
   const t = JSON.parse((await db.hget("tend:temas", "v").catch(() => null)) || "null");
   if (!t || Date.now() - t.em > DIA) { try { out.temas = (await temas(db)).temas.length; } catch (e) { out.temas = { erro: String(e.message || e).slice(0, 160) }; } }
   try { const dia = new Date().toISOString().slice(0, 10), feitos = +((await db.hget("tend:roteiros", dia).catch(() => 0)) || 0), pausa = +((await db.hget("tend:roteiros", "pausa").catch(() => 0)) || 0);
@@ -256,9 +259,20 @@ async function semanaAgenda(db, b) {
   const I = require("./_insta"), p = await I.salva(db, { tipo: "reels", midias: [d.video], legenda: (d.legenda || "") + (d.hashtags && d.hashtags.length ? "\n\n" + d.hashtags.join(" ") : ""), quando: quando.toISOString(), titulo: d.tema, campanha: "Semana de conteúdo " + S.inicio });
   d.post = p.id; d.status = p.status === "agendado" ? "agendado" : "rascunho"; await db.hset("tend:semana", "v", JSON.stringify(S)); return S;
 }
-async function semanaLer(db) {
-  const S = await lerSemana(db); if (!S) return { semana: null };
-  for (const d of S.dias) if (d.post) { try { const p = JSON.parse((await db.hget("ig:posts", d.post)) || "null"); if (p) { d.status = p.status === "publicado" ? "publicado" : p.status === "erro" ? "erro" : d.status; d.erro = p.erro || ""; d.link = p.link || p.permalink || ""; } } catch (_) {} }
-  return { semana: S };
+async function semanaFundo(db, o = {}) {
+  const job = JSON.parse((await db.hget("tend:semana", "job").catch(() => null)) || "null");
+  if (job && job.status === "rodando" && Date.now() - job.em < 5 * 60000) return { job };
+  const novo = { em: Date.now(), status: "rodando", auto: !!o.auto };
+  await db.hset("tend:semana", "job", JSON.stringify(novo));
+  const trabalho = semana(db, o).then(() => db.hset("tend:semana", "job", JSON.stringify({ em: Date.now(), status: "ok", auto: !!o.auto })))
+    .catch(e => db.hset("tend:semana", "job", JSON.stringify({ em: Date.now(), status: "erro", erro: String(e.message || e).slice(0, 200), auto: !!o.auto })));
+  if (o.esperar) await trabalho; else { try { require("@vercel/functions").waitUntil(trabalho); } catch (_) { await trabalho; } }
+  return { job: novo };
 }
-module.exports = { coleta, analisa, temas, lista, salva, config, tick, semana, semanaDia, semanaAgenda, semanaLer, TAGS_PADRAO };
+async function semanaLer(db) {
+  const job = JSON.parse((await db.hget("tend:semana", "job").catch(() => null)) || "null");
+  const S = await lerSemana(db); if (!S) return { semana: null, job };
+  for (const d of S.dias) if (d.post) { try { const p = JSON.parse((await db.hget("ig:posts", d.post)) || "null"); if (p) { d.status = p.status === "publicado" ? "publicado" : p.status === "erro" ? "erro" : d.status; d.erro = p.erro || ""; d.link = p.link || p.permalink || ""; } } catch (_) {} }
+  return { semana: S, job };
+}
+module.exports = { coleta, analisa, temas, lista, salva, config, tick, semana, semanaFundo, semanaDia, semanaAgenda, semanaLer, TAGS_PADRAO };

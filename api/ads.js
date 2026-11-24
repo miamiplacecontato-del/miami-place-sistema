@@ -711,7 +711,7 @@ module.exports = async (req, res) => {
         if (b.op === "tend_temas") return send(res, 200, await T.temas(db));
         if (b.op === "tend_salva") return send(res, 200, await T.salva(String(b.id || ""), !!b.on));
         if (b.op === "tend_cfg") return send(res, 200, await T.config(db, b.tags, b.perfis));
-        if (b.op === "tend_semana") return send(res, 200, await T.semana(db, { inicio: b.inicio }));
+        if (b.op === "tend_semana") return send(res, 200, await T.semanaFundo(db, { inicio: b.inicio }));
         if (b.op === "tend_semana_dia") return send(res, 200, await T.semanaDia(db, b));
         if (b.op === "tend_semana_agenda") return send(res, 200, await T.semanaAgenda(db, b));
         return send(res, 400, { error: { code: "op", message: "op inválida" } }); }
