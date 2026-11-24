@@ -644,6 +644,16 @@ module.exports = async (req, res) => {
     await db2.hset("ia:auto", id, String(Date.now())).catch(() => {}); await db2.hset("ia:auto", "_n", min + ":" + (n + 1)).catch(() => {});
     const A = require("./_analise"); try { await A.refaz(db2, id, { c: { nome: b2.nome, tel: b2.tel } }); } catch (e) { return send(res, 200, { erro: String(e.message || e).slice(0, 160) }); }
     return send(res, 200, await A.sugestao(id)); }
+  // 🎬 BIBLIOTECA DE MÍDIA (vídeos, fotos e áudios prontos para mandar ao lead). Todos veem e mandam; só o gerente tira.
+  { const qm = new URL(req.url, "http://x").searchParams;
+    if (req.method === "GET" && qm.get("op") === "midia_lib") { const H = (await store().hgetall("midia:lib").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
+    if (req.method === "POST" && /op=midia_lib_(add|tira|nome)/.test(req.url)) { const b3 = await readBody(req).catch(() => ({})), db3 = store();
+      if (/op=midia_lib_add/.test(req.url)) { const url = String(b3.url || ""); if (!/^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(url)) return send(res, 400, { error: { code: "url", message: "Arquivo inválido" } });
+        const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url, tipo: ["video", "foto", "audio"].includes(b3.tipo) ? b3.tipo : "foto", mime: String(b3.mime || "").slice(0, 60), nome: String(b3.nome || "Mídia").slice(0, 80), por: String(b3.por || "").slice(0, 40), em: new Date().toISOString() };
+        await db3.hset("midia:lib", it.id, JSON.stringify(it)); return send(res, 200, it); }
+      if (/op=midia_lib_nome/.test(req.url)) { const raw = await db3.hget("midia:lib", String(b3.id || "")); if (!raw) return send(res, 404, { error: { code: "nao", message: "Não achei" } }); const it = JSON.parse(raw); it.nome = String(b3.nome || it.nome).slice(0, 80); await db3.hset("midia:lib", it.id, JSON.stringify(it)); return send(res, 200, it); }
+      if (await require("./_lib").ehVendApp(req)) return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente tira mídia da biblioteca." } });
+      const raw = await db3.hget("midia:lib", String(b3.id || "")); if (raw) { try { await require("@vercel/blob").del(JSON.parse(raw).url); } catch (_) {} } await db3.hdel("midia:lib", String(b3.id || "")); return send(res, 200, { ok: true }); } }
   // tabela de preços: todos veem; só o gerente salva
   { const qp = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && qp.get("op") === "precos") { const P = require("./_precos"); const t = await P.carrega(store()); return send(res, 200, { ...t, padrao: !t.por && t === P.PADRAO }); } }
   if (req.method === "POST" && /op=precos_salva/.test(req.url)) { req.body = await readBody(req).catch(() => ({})); if (await require("./_lib").ehVendApp(req)) return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente muda a tabela de preços." } });

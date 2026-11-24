@@ -55,7 +55,7 @@ async function video(req, res, b, tok) {
       "-b:v", kbps + "k", "-maxrate", Math.round(kbps * 1.3) + "k", "-bufsize", kbps * 2 + "k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", sai], 240000);
     const nome = "video-" + new Date().toISOString().slice(0, 19).replace(/\D/g, "") + ".mp4";
     const leve = await put("chat/" + nome, fs.readFileSync(sai), { access: "public", contentType: "video/mp4", addRandomSuffix: true });
-    del(b.url).catch(() => {}); // o original pesado não serve mais
+    if (!b.manter) del(b.url).catch(() => {}); // o original pesado não serve mais (a não ser que seja da biblioteca 🎬 Mídia)
     const d = await fetch(`${API}/conversations/${encodeURIComponent(b.conv)}/messages`, {
       method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
       body: JSON.stringify({ body: String(b.legenda || ""), attachments: [{ fileName: nome, mimeType: "video/mp4", url: leve.url, type: "VIDEO" }] })

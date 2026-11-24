@@ -227,6 +227,8 @@ async function estoqueTexto(k) {
   estCache = { em: Date.now(), t }; return t;
 }
 // confere o que a IA devolveu (regras que não podem falhar)
+// espaço para preencher que a IA às vezes deixa: "R$ X", "X dias", "[modelo]", "XX" (iPhone X/XR/XS não pegam: precisa de "dias/horas/…" depois)
+const BURACO = /[[\]]|R\$\s*X|\b[XY]\s*(dias?|horas?|semanas?|meses|reais|vezes|unidades?)\b|\bXX\b/i;
 function arruma(d, comprou) {
   d.v = VERSAO;
   if (!FASES.includes(d.fase)) d.fase = d.resultado === "comprou" ? "comprou" : d.resultado === "vai_comprar" ? "compra_futura" : /^perdido/.test(d.resultado || "") ? "perdido" : d.resultado === "nao_era_venda" ? "nao_era_venda" : "atendimento";
@@ -239,11 +241,11 @@ function arruma(d, comprou) {
   d.iphone_procurado = String(d.iphone_procurado || "").replace(/\s+/g, " ").replace(/^i ?phone/i, "iPhone").replace(/\b(pro max|pro|plus|mini|max)\b/gi, s => s.replace(/\b\w/g, c => c.toUpperCase())).trim();
   if (d.iphone_procurado && !/^iPhone /.test(d.iphone_procurado)) d.iphone_procurado = "iPhone " + d.iphone_procurado;
   if (/\b(\d+)\s*gb|\btb\b/i.test(d.iphone_procurado)) d.iphone_procurado = d.iphone_procurado.replace(/\s*\d+\s*(gb|tb)\b.*$/i, "").trim();
-  if (/[[\]]|R\$\s*X/i.test(d.mensagem_sugerida || "")) d.mensagem_sugerida = ""; // mensagem com espaço para preencher não vai pronta
+  if (BURACO.test(d.mensagem_sugerida || "")) d.mensagem_sugerida = ""; // mensagem com espaço para preencher ("R$ X", "X dias", [modelo]) não vai pronta
   d.chance_fechar = Math.max(0, Math.min(100, Math.round(+d.chance_fechar || 0)));
   if (d.resultado === "comprou") { d.chance_fechar = 100; d.risco_perda = "baixo"; }
   if (!ACOES[d.proxima_acao]) d.proxima_acao = "nada";
-  d.respostas_alternativas = (Array.isArray(d.respostas_alternativas) ? d.respostas_alternativas : []).map(String).filter(x => x.trim() && !/[[\]]|R\$\s*X/i.test(x) && x !== d.mensagem_sugerida).slice(0, 2);
+  d.respostas_alternativas = (Array.isArray(d.respostas_alternativas) ? d.respostas_alternativas : []).map(String).filter(x => x.trim() && !BURACO.test(x) && x !== d.mensagem_sugerida).slice(0, 2);
   return d;
 }
 
