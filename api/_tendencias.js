@@ -46,7 +46,8 @@ async function coleta(db, o = {}) {
   const tags = await tagsDe(db), perfis = await perfisDe(db), achados = new Map(), erros = [];
   // 1) perfis de referência (funciona com a chave atual)
   for (const u of perfis) {
-    try { const j = await g(c.igId, { fields: "business_discovery.username(" + u + "){username,followers_count,media.limit(25){" + CAMPOS + "}}" });
+    try { const bd = cp => g(c.igId, { fields: "business_discovery.username(" + u + "){username,followers_count,media.limit(25){" + cp + "}}" });
+      let j; try { j = await bd(CAMPOS + ",thumbnail_url"); } catch (e1) { if (!/thumbnail/i.test(e1.message || "")) throw e1; j = await bd(CAMPOS); }
       const b = j.business_discovery || {};
       for (const p of (b.media && b.media.data) || []) { if (!p.id || achados.has(p.id)) continue; achados.set(p.id, { ...p, tag: "@" + (b.username || u), seguidores: +b.followers_count || 0 }); }
     } catch (e) { erros.push("@" + u + ": " + String(e.message || e).slice(0, 100)); if (/\(#(4|17|32)\)/.test(e.message || "")) break; }
@@ -72,7 +73,7 @@ async function coleta(db, o = {}) {
       // post de perfil: mede pelo tamanho da conta (engajamento por mil seguidores) — perfil pequeno que bombou também aparece
       if (p.seguidores) vel = vel * 1000 / Math.max(1000, p.seguidores);
       const a = ant[p.id]; if (a) { const dh = Math.max(0.5, (Date.now() - Date.parse(a.atualizado)) / 36e5), cres = ((likes || 0) + 3 * com - (+a.likes || 0) - 3 * (+a.comments || 0)) / dh; if (cres > vel) vel = cres; }
-      const midia = p.media_url || ((p.children && p.children.data || []).find(x => x.media_url) || {}).media_url || "";
+      const midia = (p.media_type === "VIDEO" && p.thumbnail_url) || p.media_url || ((p.children && p.children.data || []).find(x => x.media_url) || {}).media_url || "";
       await k.query(`insert into public.trend_items (id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, velocidade, coletado, atualizado)
         values ($1,'instagram',$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now()) on conflict (id) do update set likes=excluded.likes, comments=excluded.comments, midia=coalesce(nullif(excluded.midia,''), public.trend_items.midia), velocidade=excluded.velocidade, atualizado=now()`,
         [p.id, p.tag, p.permalink || "", String(p.caption || "").slice(0, 4000), p.media_type || "", midia, likes, com, new Date(pub).toISOString(), vel]);
