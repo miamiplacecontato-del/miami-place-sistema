@@ -8224,6 +8224,7 @@ async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credential
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>💲 Tabela de preços</b><button type="button" class="ghost sm" data-prfecha>Fechar</button></div>
    <div class="small muted" style="margin:6px 0 10px">A IA do Copiloto só manda preço desta tabela (ou que a loja já passou na conversa). Atualizada em ${esc(r.atualizado||"")}${r.por?" por "+esc(r.por):""}.${pode?" Mudou a etiqueta? Mude aqui e salve.":""}</div>
    <table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="color:#7A7A82;text-align:left"><th>Modelo</th><th>Memória</th><th>Condição</th><th>À vista (R$)</th><th>Cartão</th>${pode?"<th></th>":""}</tr></thead><tbody>${S.precos.map(linha).join("")}</tbody></table>
+   <div style="margin-top:12px"><div class="small muted" style="margin-bottom:4px">Modelos que <b>não existem mais lacrados</b> no mercado — a IA explica e oferece o mesmo modelo seminovo ou o lacrado atual:</div><textarea id="prSemL" rows="2" ${pode?"":"disabled"} style="width:100%;font-size:.8rem">${esc(r.semLacrado||"")}</textarea></div>
    ${pode?`<div style="display:flex;gap:8px;margin-top:12px;justify-content:space-between"><button type="button" class="ghost sm" data-prmais>+ Modelo</button><button type="button" class="pri sm" data-prsalva>Salvar tabela</button></div>`:""}</div>`};
   pinta();document.body.appendChild(o);
   o.addEventListener("input",e=>{const tr=e.target.closest("tr[data-i]");if(!tr)return;const x=S.precos[+tr.dataset.i];const k=e.target.dataset.k;
@@ -8233,8 +8234,8 @@ async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credential
     if(t.closest("[data-prmais]")){S.precos.push({modelo:"",memoria:"",estado:"lacrado",preco:0});pinta();return}
     const tira=t.closest("[data-prtira]");if(tira){const i=+tira.dataset.prtira,ant=S.precos[i];S.precos.splice(i,1);pinta();if(typeof rcBarraDesfaz==="function")rcBarraDesfaz("Modelo tirado (salve para valer)",()=>{S.precos.splice(i,0,ant);pinta()});return}
     if(t.closest("[data-prsalva]")){t.disabled=true;t.textContent="Salvando…";
-      try{const rr=await fetch("/api/ads?op=precos_salva",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tabela:S.precos,quem:S.nome||"Paulo"})});const j=await rr.json();if(!rr.ok)throw new Error((j.error&&j.error.message)||"erro");
-        r.atualizado=j.atualizado;r.por=j.por;S.precos=j.tabela;pinta();toast("✅ Tabela salva — a IA já usa os preços novos")}catch(err){toast("Não salvou: "+err.message);t.disabled=false;t.textContent="Salvar tabela"}}})}
+      try{const rr=await fetch("/api/ads?op=precos_salva",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tabela:S.precos,quem:S.nome||"Paulo",semLacrado:(document.getElementById("prSemL")||{}).value})});const j=await rr.json();if(!rr.ok)throw new Error((j.error&&j.error.message)||"erro");
+        r.atualizado=j.atualizado;r.por=j.por;r.semLacrado=j.semLacrado;S.precos=j.tabela;pinta();toast("✅ Tabela salva — a IA já usa os preços novos")}catch(err){toast("Não salvou: "+err.message);t.disabled=false;t.textContent="Salvar tabela"}}})}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-precos]")){e.preventDefault();precosAbre()}});
 // o botão entra ao lado de "⭐ Exemplos da loja"
 {const _ex=exemplosBotao;exemplosBotao=function(){if(S._c3){favGaranta();return""}return _ex()+precosBotao()}}
@@ -8252,6 +8253,13 @@ function abaMarca(){const naDiana=MP_DIANA||(!/^miamiphone\./.test(location.host
   if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA · Miami Place"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
 {const _r2=render;render=function(){const x=_r2.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{abaMarca()}catch(_){}}));return x}}
 setTimeout(()=>{try{abaMarca()}catch(_){}},1500);
+// TELAS DA DIANA NO MESMO PADRÃO DA TELA DE CONVERSAS (computador): bordas mínimas e tudo um pouco mais compacto,
+// para caber mais coisa sem rolar. A tela de conversas (3 colunas) já é compacta e não muda. Celular não muda.
+(()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){
+ #dianaConteudo{padding:8px 12px 8px!important}
+ body.dAtend #btnImprime{display:none!important}}`;document.head.appendChild(st)})();
+// telas de atendimento (Conversas, CRM/Negócios): sem o botão flutuante "Imprimir / PDF" por cima do quadro
+{const _ab=abaMarca;abaMarca=function(){abaEra=abaEra;const r=_ab.apply(this,arguments);try{document.body.classList.toggle("dAtend",!!document.querySelector(".c3")||["negocios","analise","atendimento"].includes(S.dianaSub))}catch(_){}return r}}
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};
