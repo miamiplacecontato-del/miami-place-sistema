@@ -470,13 +470,47 @@ setInterval(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},30000
 setInterval(()=>{if(document.visibilityState==="visible"&&S.mcp&&S.tab!=="crm")dcHoje()},180000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.mcp)return;
   loadVendas(false,true);loadFluxo(true);try{S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}crmAoVivo(true)});
-// ---------- COPILOTO no chat: a última leitura da IA sobre esta conversa (fase, temperatura, objeção) e a resposta pronta, com "Usar" que põe no campo ----------
-S.iaSug={};
+// ---------- COPILOTO (DIANA Sales Intelligence) na conversa aberta ----------
+// Diagnóstico (fase, chance de fechar, risco, intenção, urgência, objeção), resposta recomendada (Usar / Enviar + 2 alternativas),
+// próxima ação com o motivo, dica do segundo cérebro e histórico de como o cliente evoluiu.
+// Computador largo: painel fixo à direita da conversa. Celular: cartão compacto que abre no toque.
+// Atualiza sozinho a cada 45 s com a conversa aberta (a IA relê conversas ativas a cada ~3 min no servidor).
+S.iaSug={};S.iaAberto=false;
+const IA_TEMP={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"},IA_RISCO={alto:"#EF4444",medio:"#F59E0B",baixo:"#22C55E"};
+const IA_INT={comprar:"Quer comprar",comparando:"Comparando lojas/modelos",pesquisando:"Só pesquisando",duvida:"Tirando dúvida",pos_venda:"Pós-venda",nao_era_venda:"Não é venda"};
+const IA_URG={hoje:"Hoje",esta_semana:"Esta semana",este_mes:"Este mês",mais_para_frente:"Mais para frente",nao_sabe:"Não disse"};
+const iaLargo=()=>matchMedia("(min-width:1200px)").matches;
+function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{const ant=JSON.stringify(S.iaSug[C.id]||null);S.iaSug[C.id]=j||{tem:false};
+ if(S.crmChat&&S.crmChat.id===C.id&&(!quieto||ant!==JSON.stringify(S.iaSug[C.id]))){const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C)}})}
+const iaChip=(t,c)=>t?`<span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55">${esc(t)}</span>`:"";
+const iaHa=d=>{if(!d)return"";const m=Math.round((Date.now()-Date.parse(d))/6e4);return m<1?"agora":m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" d"};
 function iaSugHTML(C){if(!C||/^[gw]:/.test(String(C.id)))return"";const s=S.iaSug[C.id];
- if(s===undefined){S.iaSug[C.id]=null;fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{S.iaSug[C.id]=j||{tem:false};if(S.crmChat&&S.crmChat.id===C.id){const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C)}});return'<div id="iaSug"></div>'}
- if(!s||!s.tem||!(s.mensagem||s.conselho))return'<div id="iaSug"></div>';
- const tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"}[s.temperatura]||"#929299";
- return`<div id="iaSug" style="margin:0 8px 6px;padding:8px 10px;border:1px solid #2A2A30;border-radius:12px;background:#15151B;font-size:.78rem"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>🤖 <b>IA</b>${s.faseNome?" · "+esc(s.faseNome):""}${s.temperatura?` · <b style="color:${tc}">${esc(s.temperatura)}</b>`:""}${s.objecao?" · objeção: "+esc(s.objecao):""}</span><button type="button" class="ghost sm" data-iasugfecha aria-label="Fechar">✕</button></div>${s.mensagem?`<div style="margin-top:6px;color:#D4D4D8">“${esc(s.mensagem)}”</div><button type="button" class="pri sm" data-iasugusa style="margin-top:6px">Usar esta resposta</button>`:`<div style="margin-top:6px;color:#A1A1AA">Próximo passo: ${esc(s.conselho)}</div>`}</div>`}
-document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-iasugusa],[data-iasugfecha]");if(!t)return;e.preventDefault();const C=S.crmChat;if(!C)return;
- if(t.hasAttribute("data-iasugfecha")){S.iaSug[C.id]={tem:false};const b=document.getElementById("iaSug");if(b)b.outerHTML='<div id="iaSug"></div>';return}
- const ta=document.getElementById("chatMsg"),s=S.iaSug[C.id];if(ta&&s){ta.value=s.mensagem||"";ta.focus();ta.dispatchEvent(new Event("input"))}});
+ if(s===undefined){S.iaSug[C.id]=null;iaBusca(C);return'<div id="iaSug"></div>'}
+ if(!s||!s.tem||!(s.mensagem||s.conselho||s.acao))return'<div id="iaSug"></div>';
+ const largo=iaLargo(),aberto=largo||S.iaAberto,cor=IA_TEMP[s.temperatura]||"#929299",ch=s.chance==null?null:+s.chance,chC=ch==null?"#929299":ch>=60?"#22C55E":ch>=30?"#F59E0B":"#EF4444";
+ const sec=(t,h)=>h?`<div style="margin-top:10px"><div style="font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:#7A7A82;font-weight:700;margin-bottom:4px">${t}</div>${h}</div>`:"";
+ const resp=(txt,i)=>`<div style="background:#101016;border:1px solid #26262C;border-radius:10px;padding:8px 10px;color:#E4E4E7;margin-top:6px">“${esc(txt)}”<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="ghost sm" data-iausa="${i}">Usar</button><button type="button" class="pri sm" data-iaenvia="${i}">Enviar</button></div></div>`;
+ const topo=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">🤖 <b>Copiloto</b>${s.faseNome?" · "+esc(s.faseNome):""} ${iaChip(s.temperatura,cor)} ${s.risco?iaChip("risco "+s.risco,IA_RISCO[s.risco]||"#929299"):""}</span>${largo?"":`<button type="button" class="ghost sm" data-iatoggle>${aberto?"▴":"▾"}</button>`}</div>
+  ${ch==null?"":`<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><div style="flex:1;height:6px;border-radius:9px;background:#26262C;overflow:hidden"><div style="width:${ch}%;height:100%;background:${chC}"></div></div><b style="color:${chC};font-size:.8rem;white-space:nowrap">${ch}% de chance</b></div>`}`;
+ const curto=!aberto?(s.mensagem?resp(s.mensagem,0):`<div style="margin-top:6px;color:#A1A1AA">${esc(s.acao||s.conselho)}</div>`):"";
+ const corpo=aberto?[
+  s.mensagem?sec("Resposta recomendada",(s.objetivo?`<div style="color:#A1A1AA;font-size:.74rem">Objetivo: ${esc(s.objetivo)}</div>`:"")+resp(s.mensagem,0)):"",
+  (s.alternativas||[]).length?`<details style="margin-top:6px"><summary style="cursor:pointer;color:#A1A1AA;font-size:.76rem">Outras opções (${s.alternativas.length})</summary>${s.alternativas.map((a,i)=>resp(a,i+1)).join("")}</details>`:"",
+  s.acao?sec("Próxima ação",`<b style="color:#E4E4E7">${esc(s.acao)}</b>${s.acaoMotivo?`<div style="color:#A1A1AA;margin-top:2px">Por quê: ${esc(s.acaoMotivo)}</div>`:""}`):"",
+  sec("Diagnóstico",`<div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;color:#D4D4D8">${[["Intenção",IA_INT[s.intencao]],["Urgência",IA_URG[s.urgencia]],["Objeção",s.objecao],["Interesse",[s.iphone,s.valor?"R$ "+Number(s.valor).toLocaleString("pt-BR"):""].filter(Boolean).join(" · ")],["Estoque",{tem:"Temos",nao_tem:"Não temos (encomenda)",parecido:"Temos parecido"}[s.estoque]]].filter(x=>x[1]).map(x=>`<span style="color:#7A7A82">${x[0]}</span><span>${esc(x[1])}</span>`).join("")}</div>${s.riscoMotivo?`<div style="margin-top:6px;color:${IA_RISCO[s.risco]||"#A1A1AA"}">⚠ ${esc(s.riscoMotivo)}</div>`:""}`),
+  s.conselho?sec("Conselho",`<div style="color:#D4D4D8">${esc(s.conselho)}</div>`):"",
+  s.dica?sec("Do segundo cérebro",`<div style="color:#C4B5FD">📚 ${esc(s.dica)}</div>`):"",
+  (s.historico||[]).length>1?sec("Como o cliente evoluiu",s.historico.slice().reverse().map(h=>`<div style="display:flex;justify-content:space-between;gap:8px;color:#A1A1AA;font-size:.74rem;padding:2px 0"><span>${esc(h.fase)}${h.temperatura?" · "+esc(h.temperatura):""}${h.objecao?" · "+esc(h.objecao):""}</span><span style="white-space:nowrap">${h.chance!=null?h.chance+"% · ":""}${iaHa(h.em)}</span></div>`).join("")):"",
+  `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:#6B6B73;font-size:.7rem"><span>lido pela IA há ${iaHa(s.analisado_em)}${s.v<3?" · versão antiga, relendo…":""}</span><button type="button" class="ghost sm" data-iareler>🔄 Reler agora</button></div>`
+ ].join(""):"";
+ const caixa=largo?"position:fixed;right:16px;top:72px;bottom:76px;width:340px;overflow-y:auto;z-index:40;box-shadow:0 10px 30px #0008":"margin:0 8px 6px;max-height:55vh;overflow-y:auto";
+ return`<div id="iaSug" data-largo="${largo?1:0}" style="${caixa};padding:10px 12px;border:1px solid #2A2A30;border-radius:12px;background:#15151B;font-size:.8rem">${topo}${curto}${corpo}</div>${largo?"<style>#chatBox,.chattopo,.crmenvia{margin-right:356px!important}</style>":""}`}
+function iaTextoDe(i){const s=S.iaSug[(S.crmChat||{}).id]||{};return i==0?s.mensagem||"":(s.alternativas||[])[i-1]||""}
+document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=e.target.closest("[data-iausa],[data-iaenvia],[data-iatoggle],[data-iareler]");if(!t)return;e.preventDefault();const C=S.crmChat;if(!C)return;
+ if(t.hasAttribute("data-iatoggle")){S.iaAberto=!S.iaAberto;const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C);return}
+ if(t.hasAttribute("data-iareler")){t.disabled=true;t.textContent="Relendo…";try{const r=await fetch("/api/ads",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"analise_refaz",id:C.id})});if(!r.ok)throw new Error(r.status===403?"só o gerente pode pedir agora":"HTTP "+r.status);await iaBusca(C);toast("✓ Copiloto atualizado")}catch(err){toast("Não deu: "+err.message);t.disabled=false;t.textContent="🔄 Reler agora"}return}
+ const i=+(t.dataset.iausa??t.dataset.iaenvia),txt=iaTextoDe(i),ta=document.getElementById("chatMsg");if(!ta||!txt)return;ta.value=txt;ta.dispatchEvent(new Event("input"));
+ if(t.hasAttribute("data-iaenvia")){const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()}else ta.focus()});
+// com a conversa aberta, confere a cada 45 s se a IA já leu as mensagens novas
+setInterval(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^[gw]:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
+addEventListener("resize",()=>{const C=S.crmChat,b=document.getElementById("iaSug");if(C&&b&&+b.dataset.largo!==(iaLargo()?1:0))b.outerHTML=iaSugHTML(C)});
