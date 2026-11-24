@@ -22,7 +22,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await cmd("Page.navigate", { url: `http://diana.teste:${PORT}/` }); await sleep(6000);
   await ev(`try{document.getElementById("splash")&&document.getElementById("splash").remove()}catch(_){}; ${process.argv[2]}; 1`);
   await sleep(+process.env.ESPERA || 9000);
-  if (process.argv[5]) { console.log("extra:", JSON.stringify(await ev(process.argv[5])).slice(0, 1500)); await sleep(2500); }
+  // SALVAR=caminho: se o JS extra devolver "b64:<base64>", grava o arquivo (ex.: o MP4 gerado na tela)
+  if (process.argv[5]) { const x = await ev(process.argv[5]); if (process.env.SALVAR && typeof x === "string" && x.startsWith("b64:")) { fs.writeFileSync(process.env.SALVAR, Buffer.from(x.slice(4), "base64")); console.log("salvo:", process.env.SALVAR); } else console.log("extra:", JSON.stringify(x).slice(0, 1500)); await sleep(2500); }
   const r = await cmd("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(SP, process.argv[3]), Buffer.from(r.result.data, "base64"));
   console.log("foto:", path.join(SP, process.argv[3]), "| erros JS:", erros.length ? erros : "nenhum");
   sock.close(); chrome.kill(); srv.kill(); process.exit(0);
