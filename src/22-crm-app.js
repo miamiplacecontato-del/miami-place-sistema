@@ -607,6 +607,18 @@ const C3_CSS=`<style>
 .c3sec{margin-top:14px}.c3v{display:flex;gap:10px;align-items:flex-start;padding:5px 0;font-size:.8rem}.c3v b{font-weight:600}.c3v.on b{color:#8EA2FF}
 .c3tl{display:flex;justify-content:space-between;gap:8px;font-size:.74rem;color:#A1A1AA;padding:3px 0}.c3tl b{color:#D4D4D8;font-weight:500;white-space:nowrap}
 .c3vazio{display:flex;flex:1;align-items:center;justify-content:center;color:#6B6B73;font-size:.9rem;text-align:center;padding:20px}
+.c3l .c3top{padding:10px 10px 0!important}.c3l .c3top h3{font-size:.95rem!important;margin:0 0 8px!important}
+.c3stats{gap:5px!important;margin-bottom:8px!important}.c3st{padding:5px 4px!important;border-radius:8px!important}.c3st b{font-size:.92rem!important}.c3st small{font-size:.62rem!important}
+.c3l #exBt{margin:0 10px 6px!important;padding:4px 10px!important;font-size:.74rem!important;min-height:0!important;height:auto!important}
+.c3l .convbusca{margin:0 10px 6px!important;height:34px!important;min-height:0!important;border-radius:8px!important}.c3l .convbusca input{height:32px!important;font-size:.8rem!important;padding:0 8px!important;border:0!important;background:transparent!important}
+.c3l .lseg{margin:0 10px 6px!important;height:32px!important;min-height:0!important;padding:2px!important;border-radius:8px!important;box-shadow:none!important}.c3l .lseg button{font-size:.76rem!important;padding:4px 6px!important;min-height:0!important;height:28px!important}.c3l .lsegb{border-radius:6px!important}
+.c3l .row.sp{display:none!important}
+.c3l #convLista{padding:0!important;border-top:1px solid #232328;display:block!important}.c3abas{margin:0 0 8px!important}.c3abas button{padding:4px 10px!important;font-size:.76rem!important;min-height:0!important}
+.c3 .convitem{border-radius:0!important;padding:8px 10px!important;gap:9px!important;background:transparent!important;border:0!important;border-bottom:1px solid #1C1C21!important;box-shadow:none!important;margin:0!important;flex:none!important;height:auto!important}
+.c3 .convitem:hover{background:#16161B!important}.c3 .convitem .avatar,.c3 .convitem [class*=av]{width:34px!important;height:34px!important;min-width:34px!important;font-size:.8rem!important}
+.c3 .convtx{gap:1px!important}.c3 .convl1 b{font-size:.82rem!important}.c3 .convl1 small{font-size:.66rem!important}.c3 .crmprev{font-size:.74rem!important}.c3 .convtx>small{font-size:.66rem!important}
+.c3 .convorg{font-size:.62rem!important;padding:0 5px!important;margin:2px 0 0!important;display:inline-block!important;align-self:flex-start;max-width:100%}
+.c3 .c3chip{font-size:.6rem!important;padding:0 5px!important;margin:2px 4px 0 0!important}
 .c3 #iaSug{border:1px solid #26262C!important;background:#141419!important}
 </style>`;
 function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
@@ -617,5 +629,5 @@ function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
  S._c3=false;return h}
 {const _v=VIEWS.crm;VIEWS.crm=()=>{if(c3Ativo()){siteHashSync();return dianaShell("atendimento",c3HTML())}return _v()}}
 // marca a conversa aberta na lista e redesenha ao mudar o tamanho da janela (3 colunas ⇄ normal)
-new MutationObserver(()=>{if(!c3Ativo())return;const id=S.crmChat&&String(S.crmChat.id);document.querySelectorAll(".c3 .convitem").forEach(b=>b.classList.toggle("c3sel",b.dataset.chat===id))}).observe(document.documentElement,{childList:true,subtree:true});
-let c3Era=null;addEventListener("resize",()=>{const a=matchMedia("(min-width:1200px)").matches;if(c3Era!==null&&a!==c3Era&&S.tab==="crm")render(true);c3Era=a});
+new MutationObserver(()=>{if(!c3Ativo())return;const g=document.querySelector(".c3");if(g){const h=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-10));if(g.style.height!==h+"px")g.style.height=h+"px"}const id=S.crmChat&&String(S.crmChat.id);document.querySelectorAll(".c3 .convitem").forEach(b=>b.classList.toggle("c3sel",b.dataset.chat===id))}).observe(document.documentElement,{childList:true,subtree:true});
+let c3Era=null;addEventListener("resize",()=>{const g=document.querySelector(".c3");if(g)g.style.height=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-10))+"px";const a=matchMedia("(min-width:1200px)").matches;if(c3Era!==null&&a!==c3Era&&S.tab==="crm")render(true);c3Era=a});
