@@ -17,7 +17,7 @@ function cfVendaHTML(){const L=cfLinhas(),dest=["vista","10","12","18"];
   <label class="cfrep"><input type="checkbox" data-cfrep ${S.cf.rep?"checked":""}> Repassar a taxa do cartão ao cliente</label>
   ${L.length?`<div class="cflist">${L.map(l=>`<div class="cfl${dest.includes(l.k)?" dest":""}"><span class="cfn">${l.n}</span><span class="cfv">${l.x>1?`<b>${l.x}x ${cfR(l.parc)}</b><small>total ${cfR(l.tot)}</small>`:`<b>${cfR(l.tot)}</b>`}</span><button type="button" data-cfusa="${l.k}" title="Escrever no chat">💬</button><button type="button" data-cfcopia="${l.k}" title="Copiar">📋</button></div>`).join("")}</div>`:`<div class="small muted" style="padding:10px 2px">Digite o valor do aparelho para ver à vista, débito e de 1x a 18x.</div>`}`}
 const CF_TECLAS=["C","⌫","%","÷","7","8","9","×","4","5","6","−","1","2","3","+","0",",","="];
-function cfBasicaHTML(){return`<div class="cfvisor"><small>${esc(S.cf.hist||"")}</small><b>${esc(S.cf.exp||"0")}</b></div><div class="cfkeys">${CF_TECLAS.map(k=>`<button type="button" data-cfk="${k}" class="${/[÷×−+=]/.test(k)?"op":/[C⌫%]/.test(k)?"fn":""}${k==="0"?" zero":""}">${k}</button>`).join("")}</div>`}
+function cfBasicaHTML(){return`<div class="cfvisor"><small>${esc(S.cf.hist||"")}</small><b>${esc(S.cf.exp||"0")}</b></div><div class="cfkeys">${CF_TECLAS.map(k=>`<button type="button" data-cfk="${k}" class="${/[÷×−+=]/.test(k)?"cfop":/[C⌫%]/.test(k)?"cffn":""}${k==="0"?" zero":""}">${k}</button>`).join("")}</div>`}
 function cfConta(e){const s=String(e).replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/,/g,".").replace(/(\d+(?:\.\d+)?)%/g,"($1/100)");if(!/^[\d+\-*/().\s]+$/.test(s))return NaN;try{return Function('"use strict";return ('+s+")")()}catch(_){return NaN}}
 function cfTecla(k){let e=S.cf.exp||"";if(k==="C"){e="";S.cf.hist=""}else if(k==="⌫")e=e.slice(0,-1);else if(k==="="){const r=cfConta(e);if(isFinite(r)){S.cf.hist=e+" =";e=String(Math.round(r*100)/100).replace(".",",")}}else e+=k;S.cf.exp=e;cfPinta()}
 function cfPinta(){const w=document.getElementById("cfWin");if(!w)return;const ae=document.activeElement,dentro=ae&&w.contains(ae),foco=dentro&&ae.dataset&&ae.dataset.cf,idF=dentro&&ae.id&&ae.tagName!=="SELECT"?ae.id:"";let pos=null;try{pos=dentro?ae.selectionStart:null}catch(_){}
@@ -68,7 +68,7 @@ document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="c"||e.key==="C"))
 #cfWin .cfvisor{background:#0F0F13;border:1px solid #2A2A30;border-radius:10px;padding:10px 12px;text-align:right;margin-bottom:8px;min-height:62px}
 #cfWin .cfvisor small{display:block;color:#71717A;min-height:1em}#cfWin .cfvisor b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums;word-break:break-all}
 #cfWin .cfkeys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#cfWin .cfkeys button{background:#1D1D24;border:1px solid #2A2A30;color:#F4F4F5;border-radius:10px;padding:11px 0;font-size:1rem;cursor:pointer}
-#cfWin .cfkeys button:hover{background:#26262E}#cfWin .cfkeys .op{color:#FFD978;border-color:#4A3D1C}#cfWin .cfkeys .fn{color:#A1A1AA}#cfWin .cfkeys .zero{grid-column:span 2}
+#cfWin .cfkeys button:hover{background:#26262E}#cfWin .cfkeys .cfop{color:#FFD978;border-color:#4A3D1C}#cfWin .cfkeys .cffn{color:#A1A1AA}#cfWin .cfkeys .zero{grid-column:span 2}
 #cfWin .cfkeys [data-cfk="="]{background:#E5B94F;color:#111;border-color:#E5B94F}`;document.head.appendChild(st)})();
 // o tema geral do site pinta campos/botões de branco: aqui tudo fica no tema da DIANA (forçado)
 (()=>{const st=document.createElement("style");st.textContent=`
@@ -82,10 +82,10 @@ document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="c"||e.key==="C"))
 #cfWin .cfl button{background:none!important;border:0!important;padding:2px 3px!important;border-radius:6px!important;font-size:.85rem!important}
 #cfWin .cfl button:hover{background:#22222A!important}
 #cfWin .cfkeys button{background:#1D1D24!important;border:1px solid #2A2A30!important;color:#F4F4F5!important;border-radius:10px!important;padding:11px 0!important;font-size:1rem!important;width:100%!important}
-#cfWin .cfkeys .op{color:#FFD978!important;border-color:#4A3D1C!important}#cfWin .cfkeys .fn{color:#A1A1AA!important}
+#cfWin .cfkeys .cfop{color:#FFD978!important;border-color:#4A3D1C!important}#cfWin .cfkeys .cffn{color:#A1A1AA!important}
 #cfWin .cfkeys [data-cfk="="]{background:#E5B94F!important;color:#111!important;border-color:#E5B94F!important}
 .c3barra{flex-wrap:nowrap}.c3barra>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.c3barra button{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:4px;white-space:nowrap!important;flex:none!important;width:auto!important}`;document.head.appendChild(st)})();
+.c3barra>button{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:4px;white-space:nowrap!important;flex:none!important;width:auto!important}`;document.head.appendChild(st)})();
 
 // ===== ABA "COMPLETA": a calculadora inteira do Miami Phone (estoque, orçamento, custo/piso e lucro, desconto, iPhone na troca,
 // avaliação do usado, modelo da mensagem, todas as parcelas 1x–21x e as taxas), aqui dentro, no tema da DIANA. Mesmos dados (S.calc).
@@ -131,3 +131,7 @@ document.addEventListener("click",async e=>{const t=e.target;if(!t.closest||!t.c
 #cfWin .cfmp .tparc td,#cfWin .cfmp .tparc th{padding:4px 6px;border-bottom:1px solid #1C1C22;color:#D4D4D8}#cfWin .cfmp .tparc .n{text-align:right;font-variant-numeric:tabular-nums}
 #cfWin .cfmp details.help{background:#101016;border:1px solid #23232A;border-radius:12px;padding:8px 12px;color:#A1A1AA;font-size:.74rem}#cfWin .cfmp details.help summary{cursor:pointer;color:#D4D4D8}
 #cfWin .cfmp .calcmod{margin-top:8px;border-top:1px solid #23232A;padding-top:8px}#cfWin .cfmp .calcvars{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}`;document.head.appendChild(st)})();
+// teclas da Básica: número/sinal bem no centro, todas do mesmo tamanho, sem a setinha do site
+(()=>{const st=document.createElement("style");st.textContent=`#cfWin .cfkeys button{display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;height:52px!important;padding:0!important;font-size:1.15rem!important;font-weight:600!important;position:relative}
+#cfWin .cfkeys button::before,#cfWin .cfkeys button::after{content:none!important;display:none!important}
+#cfWin .cfkeys .cfop{font-size:1.35rem!important}#cfWin .cfvisor b{text-align:right}`;document.head.appendChild(st)})();
