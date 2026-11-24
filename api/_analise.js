@@ -334,6 +334,21 @@ async function alertaQuente(db, b, d, clienteEsperando) {
   for (const s of alvos) { try { const st = await sendPush(s.sub, { title: "🔥 Cliente quente esperando · " + (d.nome_cliente || b.nome || "Cliente"), body: String(d.mensagem_sugerida || d.proximo_passo || "").slice(0, 140), tag: "iaq-" + b.conv_id, url: "/#diana" }); if (st === 404 || st === 410) await db.hdel("p:subs", s.id); } catch (_) {} }
   return alvos.length;
 }
+// ---------- lista de conversas (tela de 3 colunas): etapa de cada conversa + contagem dos últimos 30 dias ----------
+let ctCache = null;
+async function fases(ids) {
+  const k = await pg();
+  try {
+    const L = ids.length ? (await k.query("select conv_id, dados->>'fase' fase, dados->>'temperatura' temp, coalesce((dados->>'chance_fechar')::int, -1) chance from public.conv_analise where conv_id = any($1) and dados is not null", [ids])).rows : [];
+    if (!ctCache || Date.now() - ctCache.em > 5 * 60000) {
+      const r = (await k.query(`select count(*) filter (where dados->>'fase' in ('comprou','pos_venda')) conversao,
+        count(*) filter (where dados->>'fase' in ('inicio_sem_resposta','atendimento','orcamento','negociacao','visita','compra_futura')) aberta,
+        count(*) filter (where dados->>'fase' = 'perdido') perdida from public.conv_analise where ultima_msg > now() - interval '30 days' and not coalesce((dados->>'vazio')::boolean, false)`)).rows[0];
+      ctCache = { em: Date.now(), v: { conversao: +r.conversao, aberta: +r.aberta, perdida: +r.perdida } };
+    }
+    return { fases: Object.fromEntries(L.map(r => [r.conv_id, { fase: r.fase, nome: FASE_NOME[r.fase] || "", temp: r.temp || "", chance: r.chance < 0 ? null : r.chance }])), stats: ctCache.v };
+  } finally { await k.end().catch(() => {}); }
+}
 // ---------- sugestão da IA para a conversa aberta no chat (leve: só lê a última análise guardada) ----------
 async function sugestao(id) {
   const k = await pg();
@@ -445,4 +460,4 @@ async function refaz(db, id) { const L = await listaConvs(db, 120).catch(() => [
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 
-module.exports = { sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };

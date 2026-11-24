@@ -636,6 +636,7 @@ module.exports = async (req, res) => {
   // sugestão da IA para a conversa aberta no chat: liberada também para o vendedor (é ele quem responde)
   { const q0 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q0.get("op") === "ia_sugestao") return send(res, 200, await require("./_analise").sugestao(String(q0.get("id") || ""))); }
   { const q1 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q1.get("op") === "ana_fav") { const H = (await store().hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); } }
+  { const q2 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q2.get("op") === "ia_fases") return send(res, 200, await require("./_analise").fases(String(q2.get("ids") || "").split(",").map(x => x.trim()).filter(x => x && !/^[gw]:/.test(x)).slice(0, 120))); }
   if (await require("./_lib").bloqueiaVendApp(req, res)) return;
   const q = new URL(req.url, "http://x").searchParams, per = ["hoje", "ontem", "7d", "mes"].includes(q.get("per")) ? q.get("per") : "hoje";
   const temMeta = process.env.META_ACCESS_TOKEN, temWindsor = process.env.WINDSOR_API_KEY;
