@@ -21,14 +21,14 @@ Dono: Paulo, da loja Miami Place (iPhone, Caraguatatuba). Ele não é programado
 | Miami Phone | miamiphone.miamiplace.com.br |
 | DIANA (site de automação/CRM) | diana.miamiplace.com.br |
 
-## Publicar (passo a passo)
-1. Subir a versão: trocar `gs-shell-vNNN` em `public/sw.js` (+1).
-2. Montar e conferir: `node scripts/montar.js --conferir` (deve dizer "igual").
-3. Commit e tag: `git add -A && git commit -m "vNNN: …" && git tag vNNN`.
-   - O commit termina com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-4. Deploy: `npx -y vercel@latest deploy --prod --yes --scope gerencia7`.
-5. Conferir nos 3 hosts com `curl -s https://HOST/sw.js | grep -o 'gs-shell-v[0-9]*'`.
-6. Se o Paulo disser "não mudou": é o cache do PWA. Pedir para tocar em "Atualizar app".
+## Atalhos (use em vez de montar comandos à mão — economiza tempo e contexto)
+- **Publicar:** `node scripts/publicar.js "o que mudou"` → versão +1, monta, commit+tag, deploy, confere os 3 sites, **backup no segundo cérebro**. Depois só falta a seção `## vNNN` no vault. Detalhes: skill `publicar-miami-phone`.
+- **Backup avulso:** `node scripts/backup-vault.js [vNNN] ["o que mudou"]` (código + Supabase + Redis em `SEGUNDO CEREBRO\Backups`). O Paulo quer backup a CADA publicação.
+- **Testar tela:** `node scripts/teste/foto.js "<js>" nome.png [largura] ["<js extra>"]` (foto em `%TEMP%\miami-teste`). Detalhes: skill `testar-tela`.
+- **Editar código:** skill `editar-codigo-seguro` (patch por script, nunca `node -e` com `\` ou `${`).
+- **Trabalho braçal:** pode ir para o agente `executor` (Haiku) — buscar trecho, aplicar troca exata, rodar teste. Decisão, publicação e conversa com o Paulo ficam com o Claude principal.
+- `.env.segredos` tem tudo para testar local: SUPABASE_DB_URL, UPSTASH_REDIS_REST_*, GEMINI_API_KEYS, DATACRAZY_API_TOKEN. A chave da Meta só existe na Vercel.
+- Se o Paulo disser "não mudou": é o cache do PWA. Pedir "Atualizar app" / Ctrl+Shift+R.
 
 ## Estrutura
 - **Tela:** `src/` tem 21 partes; a ordem está em `src/ordem.json` e o mapa em `src/LEIA-ME.md`.
@@ -64,8 +64,6 @@ Dono: Paulo, da loja Miami Place (iPhone, Caraguatatuba). Ele não é programado
 - `public/index.html` tem cerca de 1,5 MB: não ler inteiro, procurar com Grep em `src/`.
 
 ## Testar antes de dizer que funciona
-- **Servidor local:** `scripts/dev.js`, com `DEV_DB_FILE` (Redis falso) e o `SUPABASE_DB_URL` real montado a partir de `.env.segredos`.
-- **Testes prontos** (na pasta de rascunho da sessão; podem ter sido apagados):
-  - `segtest/run.js`: testes de segurança.
-  - `ng-ui.js`, `rc-ui.js`: Chrome headless via CDP, cookie forjado com HMAC do `SESSION_SECRET` de teste e host `diana.teste`.
+- **Servidor local + Chrome:** `scripts/teste/foto.js` já sobe o `scripts/dev.js` (Redis falso, banco real) e abre o Chrome headless logado (host `diana.teste`).
+- Módulos novos desde v439: `api/_tendencias.js` + `src/17f-diana-tendencias.js` (Tendências), `api/_playbook.json` (segundo cérebro da IA; refazer com `node scripts/playbook.js`), tela de 3 colunas no fim de `src/22-crm-app.js` (`c3HTML`).
 - Conferir de verdade (rodar, abrir, medir). Não confiar só na leitura do código nem no "ok" da API.
