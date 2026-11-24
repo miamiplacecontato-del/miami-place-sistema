@@ -8098,6 +8098,15 @@ function prNomeCli(C,msgs){const rec=msgs.filter(m=>m.received),tudo=rec.map(m=>
    ||prPrimeiro((rec.map(m=>String(m.body||"").trim()).reverse().find(b=>/^[A-ZÀ-Ú][a-zà-ú]{2,15}$/.test(b)&&!PR_NAO_NOME.test(b))||""))
    ||prPrimeiro(sug.nome)||prPrimeiro(C.nome)}
 function prCampo(txt,rot){const m=String(txt||"").match(new RegExp("(?:^|\\n)\\s*"+rot+"\\s*:\\s*([^\\n]+)","i"));return m?m[1].trim().replace(/[.!]+$/,""):""}
+// modelos que não existem mais lacrados (mesma lista da 💲 Tabela de preços; padrão = a do servidor)
+const PR_SEM_LAC="iPhone 11, 12, 13, 14, 14 Plus, 14 Pro, 14 Pro Max, 15, 15 Plus, 15 Pro, 15 Pro Max, 16 Pro, 16 Pro Max";
+function prModNorm(t){return String(t||"").toLowerCase().replace(/iphone/g,"").replace(/\s+/g," ").trim()}
+function prSoSeminovo(mod){const lista=String((S.precosSemL!=null?S.precosSemL:PR_SEM_LAC)).split(",").map(prModNorm).filter(Boolean),m=prModNorm(mod);return lista.includes(m)}
+if(S.precosSemL==null)fetch("/api/ads?op=precos",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&typeof j.semLacrado==="string")S.precosSemL=j.semLacrado}).catch(()=>{});
+// tem esse modelo no estoque disponível para venda (Laboratório não conta)? {n, lac:tem lacrado}
+function prNoEstoque(mod){if(!S.estoque){if(typeof mpGaranteEstoque==="function"&&!S._prEst){S._prEst=1;mpGaranteEstoque().then(()=>{try{render()}catch(_){}}).catch(()=>{})}return null}
+  const m=prModNorm(mod),L=S.estoque.filter(x=>x.disponibilidade==="Disponível para venda"&&x.tipoProdutoDescricao==="IPHONE"&&prModNorm(x.aparelhoDescricao)===m);
+  return L.length?{n:L.length,lac:L.some(x=>/novo|lacrad/i.test(x.estadoProdutoDescricao||"")&&!/semi/i.test(x.estadoProdutoDescricao||""))}:null}
 function prTexto(C,msgs){
   const rec=msgs.filter(m=>m.received),env=msgs.filter(m=>!m.received);
   // só no começo: nenhuma resposta nossa depois que o cliente escreveu (saudação automática não conta)
@@ -8119,6 +8128,15 @@ function prTexto(C,msgs){
   const temTroca=/entrada|troca|meu (iphone|aparelho|celular)/.test(txt2)&&!/nao (tenho|vou dar)|sem (troca|entrada)/.test(txt2);
   const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é o "+eu+", da Miami Place 😊",(cli?cli+", tudo bem? ":"Tudo bem? ")+"Sou o "+eu+", especialista aqui da Miami Place 😊",(cli?cli+", que bom falar com você! ":"Que bom falar com você! ")+"Sou o "+eu+" da Miami Place 😊"][v];
   const acao=anterior?" Vou dar continuidade no seu atendimento por aqui.":[" Vou te ajudar a escolher o iPhone certo pra você."," Vou cuidar do seu atendimento e te ajudar a achar o melhor iPhone pra você."," Vou dar início no seu atendimento."][v];
+  // MALÍCIA + ENVOLVIMENTO: modelo antigo não existe lacrado (não pergunta "lacrado ou seminovo"); se tem no estoque, já fala;
+  // depois uma pergunta pessoal para envolver o cliente (de onde é, se já usa iPhone) — o preço vem depois
+  const envolve=[" Me conta: você é aqui de Caraguá? Já usa iPhone ou vai ser o seu primeiro?"," Você é aqui da região? E já usa iPhone hoje ou vai ser o seu primeiro?"," Me conta uma coisa: você já usa iPhone ou vai ser o seu primeiro? É aqui de Caraguá?"][v];
+  const so=especifico?prSoSeminovo(especifico):false,tem=especifico?prNoEstoque(especifico):null;
+  if(especifico&&(so||tem)&&!(cond==="lacrado"&&!so&&!tem.lac)){
+    const est=tem?(so||cond==="seminovo"?" Tenho o "+especifico+" seminovo aqui no estoque, disponível pra venda ✅":" Tenho o "+especifico+" aqui no estoque, disponível pra venda ✅"):"";
+    const aviso=so?(tem?" Ele não é mais fabricado lacrado, então o que existe hoje é seminovo — e com garantia da loja.":" O "+especifico+" não é mais fabricado lacrado, hoje só existe seminovo — e eu consigo um pra você com garantia da loja."):"";
+    const condP=!so&&tem&&!cond?" Você procura ele lacrado ou seminovo?":"";
+    return ola+acao+est+aviso+condP+(condP?" E me conta: já usa iPhone ou vai ser o seu primeiro?":envolve)}
   const perg=especifico&&!cond?" Vi que você tem interesse no "+especifico+": você procura ele lacrado ou seminovo?"
    :especifico&&cond?" Vi que você procura o "+especifico+" "+cond+". Tem algum aparelho pra dar como parte do pagamento?"
    :temTroca?" Me conta: qual modelo você tem em mente? E qual é o seu aparelho atual, pra eu já ver a avaliação?"
