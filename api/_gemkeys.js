@@ -18,7 +18,7 @@ async function chama(modelo, corpo, ms = 40000) {
   const L = chaves(); if (!L.length) throw new Error("Sem chave do Gemini");
   const t = Date.now(); let livres = L.filter(c => !(fora.get(c) > t)); if (!livres.length) livres = L; // todas de lado: tenta assim mesmo
   const ini = vez++ % livres.length, ordem = livres.slice(ini).concat(livres.slice(0, ini));
-  let ult = null;
+  let ult = null, ultCota = null;
   for (const c of ordem) {
     const r = await fetch(URL(modelo), { method: "POST", signal: AbortSignal.timeout(ms), headers: { "x-goog-api-key": c, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const j = await r.json().catch(() => ({})), msg = String((j.error && (j.error.message || j.error.status)) || "");
@@ -27,9 +27,11 @@ async function chama(modelo, corpo, ms = 40000) {
     const recusada = r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY|free tier is not available|billing/i.test(msg));
     const cota = r.status === 429 && /quota|exhaust|limit/i.test(msg + " " + JSON.stringify(j.error && j.error.details || ""));
     if (recusada) { fora.set(c, Date.now() + 6 * 36e5); continue; }
-    if (cota) { fora.set(c, Date.now() + 10 * 60000); continue; }
+    if (cota) { fora.set(c, Date.now() + 10 * 60000); ultCota = ult; continue; }
     return ult; // outro erro (modelo sobrecarregado, pedido inválido): quem chamou decide
   }
+  // todas falharam: se alguma foi por cota, devolve essa (o motivo real é "acabou a cota", não a chave sem plano)
+  if (ultCota) { ultCota.j = { ...ultCota.j, error: { ...(ultCota.j.error || {}), message: "acabou a cota grátis do Gemini em todas as chaves (volta sozinha de madrugada)" } }; return ultCota; }
   return ult;
 }
 
