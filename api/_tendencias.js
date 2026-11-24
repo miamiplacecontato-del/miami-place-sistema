@@ -30,7 +30,9 @@ async function pg() {
   return k;
 }
 // perfis de referência (Business Discovery: não precisa de aprovação da Meta) — lojas, criadores de tecnologia e concorrentes
-const PERFIS_PADRAO = ["apple", "mkbhd", "ijustine", "macmagazine", "tecmundo", "canaltech", "olhardigital", "techtudo", "iplace", "fastshopoficial", "magazineluiza", "samsungbrasil"];
+const PERFIS_PADRAO = ["apple", "macmagazine", "iplace", "mkbhd", "ijustine", "zollotech", "appleinsider", "9to5mac", "macrumors", "iphoneincanada", "applehub", "ifixit", "tecmundo", "canaltech", "olhardigital", "tudocelular", "mobizoo", "brunotechbr", "techtudo", "meucelularcaragua"];
+// NICHO: só fica post que fala de iPhone / Apple / celular (o resto é descartado)
+const NICHO = /iphone|apple|\bios\s?\d|\bios\b|airpods|apple ?watch|macbook|\bipad|\bmac\b|siri|face ?id|seminovo|lacrado|smartphone|celular|magsafe|airtag|vision pro/i;
 const perfisDe = async db => { try { const c = JSON.parse((await db.hget("tend:cfg", "v")) || "null"); if (c && Array.isArray(c.perfis) && c.perfis.length) return c.perfis.slice(0, 40); } catch (_) {} return PERFIS_PADRAO; };
 const tagsDe = async db => { try { const c = JSON.parse((await db.hget("tend:cfg", "v")) || "null"); if (c && Array.isArray(c.tags) && c.tags.length) return c.tags.slice(0, 25); } catch (_) {} return TAGS_PADRAO; };
 async function hashtagId(db, igId, tag) {
@@ -47,9 +49,9 @@ async function coleta(db, o = {}) {
   // 1) perfis de referência (funciona com a chave atual)
   for (const u of perfis) {
     try { const bd = cp => g(c.igId, { fields: "business_discovery.username(" + u + "){username,followers_count,media.limit(25){" + cp + "}}" });
-      let j; try { j = await bd(CAMPOS + ",thumbnail_url"); } catch (e1) { if (!/thumbnail/i.test(e1.message || "")) throw e1; j = await bd(CAMPOS); }
+      let j; try { j = await bd(CAMPOS + ",thumbnail_url,view_count"); } catch (e1) { if (!/view_count|thumbnail/i.test(e1.message || "")) throw e1; try { j = await bd(CAMPOS + ",thumbnail_url"); } catch (e2) { if (!/thumbnail/i.test(e2.message || "")) throw e2; j = await bd(CAMPOS); } }
       const b = j.business_discovery || {};
-      for (const p of (b.media && b.media.data) || []) { if (!p.id || achados.has(p.id)) continue; achados.set(p.id, { ...p, tag: "@" + (b.username || u), seguidores: +b.followers_count || 0 }); }
+      for (const p of (b.media && b.media.data) || []) { if (!p.id || achados.has(p.id) || !NICHO.test(String(p.caption || ""))) continue; achados.set(p.id, { ...p, tag: "@" + (b.username || u), seguidores: +b.followers_count || 0 }); }
     } catch (e) { erros.push("@" + u + ": " + String(e.message || e).slice(0, 100)); if (/\(#(4|17|32)\)/.test(e.message || "")) break; }
   }
   // 2) hashtags (só depois que a Meta aprovar "Instagram Public Content Access"; sem isso, tenta de novo 1x por semana)
@@ -59,7 +61,7 @@ async function coleta(db, o = {}) {
       const hid = await hashtagId(db, c.igId, tag);
       for (const tipo of ["top_media", "recent_media"]) {
         const j = await g(hid + "/" + tipo, { user_id: c.igId, fields: CAMPOS, limit: "30" });
-        for (const p of j.data || []) { if (!p.id || achados.has(p.id)) continue; achados.set(p.id, { ...p, tag }); }
+        for (const p of j.data || []) { if (!p.id || achados.has(p.id) || !NICHO.test(String(p.caption || "") + " " + tag)) continue; achados.set(p.id, { ...p, tag }); }
       }
     } catch (e) { if (/Public Content Access|\(#10\)/i.test(e.message || "")) { erros.push("hashtags: a Meta ainda não liberou a busca por hashtag (precisa da aprovação Instagram Public Content Access)"); await db.hset("tend:ult", "semHash", String(Date.now() + 7 * DIA)).catch(() => {}); break; }
       erros.push("#" + tag + ": " + String(e.message || e).slice(0, 120)); if (/limit|#24|too many/i.test(e.message || "")) break; }
@@ -68,20 +70,22 @@ async function coleta(db, o = {}) {
   try {
     const ids = [...achados.keys()], ant = ids.length ? Object.fromEntries((await k.query("select id, likes, comments, atualizado from public.trend_items where id = any($1)", [ids])).rows.map(r => [r.id, r])) : {};
     for (const p of achados.values()) {
-      const likes = Number.isFinite(+p.like_count) ? +p.like_count : null, com = +p.comments_count || 0, pub = p.timestamp ? Date.parse(p.timestamp) : Date.now();
-      const eng = (likes || 0) + 3 * com, horas = Math.max(1, (Date.now() - pub) / 36e5); let vel = eng / Math.pow(horas, 0.6);
+      const likes = Number.isFinite(+p.like_count) ? +p.like_count : null, views = Number.isFinite(+p.view_count) && +p.view_count > 0 ? +p.view_count : null, com = +p.comments_count || 0, pub = p.timestamp ? Date.parse(p.timestamp) : Date.now();
+      const eng = (likes || 0) + 3 * com + (views || 0) / 20, horas = Math.max(1, (Date.now() - pub) / 36e5); let vel = eng / Math.pow(horas, 0.6);
       // post de perfil: mede pelo tamanho da conta (engajamento por mil seguidores) — perfil pequeno que bombou também aparece
       if (p.seguidores) vel = vel * 1000 / Math.max(1000, p.seguidores);
       const a = ant[p.id]; if (a) { const dh = Math.max(0.5, (Date.now() - Date.parse(a.atualizado)) / 36e5), cres = ((likes || 0) + 3 * com - (+a.likes || 0) - 3 * (+a.comments || 0)) / dh; if (cres > vel) vel = cres; }
       const midia = (p.media_type === "VIDEO" && p.thumbnail_url) || p.media_url || ((p.children && p.children.data || []).find(x => x.media_url) || {}).media_url || "";
-      await k.query(`insert into public.trend_items (id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, velocidade, coletado, atualizado)
-        values ($1,'instagram',$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now()) on conflict (id) do update set likes=excluded.likes, comments=excluded.comments, midia=coalesce(nullif(excluded.midia,''), public.trend_items.midia), velocidade=excluded.velocidade, atualizado=now()`,
-        [p.id, p.tag, p.permalink || "", String(p.caption || "").slice(0, 4000), p.media_type || "", midia, likes, com, new Date(pub).toISOString(), vel]);
-      await k.query("insert into public.trend_snap (item_id, likes, comments) values ($1,$2,$3)", [p.id, likes, com]);
+      await k.query(`insert into public.trend_items (id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, velocidade, coletado, atualizado, views)
+        values ($1,'instagram',$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now(),$11) on conflict (id) do update set likes=excluded.likes, comments=excluded.comments, views=coalesce(excluded.views, public.trend_items.views), midia=coalesce(nullif(excluded.midia,''), public.trend_items.midia), velocidade=excluded.velocidade, atualizado=now()`,
+        [p.id, p.tag, p.permalink || "", String(p.caption || "").slice(0, 4000), p.media_type || "", midia, likes, com, new Date(pub).toISOString(), vel, views]);
+      await k.query("insert into public.trend_snap (item_id, likes, comments, views) values ($1,$2,$3,$4)", [p.id, likes, com, views]);
     }
     // nota 0–10 = percentil da velocidade (posts dos últimos 30 dias)
     await k.query(`update public.trend_items t set score = round((s.p * 10)::numeric, 1) from (select id, percent_rank() over (order by velocidade) p from public.trend_items where plataforma='instagram' and publicado > now() - interval '30 days') s where t.id = s.id`);
     await k.query("delete from public.trend_snap where em < now() - interval '60 days'");
+    { const todos = (await k.query("select id, legenda, tag from public.trend_items where not salvo")).rows.filter(r => !NICHO.test(String(r.legenda || "") + " " + (String(r.tag).startsWith("@") ? "" : r.tag))).map(r => r.id);
+      if (todos.length) { await k.query("delete from public.trend_snap where item_id = any($1)", [todos]); await k.query("delete from public.trend_items where id = any($1)", [todos]); } }
   } finally { await k.end().catch(() => {}); }
   const r = { em: Date.now(), posts: achados.size, tags: tags.length, erros };
   await db.hset("tend:ult", "v", JSON.stringify(r)).catch(() => {});
@@ -126,7 +130,7 @@ async function analisa(db, id) {
 // ---------- temas do momento (Pesquisa Google): memes, assuntos e datas chegando ----------
 async function temas(db) {
   const A = require("./_analise")._int, hoje = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const pedido = `Hoje é ${hoje}. Pesquise na internet e liste de 6 a 10 TEMAS que estão em alta AGORA nas redes sociais no Brasil (Instagram, TikTok, Reels) — memes, trends de vídeo, lançamentos, jogos (ex.: GTA), séries, assuntos do momento — e as DATAS comemorativas/comerciais dos próximos 30 dias (Natal, Black Friday, Ano Novo…).
+  const pedido = `Hoje é ${hoje}. Pesquise na internet e liste de 6 a 10 TEMAS do NICHO DE iPHONE / APPLE que estão em alta AGORA (Instagram, TikTok, Reels, YouTube) no Brasil e no mundo: lançamentos e rumores da Apple, atualizações do iOS, recursos novos, comparativos, polêmicas, dicas que estão viralizando, preços/promoções de iPhone, e trends gerais do momento (meme, jogo como GTA, série) SÓ quando der para adaptar para iPhone. Inclua as DATAS comerciais dos próximos 30 dias que vendem iPhone (Black Friday, Natal, 13º, Ano Novo, volta às aulas…).
 Para cada tema, diga como uma loja de iPhone (${LOJA}) pode aproveitar com um Reels ORIGINAL.
 Responda SÓ com JSON, sem texto antes ou depois, neste formato:
 {"temas":[{"tema":"...","tipo":"trend|meme|data|lancamento|assunto","por_que_agora":"...","como_a_loja_aproveita":"...","roteiro_curto":"cena a cena em 3-4 linhas","legenda":"...","quando_postar":"..."}]}`;
@@ -142,9 +146,9 @@ Responda SÓ com JSON, sem texto antes ou depois, neste formato:
 async function lista(db, q = {}) {
   const k = await pg();
   try {
-    const ord = { viral: "score desc nulls last", curtidas: "likes desc nulls last", recentes: "publicado desc", engajamento: "(coalesce(likes,0) + 3*comments) desc" }[q.ord] || "score desc nulls last";
+    const ord = { viral: "score desc nulls last", curtidas: "likes desc nulls last", views: "views desc nulls last", recentes: "publicado desc", engajamento: "(coalesce(likes,0) + 3*comments) desc" }[q.ord] || "score desc nulls last";
     const busca = String(q.q || "").trim().slice(0, 60), tag = String(q.tag || "").replace(/[^\w@.À-ú]/g, "").slice(0, 40);
-    const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, score, salvo, analisado_em, analise
+    const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, views, publicado, score, salvo, analisado_em, analise
       from public.trend_items where publicado > now() - interval '30 days' and ($1 = '' or legenda ilike '%' || $1 || '%') and ($2 = '' or tag = $2) and ($3::boolean is false or salvo)
       order by ${ord} limit 120`, [busca, tag, q.salvos === "1"])).rows;
     const tags = (await k.query("select tag, count(*) n from public.trend_items where publicado > now() - interval '30 days' group by tag order by n desc")).rows;
