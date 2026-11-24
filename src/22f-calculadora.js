@@ -1,7 +1,7 @@
 // 🧮 CALCULADORA DA DIANA: janelinha flutuante (arrastável), tema da DIANA, para conta rápida durante o atendimento.
 // Aba "Venda": valor do aparelho, entrada, troca e as parcelas com as taxas da loja (as mesmas do Miami Phone).
 // Aba "Básica": calculadora comum (aceita o teclado). Botão 🧮 ao lado de Mídia e Template, e também atalho Alt+C.
-S.cf={aba:"venda",preco:"",ent:"",troca:"",rep:false,exp:""};
+S.cf={aba:"completa",preco:"",ent:"",troca:"",rep:false,exp:""};
 const cfN=v=>{v=String(v||"").replace(/[^\d,.-]/g,"");if(/,\d{1,2}$/.test(v)||/,/.test(v)&&!/\./.test(v))v=v.replace(/\./g,"").replace(",",".");else v=v.replace(/,/g,"");return +v||0};
 const cfR=v=>"R$ "+Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 function cfLinhas(){const T=typeof taxas==="function"?taxas():TAXAS_PAD,p=cfN(S.cf.preco),ent=cfN(S.cf.ent),tr=cfN(S.cf.troca);if(!p)return[];
@@ -20,14 +20,17 @@ const CF_TECLAS=["C","⌫","%","÷","7","8","9","×","4","5","6","−","1","2","
 function cfBasicaHTML(){return`<div class="cfvisor"><small>${esc(S.cf.hist||"")}</small><b>${esc(S.cf.exp||"0")}</b></div><div class="cfkeys">${CF_TECLAS.map(k=>`<button type="button" data-cfk="${k}" class="${/[÷×−+=]/.test(k)?"op":/[C⌫%]/.test(k)?"fn":""}${k==="0"?" zero":""}">${k}</button>`).join("")}</div>`}
 function cfConta(e){const s=String(e).replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/,/g,".").replace(/(\d+(?:\.\d+)?)%/g,"($1/100)");if(!/^[\d+\-*/().\s]+$/.test(s))return NaN;try{return Function('"use strict";return ('+s+")")()}catch(_){return NaN}}
 function cfTecla(k){let e=S.cf.exp||"";if(k==="C"){e="";S.cf.hist=""}else if(k==="⌫")e=e.slice(0,-1);else if(k==="="){const r=cfConta(e);if(isFinite(r)){S.cf.hist=e+" =";e=String(Math.round(r*100)/100).replace(".",",")}}else e+=k;S.cf.exp=e;cfPinta()}
-function cfPinta(){const w=document.getElementById("cfWin");if(!w)return;const foco=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.cf,pos=foco?document.activeElement.selectionStart:null;
-  w.querySelector(".cfcorpo").innerHTML=S.cf.aba==="venda"?cfVendaHTML():cfBasicaHTML();w.querySelectorAll("[data-cfaba]").forEach(b=>b.classList.toggle("on",b.dataset.cfaba===S.cf.aba));
+function cfPinta(){const w=document.getElementById("cfWin");if(!w)return;const ae=document.activeElement,dentro=ae&&w.contains(ae),foco=dentro&&ae.dataset&&ae.dataset.cf,idF=dentro&&ae.id&&ae.tagName!=="SELECT"?ae.id:"";let pos=null;try{pos=dentro?ae.selectionStart:null}catch(_){}
+  const corpo=w.querySelector(".cfcorpo"),rol=corpo.scrollTop;w.classList.toggle("cfgrande",S.cf.aba==="completa");
+  corpo.innerHTML=S.cf.aba==="completa"?cfCompletaHTML():S.cf.aba==="venda"?cfVendaHTML():cfBasicaHTML();corpo.scrollTop=rol;
+  {const mx=innerWidth-w.offsetWidth-8;if(w.offsetLeft>mx)w.style.left=Math.max(8,mx)+"px"}
+  if(idF){const i=document.getElementById(idF);if(i&&w.contains(i)){i.focus();try{if(pos!=null)i.setSelectionRange(pos,pos)}catch(_){}}}w.querySelectorAll("[data-cfaba]").forEach(b=>b.classList.toggle("on",b.dataset.cfaba===S.cf.aba));
   if(foco){const i=w.querySelector('[data-cf="'+foco+'"]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}}
 function cfAbre(){let w=document.getElementById("cfWin");if(w){w.remove();return}
   w=document.createElement("div");w.id="cfWin";let pos={};try{pos=JSON.parse(localStorage.getItem("gs_cfpos")||"{}")}catch(_){}
   w.style.left=Math.min(Math.max(8,pos.x??innerWidth-372),innerWidth-120)+"px";w.style.top=Math.min(Math.max(8,pos.y??90),innerHeight-80)+"px";
-  w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="venda">Venda</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
-  document.body.appendChild(w);cfPinta();const i=w.querySelector('[data-cf="preco"]');if(i)i.focus();
+  w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="completa">Completa</button><button type="button" data-cfaba="venda">Rápida</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
+  document.body.appendChild(w);cfPinta();const i=w.querySelector('[data-cf="preco"],[data-calcbusca="est"]');if(i)i.focus();
   // arrastar pela barra de cima
   const h=w.querySelector(".cfhead");h.onpointerdown=ev=>{if(ev.target.closest("button"))return;const ox=ev.clientX-w.offsetLeft,oy=ev.clientY-w.offsetTop;h.setPointerCapture(ev.pointerId);
     h.onpointermove=m=>{w.style.left=Math.min(Math.max(0,m.clientX-ox),innerWidth-80)+"px";w.style.top=Math.min(Math.max(0,m.clientY-oy),innerHeight-40)+"px"};
@@ -83,3 +86,48 @@ document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="c"||e.key==="C"))
 #cfWin .cfkeys [data-cfk="="]{background:#E5B94F!important;color:#111!important;border-color:#E5B94F!important}
 .c3barra{flex-wrap:nowrap}.c3barra>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c3barra button{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:4px;white-space:nowrap!important;flex:none!important;width:auto!important}`;document.head.appendChild(st)})();
+
+// ===== ABA "COMPLETA": a calculadora inteira do Miami Phone (estoque, orçamento, custo/piso e lucro, desconto, iPhone na troca,
+// avaliação do usado, modelo da mensagem, todas as parcelas 1x–21x e as taxas), aqui dentro, no tema da DIANA. Mesmos dados (S.calc).
+function cfCompletaHTML(){
+  if(!S.estoque&&typeof mpGaranteEstoque==="function"&&!S._cfEst){S._cfEst=1;mpGaranteEstoque().then(()=>{S._cfEst=0;cfPinta()}).catch(()=>{S._cfEst=0})}
+  let h;try{h=VIEWS.calc()}catch(e){return'<div class="small muted" style="padding:10px">Não abriu a calculadora completa: '+esc(e.message||e)+'</div>'}
+  return'<div class="cfmp">'+h.split('<button class="sm" data-copy="calcMsg">Copiar</button>').join('<button class="sm" data-copy="calcMsg">📋 Copiar</button><button class="sm pri" data-cfmsgchat>💬 No chat</button>')+'</div>'}
+const CF_MAPA={cDesc:"desconto",cPreco:"preco",cCusto:"custo",cEnt:"entrada",cUs:"usado",cRev:"revenda",cForma:"forma",cAcr:"acrescimo",cEst:"estado",cTrM:"trModelo",cTrG:"trGb",cTrC:"trCor"};
+// o que a calculadora do Miami Phone redesenha (renderNow) vira redesenho só da janelinha quando o toque foi nela
+let cfAg=0;["click","change","input","keydown","pointerdown"].forEach(t=>window.addEventListener(t,e=>{if(e.target&&e.target.closest&&e.target.closest("#cfWin .cfmp")){cfAg++;setTimeout(()=>cfAg--,0)}},true));
+setTimeout(()=>{const _rn=renderNow;renderNow=function(){if(cfAg>0||S._cfAsync){cfPinta();return}return _rn.apply(this,arguments)}},0);
+document.addEventListener("change",e=>{const el=e.target;if(!el||!el.closest||!el.closest("#cfWin .cfmp"))return;const k=CF_MAPA[el.id];if(k){S.calc[k]=el.value;setTimeout(cfPinta,0)}});
+document.addEventListener("click",async e=>{const t=e.target;if(!t.closest||!t.closest("#cfWin .cfmp"))return;
+  const ac=t.closest("[data-act]");if(ac&&typeof ACT!=="undefined"&&ACT[ac.dataset.act]){e.preventDefault();S._cfAsync=1;try{await ACT[ac.dataset.act](ac)}finally{S._cfAsync=0}cfPinta();return}
+  const cp=t.closest("[data-copy]");if(cp){e.preventDefault();const el=document.querySelector("#cfWin #"+cp.dataset.copy);copyText(el?el.textContent:"",cp);return}
+  if(t.closest("[data-cfmsgchat]")){e.preventDefault();const el=document.querySelector("#cfWin #calcMsg"),m=el?el.textContent.trim():"";if(!m)return;const ta=document.getElementById("chatMsg");
+    if(!ta){toast("Abra uma conversa para escrever no chat.");return}ta.value=(ta.value.trim()?ta.value.trim()+"\n\n":"")+m;delete ta.dataset.pre;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus();toast("✍️ Mensagem no chat")}});
+(()=>{const st=document.createElement("style");st.textContent=`
+#cfWin.cfgrande{width:600px}
+#cfWin .cfmp .vh{display:none!important}
+#cfWin .cfmp>.grid.g2{display:flex!important;flex-direction:column;gap:10px}
+#cfWin .cfmp .grid{display:grid;gap:8px}#cfWin .cfmp .card .grid.g2{grid-template-columns:1fr 1fr}#cfWin .cfmp .grid.g4{grid-template-columns:repeat(4,1fr)}
+#cfWin .cfmp .card{background:#101016!important;border:1px solid #23232A!important;border-radius:12px!important;padding:10px 12px!important;box-shadow:none!important;margin:0 0 10px!important;color:#E4E4E7!important}
+#cfWin .cfmp h3{font-size:.8rem!important;color:#FFD978!important;margin:10px 0 6px!important}#cfWin .cfmp .card>h3:first-child{margin-top:0!important}#cfWin .cfmp h3 small{color:#71717A;font-weight:400}
+#cfWin .cfmp label.f{display:flex;flex-direction:column;gap:3px;color:#8A8A92!important;font-size:.68rem!important;margin:0 0 6px}
+#cfWin .cfmp input,#cfWin .cfmp select,#cfWin .cfmp textarea{width:100%!important;background:#0F0F13!important;color:#F4F4F5!important;border:1px solid #2A2A30!important;border-radius:9px!important;padding:7px 9px!important;font-size:.82rem!important;box-shadow:none!important;height:auto!important;min-height:0!important}
+#cfWin .cfmp input:focus,#cfWin .cfmp select:focus,#cfWin .cfmp textarea:focus{border-color:#E5B94F!important;outline:none}
+#cfWin .cfmp .calcres{display:flex;flex-direction:column;gap:3px;margin:-2px 0 6px;max-height:190px;overflow:auto}
+#cfWin .cfmp .calcres button{display:flex!important;justify-content:space-between;gap:8px;text-align:left;background:#16161C!important;border:1px solid #26262C!important;color:#E4E4E7!important;border-radius:8px!important;padding:6px 9px!important;font-size:.76rem!important;width:100%!important;cursor:pointer}
+#cfWin .cfmp .calcres button:hover{border-color:#5A4A1E!important}#cfWin .cfmp .calcres small{color:#FFD978}
+#cfWin .cfmp .calcsel{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#16140E;border:1px solid #4A3D1C;border-radius:9px;padding:6px 9px;margin-bottom:8px;color:#FFE7A3}
+#cfWin .cfmp .calcsel button{background:none!important;border:0!important;color:#A1A1AA!important;cursor:pointer}
+#cfWin .cfmp .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#cfWin .cfmp .row.sp{justify-content:space-between;margin-top:10px}
+#cfWin .cfmp .sm{background:#1D1D24!important;border:1px solid #2E2E36!important;color:#D4D4D8!important;border-radius:8px!important;padding:4px 10px!important;font-size:.72rem!important;cursor:pointer;width:auto!important}
+#cfWin .cfmp .sm.pri{background:#E5B94F!important;color:#111!important;border-color:#E5B94F!important}
+#cfWin .cfmp .verdict{border-radius:10px;padding:8px 10px;font-size:.78rem;margin:4px 0;border:1px solid #2A2A30;background:#141418}
+#cfWin .cfmp .verdict.good{border-color:#1E4A2E;background:#0F1A13;color:#86EFAC}#cfWin .cfmp .verdict.warn{border-color:#4A3D1C;background:#17140C;color:#FDE68A}#cfWin .cfmp .verdict.bad{border-color:#5A1E1E;background:#1A0F0F;color:#FCA5A5}
+#cfWin .cfmp dl.res{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:8px 0;font-size:.78rem}#cfWin .cfmp dl.res dt{color:#8A8A92}#cfWin .cfmp dl.res dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:#F4F4F5}
+#cfWin .cfmp .c-good{color:#86EFAC!important}#cfWin .cfmp .c-bad{color:#FCA5A5!important}
+#cfWin .cfmp .bubble{white-space:pre-wrap;background:#0F1A13;border:1px solid #1E4A2E;border-radius:10px;padding:9px 11px;margin-top:6px;font-size:.8rem;color:#E4E4E7}
+#cfWin .cfmp .empty{color:#71717A;padding:8px 0}#cfWin .cfmp .small{font-size:.72rem;color:#A1A1AA}#cfWin .cfmp .muted{color:#71717A}
+#cfWin .cfmp .tw{max-height:260px;overflow:auto}#cfWin .cfmp table.tparc{width:100%;border-collapse:collapse;font-size:.74rem}#cfWin .cfmp .tparc th{color:#71717A;text-align:left;font-weight:500;position:sticky;top:0;background:#101016}
+#cfWin .cfmp .tparc td,#cfWin .cfmp .tparc th{padding:4px 6px;border-bottom:1px solid #1C1C22;color:#D4D4D8}#cfWin .cfmp .tparc .n{text-align:right;font-variant-numeric:tabular-nums}
+#cfWin .cfmp details.help{background:#101016;border:1px solid #23232A;border-radius:12px;padding:8px 12px;color:#A1A1AA;font-size:.74rem}#cfWin .cfmp details.help summary{cursor:pointer;color:#D4D4D8}
+#cfWin .cfmp .calcmod{margin-top:8px;border-top:1px solid #23232A;padding-top:8px}#cfWin .cfmp .calcvars{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}`;document.head.appendChild(st)})();

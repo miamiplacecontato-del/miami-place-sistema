@@ -497,7 +497,7 @@ function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIC
  if(S.crmChat&&S.crmChat.id===C.id&&(!quieto||ant!==JSON.stringify(S.iaSug[C.id]))){const r3=c3Ativo()&&document.querySelector(".c3r");if(r3){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y;const e2=document.getElementById("c3Etapas");if(e2)e2.outerHTML=c3Etapas(C);return}const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C)}})}
 const iaChip=(t,c)=>t?`<span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55">${esc(t)}</span>`:"";
 const iaHa=d=>{if(!d)return"";const m=Math.round((Date.now()-Date.parse(d))/6e4);return m<1?"agora":m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" d"};
-function iaSugHTML(C){if(!C||/^[gw]:/.test(String(C.id)))return"";const s=S.iaSug[C.id];
+function iaSugHTML(C){if(!C||/^g:/.test(String(C.id)))return"";const s=S.iaSug[C.id];
  if(s===undefined){S.iaSug[C.id]=null;iaBusca(C);return'<div id="iaSug"></div>'}
  if(!s||!s.tem||!(s.mensagem||s.conselho||s.acao))return'<div id="iaSug"></div>';
  const emb=!!S._c3||c3Ativo(),largo=!emb&&iaLargo(),aberto=largo||emb||S.iaAberto,cor=IA_TEMP[s.temperatura]||"#929299",ch=s.chance==null?null:+s.chance,chC=ch==null?"#929299":ch>=60?"#22C55E":ch>=30?"#F59E0B":"#EF4444";
@@ -526,7 +526,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=
  const i=+(t.dataset.iausa??t.dataset.iaenvia),txt=iaTextoDe(i),ta=document.getElementById("chatMsg");if(!ta||!txt)return;ta.value=txt;ta.dispatchEvent(new Event("input"));
  if(t.hasAttribute("data-iaenvia")){const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()}else ta.focus()});
 // com a conversa aberta, confere a cada 45 s se a IA já leu as mensagens novas
-siVivo(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^[gw]:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
+siVivo(()=>{const C=S.crmChat;if(C&&!document.hidden&&!/^g:/.test(String(C.id))&&S.iaSug[C.id]!==null&&document.getElementById("iaSug"))iaBusca(C,true)},45000);
 addEventListener("resize",()=>{const C=S.crmChat,b=document.getElementById("iaSug");if(C&&b&&+b.dataset.largo!==(iaLargo()?1:0))b.outerHTML=iaSugHTML(C)});
 
 // ---------- ⭐ FAVORITAS no chat de Conversas (as mesmas da Análise: Redis ana:fav) ----------
@@ -565,13 +565,13 @@ const C3_ETAPAS=[["Início da conversa",["inicio_sem_resposta"]],["Cliente respo
 const C3_COR={comprou:"#22C55E",pos_venda:"#22C55E",perdido:"#EF4444",negociacao:"#F59E0B",orcamento:"#F59E0B",visita:"#60A5FA",compra_futura:"#A78BFA",atendimento:"#60A5FA",inicio_sem_resposta:"#929299",nao_era_venda:"#6B6B73"};
 const c3Ativo=()=>MP_SITE&&typeof MP_DIANA!=="undefined"&&MP_DIANA&&matchMedia("(min-width:1200px)").matches&&(S.crmSub==="conversas"||!!S.crmChat);
 let c3Pede=0;
-function c3BuscaFases(){const L=((S.dc||{}).conv||{}).lista||[],ids=L.map(c=>String(c.id)).filter(id=>!/^[gw]:/.test(id)&&!(id in S.iaFases));if(S.crmChat&&!/^[gw]:/.test(String(S.crmChat.id)))ids.push(String(S.crmChat.id));
+function c3BuscaFases(){const L=((S.dc||{}).conv||{}).lista||[],ids=L.map(c=>String(c.id)).filter(id=>!/^g:/.test(id)&&!(id in S.iaFases));if(S.crmChat&&!/^g:/.test(String(S.crmChat.id)))ids.push(String(S.crmChat.id));
  if((!ids.length&&S.c3Stats)||Date.now()-c3Pede<4000)return;c3Pede=Date.now();ids.forEach(id=>{if(!(id in S.iaFases))S.iaFases[id]=null});
  fetch("/api/ads?op=ia_fases&ids="+encodeURIComponent(ids.slice(0,120).join(",")),{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;Object.assign(S.iaFases,j.fases||{});S.c3Stats=j.stats||S.c3Stats;if(c3Ativo()){const el=document.getElementById("c3Stats");if(el)el.outerHTML=c3StatsHTML();const L2=document.getElementById("convLista");if(L2&&S.dc.conv){L2.innerHTML=convListaHTML();ligaConvItens(L2)}const e2=document.getElementById("c3Etapas");if(e2&&S.crmChat)e2.outerHTML=c3Etapas(S.crmChat)}}).catch(()=>{})}
 function c3Chip(c){if(c.grupo)return"";const f=S.iaFases[String(c.id)];if(!f||!f.fase)return"";const cor=C3_COR[f.fase]||"#929299";return`<span class="c3chip" style="color:${cor};border-color:${cor}55;background:${cor}18">${esc(f.nome||f.fase)}</span>`}
 function c3StatsHTML(){const s=S.c3Stats;const b=(n,t,c)=>`<div class="c3st"><b style="color:${c}">${n==null?"…":Number(n).toLocaleString("pt-BR")}</b><small>${t}</small></div>`;return`<div id="c3Stats" class="c3stats" title="Conversas dos últimos 30 dias lidas pela IA">${b(s&&s.conversao,"Conversão","#60A5FA")}${b(s&&s.aberta,"Abertas","#22C55E")}${b(s&&s.perdida,"Perdidas","#EF4444")}</div>`}
 // etapas do funil em cima da conversa (como na foto)
-function c3Etapas(C){const s=(S.iaSug||{})[C.id]||{},f=s.fase||((S.iaFases||{})[String(C.id)]||{}).fase||"";if(/^[gw]:/.test(String(C.id)))return'<div id="c3Etapas"></div>';
+function c3Etapas(C){const s=(S.iaSug||{})[C.id]||{},f=s.fase||((S.iaFases||{})[String(C.id)]||{}).fase||"";if(/^g:/.test(String(C.id)))return'<div id="c3Etapas"></div>';
  const i=C3_ETAPAS.findIndex(e=>e[1].includes(f)),perd=f==="perdido";
  return`<div id="c3Etapas" class="c3etapas">${C3_ETAPAS.map((e,k)=>{const feito=i>=0&&k<i,atual=k===i;return`<div class="c3et${feito?" ok":""}${atual?" on":""}"><span class="c3bol">${feito?"✓":atual?"●":""}</span><small>${e[0]}</small></div>`}).join('<span class="c3lin"></span>')}${perd?'<span class="c3perd">✕ Perdido</span>':""}</div>`}
 // barra em cima do campo: janela de 24 h do WhatsApp + Template (respostas prontas da IA e exemplos da loja)

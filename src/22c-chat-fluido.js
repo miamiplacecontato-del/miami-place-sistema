@@ -33,7 +33,7 @@ function marcaVisto(id){id=String(id||"");if(!id)return;const ch=S.dc&&S.dc.chat
 // COPILOTO AO VIVO: cada mensagem nova do cliente (com a conversa aberta) → a IA relê na hora (espera 6 s para juntar
 // mensagens em sequência). A resposta nova entra no 📋 Template (com ✨) e já vem escrita na caixa se ela estiver vazia.
 S.iaAuto={};
-function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^[gw]:/.test(String(C.id)))return;const u=ch.msgs[ch.msgs.length-1];if(!u.received)return;
+function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;const u=ch.msgs[ch.msgs.length-1];if(!u.received)return;
   const id=String(C.id),q=u.createdAt;const sug=(S.iaSug||{})[C.id];
   if(sug&&sug.analisado_em&&Date.parse(sug.analisado_em)>=Date.parse(q))return; // já é a resposta para essa mensagem
   if(S.iaAuto[id]&&S.iaAuto[id].q===q)return;clearTimeout((S.iaAuto[id]||{}).tm);

@@ -197,6 +197,25 @@ function vendedor(cv, F, pipeIds) {
   return { atendente: v || "Sem vendedor definido", funil: ps.join(", ") };
 }
 
+// ---------- WhatsApp próprio da DIANA (WAHA → Supabase wa_mensagens): conversas "w:<chat>" ----------
+const W_TIPO = { audio: "AUDIO", imagem: "IMAGE", figurinha: "STICKER", video: "VIDEO", arquivo: "DOCUMENT" };
+async function msgsW(id, take = 250) {
+  const chat = String(id).replace(/^w:/, ""), k = await pg();
+  try { return (await k.query("select id, texto, tipo, de_mim, midia_url, midia_tipo, midia_nome, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit $2", [chat, take])).rows.reverse()
+    .map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: r.texto || "", received: !r.de_mim, isInternal: false,
+      attachments: r.midia_url ? [{ type: W_TIPO[r.tipo] || "DOCUMENT", mimeType: r.midia_tipo || "", url: r.midia_url, fileName: r.midia_nome || "" }] : [] })); }
+  finally { await k.end().catch(() => {}); }
+}
+async function listaW(dias, lim = 300) {
+  const k = await pg();
+  try { return (await k.query(`with u as (select distinct on (chat) chat, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em > now() - ($1 || ' days')::interval order by chat, criado_em desc),
+      n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
+      t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc)
+      select u.chat, u.criado_em, n.contato, t.telefone from u left join n using (chat) left join t using (chat) order by u.criado_em desc limit $2`, [String(dias), lim])).rows
+    .map(r => ({ id: "w:" + r.chat, nome: r.contato || "", tel: String(r.telefone || "").replace(/\D/g, ""), ult: new Date(r.criado_em).toISOString(), attendants: [], contact: { externalInfo: { pipelineIds: [] } } })); }
+  catch (_) { return []; } finally { await k.end().catch(() => {}); }
+}
+
 // ---------- lista das conversas com movimento no período (DataCrazy), guardada 10 min ----------
 async function listaConvs(db, dias) {
   const ck = "lista:" + dias, raw = db ? await db.hget("analise:cache", ck).catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
@@ -254,7 +273,7 @@ const Q_AUTO = /bem-?vind|como (vc|voc[eê]) se chama|um consultor entrar|qual (
 async function analisaUma(db, cv, F, o = {}) {
   const k = await pg();
   try {
-    const jr = await dc.dcGet("/conversations/" + encodeURIComponent(cv.id) + "/messages?take=250"), RAW = (jr && (jr.messages || jr.data)) || (Array.isArray(jr) ? jr : []);
+    const jr = String(cv.id).startsWith("w:") ? { data: await msgsW(cv.id) } : await dc.dcGet("/conversations/" + encodeURIComponent(cv.id) + "/messages?take=250"), RAW = (jr && (jr.messages || jr.data)) || (Array.isArray(jr) ? jr : []);
     const pipeIds = ((RAW.find(m => m.contact && m.contact.externalInfo && (m.contact.externalInfo.pipelineIds || []).length) || {}).contact || { externalInfo: {} }).externalInfo.pipelineIds || [];
     const M = RAW.filter(m => !m.deleted).map(m => ({ id: m.id, createdAt: m.createdAt, body: m.body || "", received: !!m.received, isInternal: !!m.isInternal, attachments: (m.attachments || []).map(a => ({ type: a.type, mimeType: a.mimeType, url: a.url, fileName: a.fileName })) })).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     // guarda o histórico (abrir a conversa fica instantâneo)
@@ -418,11 +437,13 @@ const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_P
 
 // ---------- aquece: analisa as conversas novas/alteradas aos poucos ----------
 async function aquece(db, o = {}) {
-  const ate = Date.now() + (o.maxMs || 50000), dias = o.dias || 90, L = await listaConvs(db, dias), F = await funis(db);
+  const ate = Date.now() + (o.maxMs || 50000), dias = o.dias || 90, L = await listaConvs(db, dias).catch(() => []), F = await funis(db).catch(() => []);
   // COPILOTO AO VIVO: a lista completa fica guardada 10 min; a 1ª página (as 50 conversas mais recentes) é lida na hora, a cada volta do relógio
   try { const P = ((await dc.dcGet("/conversations?take=50&skip=0")) || {}).data || [], pos = new Map(L.map((c, i) => [c.id, i]));
     for (const x of P) { if (x.isGroup) continue; const c = { id: x.id, nome: x.name || (x.contact && x.contact.name) || "", tel: String((x.contact && (x.contact.contactId || x.contact.phoneNumber)) || "").replace(/\D/g, ""), ult: x.lastMessageDate, attendants: (x.attendants || []).map(a => ({ name: a.name })), contact: { externalInfo: { pipelineIds: ((x.contact && x.contact.externalInfo) || {}).pipelineIds || [] } } };
       if (pos.has(c.id)) L[pos.get(c.id)] = c; else L.unshift(c); } } catch (_) {}
+  // + conversas do WhatsApp próprio (WAHA), mesma regra do Copiloto ao vivo
+  { const W = await listaW(dias); if (W.length) { L.push(...W); L.sort((a, b) => Date.parse(b.ult) - Date.parse(a.ult)); } }
   const k = await pg(); let R; try { R = Object.fromEntries((await k.query("select conv_id, ultima_msg, analisado_em, erro, coalesce((dados->>'v')::int, 1) v, coalesce((dados->>'vazio')::boolean, false) vazio from public.conv_analise where conv_id = any($1)", [L.map(c => c.id)])).rows.map(r => [r.conv_id, r])); } finally { await k.end().catch(() => {}); }
   // conversa com mensagem nas últimas 3 h é refeita 3 min depois da última análise (ao vivo); as outras, 30 min
   const espera = c => Date.now() - Date.parse(c.ult) < 3 * 36e5 ? 3 * 60000 : 30 * 60000;
@@ -500,15 +521,15 @@ async function detalhe(db, id) {
   try {
     const a = (await k.query("select * from public.conv_analise where conv_id=$1", [id])).rows[0] || null;
     let M = [];
-    try { M = (await dc.mensagens(id, 250)).filter(m => !m.deleted).sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt)); } catch (_) {
+    try { M = (String(id).startsWith("w:") ? await msgsW(id) : await dc.mensagens(id, 250)).filter(m => !m.deleted).sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt)); } catch (_) {
       if (a && a.tel) M = (await k.query("select id, criado_em as \"createdAt\", cliente as received, interna as \"isInternal\", texto as body, anexos as attachments from public.conv_hist where right(tel,8)=$1 order by criado_em", [String(a.tel).slice(-8)])).rows; }
     const urls = M.flatMap(m => (m.attachments || []).filter(ehAudio).map(x => x.url)).filter(Boolean);
     const T = urls.length ? Object.fromEntries((await k.query("select url, texto from public.conv_audio where url = any($1)", [urls])).rows.map(r => [r.url, r.texto])) : {};
     return { analise: a, nomes: { ERROS, RESULTADOS, OBJECOES, FASES: FASE_NOME }, mensagens: M.map(m => ({ em: m.createdAt, cliente: !!m.received, interna: !!m.isInternal, texto: m.body || "", anexos: (m.attachments || []).map(x => ({ ...x, audio: ehAudio(x), transcricao: T[x.url] || "" })) })) };
   } finally { await k.end().catch(() => {}); }
 }
-async function refaz(db, id, o = {}) { const L = await listaConvs(db, 120).catch(() => []), c = L.find(x => x.id === id) || (o.c ? { id, nome: o.c.nome || "", tel: String(o.c.tel || "").replace(/D/g, ""), ult: new Date().toISOString(), attendants: [], contact: { externalInfo: { pipelineIds: [] } } } : null); if (!c) throw new Error("Conversa não está na lista dos últimos 120 dias"); const F = await funis(db); const V = await vendasDe([c.tel], new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), hojeBR()); return analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [] }); }
+async function refaz(db, id, o = {}) { const L = String(id).startsWith("w:") ? await listaW(120, 2000) : await listaConvs(db, 120).catch(() => []), c = L.find(x => x.id === id) || (o.c ? { id, nome: o.c.nome || "", tel: String(o.c.tel || "").replace(/\D/g, ""), ult: new Date().toISOString(), attendants: [], contact: { externalInfo: { pipelineIds: [] } } } : null); if (!c) throw new Error("Conversa não está na lista dos últimos 120 dias"); const F = await funis(db).catch(() => []); const V = await vendasDe([c.tel], new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), hojeBR()); return analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [] }); }
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 
-module.exports = { fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
