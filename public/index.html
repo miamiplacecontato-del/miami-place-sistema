@@ -7655,7 +7655,7 @@ async function dcConv(fresh){dcOrigens();if(S.dc._conv)return;S.dc._conv=true;co
 // só quem espera resposta (tela Equipe)
 async function dcEspera(){if(S.dc._esp)return;S.dc._esp=true;try{const r=await dcDireto("op=convs&take=60&status=waiting");S.dc.esp=r.data||[]}catch(e){dcErro(e)}S.dc._esp=false;render()}
 function convItem(c){const min=Math.round((Date.now()-Date.parse(c.lastMessageDate))/60000),t=min<60?min+" min":min<1440?Math.round(min/60)+" h":Math.round(min/1440)+" d";
-  const nome=(c.grupo?"👥 ":"")+(c.contactName||c.name||fone(c.contactId)),quem=c.grupo?"Grupo do WhatsApp":c.diana?"WhatsApp 99794-8428":(c.attendants||[]).map(a=>a.name).filter(Boolean).join(", "),nl=c.grupo?0:(S.dc.naoLidas||{})[c.id]??(c.waiting||c.lastFromClient&&c.waiting!==false?1:0);
+  const nome=(c.grupo?"👥 ":"")+(c.contactName||c.name||fone(c.contactId)),quem=c.grupo?"Grupo do WhatsApp":c.diana?"WhatsApp 99794-8428":(c.attendants||[]).map(a=>a.name).filter(Boolean).join(", "),nl=c.grupo||(typeof convVisto==="function"&&convVisto(c))?0:(S.dc.naoLidas||{})[c.id]??(c.waiting||c.lastFromClient&&c.waiting!==false?1:0);
   return`<button class="convitem" data-chat="${esc(c.id)}" data-lead="${esc(c.leadId||"")}" data-tel="${esc(c.contactId||"")}" data-nome="${esc(nome)}" data-quem="${esc(quem)}" data-foto="${esc(c.foto||"")}">${avatar(nome,c.foto,"sm")}
    <span class="convtx"><span class="convl1"><b>${esc(nome)}</b><small class="${nl?"c-good":"muted"}">${horaCurta(c.lastMessageDate)}</small></span>
    <span class="convl2"><span class="crmprev">${c.lastFromClient?"":"✓ "}${esc(String(c.lastMessageBody||"🎤 áudio / anexo").slice(0,90))}</span>${nl?`<span class="wabadge">${nl}</span>`:""}</span>
@@ -7758,7 +7758,7 @@ const tempoTxt=min=>min<60?min+" min":min<1440?Math.round(min/60)+" h":Math.roun
 function convLinha(c){const quem=c.atend.map(k=>({paulo:"Paulo",lia:"Lívia",luiz:"Luiz",sem:"sem atendente"})[k]).join(", ");
   return`<button class="convitem" data-chat="${esc(c.id)}" data-lead="${esc(c.leadId||"")}" data-tel="${esc(c.tel||"")}" data-nome="${esc(c.nome)}" data-quem="${esc(quem)}" data-foto="${esc(c.foto||"")}">${avatar(c.nome,c.foto,"sm")}
    <span class="convtx"><span class="convl1"><b>${esc(c.nome)}</b><small class="${c.naoLidas?"c-good":"muted"}">${horaCurta(c.ultimaEm)}</small></span>
-   <span class="convl2"><span class="crmprev">${c.ultimaDe==="loja"?"✓ ":""}${esc(c.ultima||"")}</span>${c.naoLidas?`<span class="wabadge">${c.naoLidas}</span>`:""}</span>
+   <span class="convl2"><span class="crmprev">${c.ultimaDe==="loja"?"✓ ":""}${esc(c.ultima||"")}</span>${c.naoLidas&&!(typeof convVisto==="function"&&convVisto(c))?`<span class="wabadge">${c.naoLidas}</span>`:""}</span>
    <span class="convtags">${c.env?`<span class="chip ${c.respondeu?"c-good":"c-mut"}">${c.respondeu?"respondeu":"sem resposta"}</span>`:`<span class="chip">cliente chamou</span>`}${c.alertas.map(t=>`<span class="chip c-bad">${esc(t)}</span>`).join("")}</span></span></button>`}
 function crmHoje(){const H=S.dc.hoje;if(!H){dcHoje();return S.dc.hojeErr?`<div class="alert warn"><span class="ic">!</span><div><b>Conversas indisponíveis agora</b>${esc(S.dc.hojeErr)}</div></div>`:loadingCard("Lendo as conversas de hoje…")}
   const T=H.tot,taxa=T.chamou?T.responderam/T.chamou:NaN,maxH=Math.max(1,...H.horas.map(h=>Math.max(h.env,h.rec))),agoraH=+new Date().toLocaleString("en-US",{timeZone:TZ,hour:"numeric",hour12:false})%24;
@@ -7909,7 +7909,7 @@ const IA_TEMP={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"},IA_RISCO={alto:"
 const IA_INT={comprar:"Quer comprar",comparando:"Comparando lojas/modelos",pesquisando:"Só pesquisando",duvida:"Tirando dúvida",pos_venda:"Pós-venda",nao_era_venda:"Não é venda"};
 const IA_URG={hoje:"Hoje",esta_semana:"Esta semana",este_mes:"Este mês",mais_para_frente:"Mais para frente",nao_sabe:"Não disse"};
 const iaLargo=()=>matchMedia("(min-width:1200px)").matches;
-function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{const ant=JSON.stringify(S.iaSug[C.id]||null);S.iaSug[C.id]=j||{tem:false};try{if(S.crmChat&&S.crmChat.id===C.id)preResposta(C,S.dc.chat)}catch(_){}
+function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{const ant=JSON.stringify(S.iaSug[C.id]||null);S.iaSug[C.id]=iaComNome(j||{tem:false});try{if(S.crmChat&&S.crmChat.id===C.id)preResposta(C,S.dc.chat)}catch(_){}
  if(S.crmChat&&S.crmChat.id===C.id&&(!quieto||ant!==JSON.stringify(S.iaSug[C.id]))){const r3=c3Ativo()&&document.querySelector(".c3r");if(r3){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y;const e2=document.getElementById("c3Etapas");if(e2)e2.outerHTML=c3Etapas(C);return}const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C)}})}
 const iaChip=(t,c)=>t?`<span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55">${esc(t)}</span>`:"";
 const iaHa=d=>{if(!d)return"";const m=Math.round((Date.now()-Date.parse(d))/6e4);return m<1?"agora":m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" d"};
@@ -7925,6 +7925,7 @@ function iaSugHTML(C){if(!C||/^[gw]:/.test(String(C.id)))return"";const s=S.iaSu
  const corpo=aberto?[
   s.mensagem?sec("Resposta recomendada",(s.objetivo?`<div style="color:#A1A1AA;font-size:.74rem">Objetivo: ${esc(s.objetivo)}</div>`:"")+resp(s.mensagem,0)):"",
   (s.alternativas||[]).length?`<details style="margin-top:6px"><summary style="cursor:pointer;color:#A1A1AA;font-size:.76rem">Outras opções (${s.alternativas.length})</summary>${s.alternativas.map((a,i)=>resp(a,i+1)).join("")}</details>`:"",
+  s.midia&&s.midiaRoteiro?sec("Mande também",`<div style="background:#1A1410;border:1px solid #5A3A1E;border-radius:10px;padding:8px 10px;color:#FCD9B0"><b>${{video:"📹 Vídeo de 30 s",audio:"🎤 Áudio curto",foto:"📸 Foto real",prova_social:"⭐ Prova social"}[s.midia]||"📎 Mídia"}</b><div style="margin-top:4px;color:#E4E4E7">${esc(s.midiaRoteiro)}</div></div>`):"",
   s.acao?sec("Próxima ação",`<b style="color:#E4E4E7">${esc(s.acao)}</b>${s.acaoMotivo?`<div style="color:#A1A1AA;margin-top:2px">Por quê: ${esc(s.acaoMotivo)}</div>`:""}`):"",
   sec("Diagnóstico",`<div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;color:#D4D4D8">${[["Intenção",IA_INT[s.intencao]],["Urgência",IA_URG[s.urgencia]],["Objeção",s.objecao],["Interesse",[s.iphone,s.valor?"R$ "+Number(s.valor).toLocaleString("pt-BR"):""].filter(Boolean).join(" · ")],["Estoque",{tem:"Temos",nao_tem:"Não temos (encomenda)",parecido:"Temos parecido"}[s.estoque]]].filter(x=>x[1]).map(x=>`<span style="color:#7A7A82">${x[0]}</span><span>${esc(x[1])}</span>`).join("")}</div>${s.riscoMotivo?`<div style="margin-top:6px;color:${IA_RISCO[s.risco]||"#A1A1AA"}">⚠ ${esc(s.riscoMotivo)}</div>`:""}`),
   s.conselho?sec("Conselho",`<div style="color:#D4D4D8">${esc(s.conselho)}</div>`):"",
@@ -8109,12 +8110,20 @@ function prTexto(C,msgs){
   const cli=prNomeCli(C,msgs);
   const eu=prPrimeiro(S.nome)||"Paulo";
   let quer=prCampo(tudo,"Procuro")||prCampo(tudo,"Modelo")||"";
-  const mod=(quer+" "+tudo).match(/iphone\s*\d{1,2}\s*(?:pro\s*max|pro|plus|max|mini|e)?/i);
-  const especifico=mod&&/\d/.test(mod[0])?mod[0].replace(/\s+/g," ").replace(/iphone/i,"iPhone").replace(/\b(pro|max|plus|mini)\b/gi,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).trim():"";
-  const ola=(cli?cli+", prazer! ":"Olá, prazer! ")+"Meu nome é "+eu+" 😊 ";
-  const acao=anterior?"Vou dar continuidade no seu atendimento.":"Vou dar início no seu atendimento.";
-  const fim=especifico?" Vi que você tem interesse no "+especifico+", já vou te mandar as opções que tenho aqui na loja! Tem preferência de cor ou armazenamento?":" Vou te apresentar todos os iPhones da loja. Me fala qual modelo específico você tem interesse que eu te mando aqui!";
-  return ola+acao+fim}
+  // "iPhone 15 Pro Max", ou só "o 17 pro" / "15 pro max" (número seguido de pro/plus/max/mini)
+  const mod=(quer+" "+tudo).match(/iphone\s*\d{1,2}\s*(?:pro\s*max|pro|plus|max|mini|e\b)?|\b1[1-9]\s*(?:pro\s*max|pro|plus|max|mini)\b/i);
+  const especifico=mod&&/\d/.test(mod[0])?mod[0].replace(/\s+/g," ").replace(/^(\d)/,"iPhone $1").replace(/iphone/i,"iPhone").replace(/\b(pro|max|plus|mini)\b/gi,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).trim():"";
+  // MÉTODO: apresentação + UMA pergunta de diagnóstico (nunca catálogo/preço na 1ª mensagem). Texto varia por conversa (não parece robô).
+  const v=[...String(C.id||"")].reduce((a,c)=>a+c.charCodeAt(0),0)%3,txt2=prSemAc(tudo);
+  const cond=/lacrad/.test(txt2)?"lacrado":/semi ?nov|usad/.test(txt2)?"seminovo":"";
+  const temTroca=/entrada|troca|meu (iphone|aparelho|celular)/.test(txt2)&&!/nao (tenho|vou dar)|sem (troca|entrada)/.test(txt2);
+  const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é o "+eu+", da Miami Place 😊",(cli?"Oi "+cli+", tudo bem? ":"Oi, tudo bem? ")+"Sou o "+eu+", especialista aqui da Miami Place 😊",(cli?"Fala, "+cli+"! ":"Olá! ")+"Prazer, sou o "+eu+" da Miami Place 😊"][v];
+  const acao=anterior?" Vou dar continuidade no seu atendimento por aqui.":[" Vou te ajudar a escolher o iPhone certo pra você."," Vou cuidar do seu atendimento e te ajudar a achar o melhor iPhone pra você."," Vou dar início no seu atendimento."][v];
+  const perg=especifico&&!cond?" Vi que você tem interesse no "+especifico+": você procura ele lacrado ou seminovo?"
+   :especifico&&cond?" Vi que você procura o "+especifico+" "+cond+". Tem algum aparelho pra dar como parte do pagamento?"
+   :temTroca?" Me conta: qual modelo você tem em mente? E qual é o seu aparelho atual, pra eu já ver a avaliação?"
+   :[" Me conta: você procura lacrado ou seminovo, e já tem algum modelo em mente?"," Pra eu te mostrar as melhores opções: você procura lacrado ou seminovo? Tem algum modelo em mente?"," Me fala: qual modelo você tem em mente, e procura lacrado ou seminovo?"][v];
+  return ola+acao+perg}
 // TROCA DE ATENDENTE: a conversa vinha com outro vendedor (mensagens assinadas "*Luiz GDS:*") e quem está logado ainda não
 // falou com esse cliente → começa se apresentando ("…meu nome é Paulo, vou dar continuidade no seu atendimento") + a resposta do Copiloto.
 const prSemAc=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
@@ -8141,6 +8150,9 @@ function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemA
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
 document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="chatMsg")delete e.target.dataset.pre},true);
+// a IA escreve {VENDEDOR} onde entra o nome de quem atende → troca pelo primeiro nome de quem está logado
+function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||""));
+  return{...j,mensagem:tr(j.mensagem),alternativas:(j.alternativas||[]).map(tr),midiaRoteiro:tr(j.midiaRoteiro)}}
 
 // TROCA DE CONTATO FLUIDA: cada conversa aberta fica guardada na memória (S.msgCache) — ao voltar nela abre na hora,
 // sem "Abrindo a conversa…", e atualiza por trás. Passar o mouse num contato já adianta o download das mensagens.
@@ -8163,6 +8175,17 @@ function chatFim(id){const cb=document.getElementById("chatBox");if(!cb||!S.crmC
   const id=it.dataset.chat;if(!id||S.msgCache[id]||busca.has(id)||/^g:/.test(id))return;
   tm=setTimeout(async()=>{const ag=Date.now();ult=ult.filter(t=>ag-t<60000);if(ult.length>=10)return;ult.push(ag);busca.add(id);
    try{const m=await dcDireto(id.startsWith("w:")?"op=wmsgs&chat="+encodeURIComponent(id):"op=msgs&id="+encodeURIComponent(id));if(Array.isArray(m)&&!S.msgCache[id])S.msgCache[id]=m.slice().reverse()}catch(_){}busca.delete(id)},250)},{passive:true})}
+// BOLINHA DE NÃO LIDAS: abriu a conversa e viu a última mensagem → a bolinha some (fica guardado neste aparelho).
+// Chegou mensagem nova depois disso → a bolinha volta.
+S.vistos=(()=>{try{return JSON.parse(localStorage.getItem("gs_vistos")||"{}")}catch(_){return{}}})();
+function convVisto(c){const id=String(c&&c.id||""),v=S.vistos[id];if(!v)return false;const u=Date.parse(c.lastMessageDate||c.ultimaEm||c.ult||0);return !u||v>=u}
+function marcaVisto(id){id=String(id||"");if(!id)return;const ch=S.dc&&S.dc.chat,M=ch&&ch.id===id&&ch.msgs||[],u=M.length?Date.parse(M[M.length-1].createdAt):Date.now();
+  const novo=Math.max(u,Date.now()-5000);if((S.vistos[id]||0)>=novo)return;S.vistos[id]=novo;
+  try{const ks=Object.keys(S.vistos);if(ks.length>800)ks.sort((a,b)=>S.vistos[a]-S.vistos[b]).slice(0,200).forEach(k=>delete S.vistos[k]);localStorage.setItem("gs_vistos",JSON.stringify(S.vistos))}catch(_){}
+  if(S.dc&&S.dc.naoLidas&&S.dc.naoLidas[id])S.dc.naoLidas[id]=0;
+  document.querySelectorAll('.convitem[data-chat="'+id.replace(/"/g,"")+'"] .wabadge').forEach(b=>b.remove())}
+{const _cp=chatPinta;chatPinta=function(){const r=_cp.apply(this,arguments);if(r&&S.crmChat&&!document.hidden)marcaVisto(S.crmChat.id);return r}}
+{const _ab=abreChat;abreChat=function(C){const r=_ab.apply(this,arguments);if(C&&C.id)setTimeout(()=>marcaVisto(C.id),300);return r}}
 
 // 💲 TABELA DE PREÇOS (Conversas): a mesma tabela que a IA usa para responder. O gerente edita aqui e salva —
 // a IA passa a usar os valores novos em até 1 minuto. O vendedor só vê (serve de consulta rápida durante o atendimento).

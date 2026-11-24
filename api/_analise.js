@@ -32,7 +32,7 @@ const ACOES = { perguntar_necessidade: "Perguntar o que o cliente precisa", mand
   pedir_fechamento: "Pedir o fechamento", acompanhar_depois: "Chamar de novo depois", responder_duvida: "Responder a dúvida do cliente", nada: "Nada agora" };
 const SCHEMA = { type: "object", additionalProperties: false, required: ["resumo", "vendedor_na_conversa", "resultado", "objecao_principal", "objecao_trecho", "so_orcamento", "produto", "valor_citado", "temperatura", "objecoes", "nota_atendimento", "erros", "acertos", "proximo_passo",
     "mensagem_sugerida", "fase", "pos_venda", "compra_futura", "compra_futura_quando", "retomar_em_dias", "iphone_procurado", "memoria_procurada", "condicao_procurada", "troca", "troca_aparelho", "valor_negociado", "nome_cliente", "estoque",
-    "intencao", "urgencia", "risco_perda", "risco_motivo", "chance_fechar", "objetivo_mensagem", "proxima_acao", "proxima_acao_motivo", "dica_playbook", "respostas_alternativas"],
+    "intencao", "urgencia", "risco_perda", "risco_motivo", "chance_fechar", "objetivo_mensagem", "proxima_acao", "proxima_acao_motivo", "dica_playbook", "respostas_alternativas", "midia_tipo", "midia_roteiro"],
   properties: {
     intencao: { type: "string", enum: ["comprar", "comparando", "pesquisando", "duvida", "pos_venda", "nao_era_venda"], description: "o que o cliente quer AGORA, olhando a conversa inteira (não só a última mensagem)" },
     urgencia: { type: "string", enum: ["hoje", "esta_semana", "este_mes", "mais_para_frente", "nao_sabe"] },
@@ -42,6 +42,8 @@ const SCHEMA = { type: "object", additionalProperties: false, required: ["resumo
     objetivo_mensagem: { type: "string", description: "o objetivo da PRÓXIMA mensagem da loja (ex.: 'descobrir a cor e a memória', 'isolar a objeção de preço', 'levar para o fechamento')" },
     proxima_acao: { type: "string", enum: Object.keys(ACOES), description: "a melhor próxima ação do vendedor, além de responder" },
     proxima_acao_motivo: { type: "string", description: "por que essa ação, ligada ao que o cliente disse" },
+    midia_tipo: { type: "string", enum: ["video", "audio", "foto", "prova_social", "nenhuma"], description: "além do texto, qual MÍDIA o vendedor deve mandar agora pelo Método Vendedor de Elite: video = vídeo de ~30 s com o aparelho real na mão falando o nome do cliente (diferencial antes do preço); audio = áudio curto de segurança (garantia, nota fiscal, IMEI, loja física); foto = foto real do aparelho/estado; prova_social = foto/vídeo de cliente retirando o mesmo modelo ou print de avaliação do Google; nenhuma = só texto basta agora" },
+    midia_roteiro: { type: "string", description: "se midia_tipo não é nenhuma: o que gravar/mandar, em 1-3 frases práticas e personalizadas (modelo, cor e memória que o cliente quer, o nome dele, o que falar). Ex.: \"Grave 30 s com o 17 Pro 256GB azul na mão: 'Fala, William! Separei esse aqui pra você...' mostre tela, câmeras e a caixa lacrada.\" Vazio se nenhuma." },
     dica_playbook: { type: "string", description: "a técnica da BASE DE CONHECIMENTO DA LOJA que se aplica aqui, explicada em 1-2 frases e terminando com (nome da nota). Vazio se nenhuma se aplica" },
     respostas_alternativas: { type: "array", items: { type: "string" }, description: "mais 2 opções de mensagem pronta, com abordagens diferentes da mensagem_sugerida (vazio se não é para mandar nada)" },
     resumo: { type: "string", description: "2 a 3 frases: o que o cliente queria, o que a loja fez e como terminou" },
@@ -93,6 +95,7 @@ Regras:
 - PREÇO (regra dura — preço errado queima a loja): a mensagem pronta só pode citar um valor em R$ da TABELA OFICIAL DE PREÇOS (exatamente o mesmo modelo, memória e condição — atenção: 17 Pro ≠ 17 Pro Max) ou que a LOJA JÁ ESCREVEU nesta conversa. À vista = o preço cheio; cartão = 12x sem juros da tabela. O ESTOQUE serve só para saber se tem ou não tem o aparelho — ele NÃO traz preço. Com aparelho na troca, o valor final depende da avaliação: não calcule desconto da troca, diga que avalia o aparelho dele e passa o valor. Se o cliente pediu um valor que a loja ainda não passou (ex.: "sem a troca", outra memória, à vista), NÃO calcule nem estime: a mensagem confirma o que ele quer e diz que já manda o valor certinho (ex.: "William, sem o 15 de entrada, né? Já te passo o valor à vista certinho! Prefere pagar no PIX ou no cartão?"). Em proximo_passo avise o vendedor que precisa mandar esse valor. Nunca invente desconto, parcela ou preço.
 - MÉTODO DA LOJA: toda mensagem_sugerida e respostas_alternativas seguem o MÉTODO VENDEDOR DE ELITE abaixo (etapa certa, sem pular: conexão → diagnóstico → diferencial → oferta; preço só depois do diferencial; termina SEMPRE com pergunta; objeção se investiga, nunca desconto na hora; gatilho só se for verdadeiro). Em dica_playbook, quando usar o método, cite a regra (ex.: "Método Elite · 3 perguntas do diagnóstico").
 - NOME DO CLIENTE: descubra o primeiro nome (o nome do contato, um "Nome:" de formulário, "meu nome é…", ou o cliente respondendo só o nome — ex.: a loja perguntou e ele mandou "William"). Coloque em nome_cliente e USE o primeiro nome na maioria das mensagens sugeridas e alternativas (ex.: "Fala, William!", "William, sem o 15 de entrada…"). Nunca "meu amigo", "amigo", "querido" quando o nome é conhecido. Se o nome não aparece em lugar nenhum (o contato é só um número), não invente.
+- NOME DO VENDEDOR: quando a mensagem apresentar quem está atendendo, escreva exatamente {VENDEDOR} no lugar do nome (o sistema troca pelo nome de quem vai mandar). Ex.: "Fala, Maria! Aqui é o {VENDEDOR}, da Miami Place 😊". NUNCA escreva "o consultor", "a equipe", "um especialista" sem nome. Se a loja já se apresentou antes nesta conversa, não precisa se apresentar de novo.
 - Escreva em português do Brasil, direto e curto, como uma pessoa no WhatsApp (sem cara de robô).
 
 ${require("./_metodo_elite")}`;
@@ -348,6 +351,8 @@ const VEND_APELIDO = { "Lívia": ["LIA", "LIVIA"], "Luiz": ["LUIZ"], "Paulo": ["
 // ⏰ cliente não respondeu há 20+ min a última mensagem da loja → avisa o vendedor com a reativação pronta (uma vez por mensagem)
 // valores em reais citados num texto, normalizados em centavos ("R$ 10.199", "10199,00", "12x de R$ 566,66" → 1019900, 56666)
 function valoresDe(s) { const out = []; for (const m of String(s || "").matchAll(/R\$\s*([\d.]+(?:,\d{1,2})?)|(?:\d{1,2}x\s*(?:de\s*)?)([\d.]+,\d{2})/gi)) { const n = (m[1] || m[2] || "").replace(/\./g, "").replace(",", "."); const v = Math.round(parseFloat(n) * 100); if (v > 0) out.push(v); } return out; }
+// {VENDEDOR} no aviso do celular vira o primeiro nome do atendente da conversa
+const comVend = (t, b) => String(t || "").replace(/\{\s*VENDEDOR\s*\}/gi, String((b && b.atendente) || "").split(/[ ,]/)[0] || "Paulo");
 async function alertaReativa(db, b, d, u) {
   if (!u || u.received || u.isInternal || Q_AUTO.test(u.body || "") || !d.mensagem_sugerida) return null;
   if (["comprou", "pos_venda", "perdido", "nao_era_venda"].includes(d.fase)) return null;
@@ -356,7 +361,7 @@ async function alertaReativa(db, b, d, u) {
   if (!(await db.hsetnx("ia:reativa", b.conv_id + ":" + u.createdAt, String(Date.now())))) return null;
   const { inscritos } = require("./_espera"), { sendPush } = require("./_push"), subs = await inscritos(db), nomes = VEND_APELIDO[b.atendente] || [];
   let alvos = subs.filter(s => nomes.includes(s.nome)); if (!alvos.length) alvos = subs.filter(s => !s.vendedor);
-  for (const s of alvos) { try { const st = await sendPush(s.sub, { title: "⏰ Reativar · " + (d.nome_cliente || b.nome || "Cliente") + " sem responder há " + Math.round(sil / 60000) + " min", body: String(d.mensagem_sugerida).slice(0, 140), tag: "iar-" + b.conv_id, url: "/#diana" }); if (st === 404 || st === 410) await db.hdel("p:subs", s.id); } catch (_) {} }
+  for (const s of alvos) { try { const st = await sendPush(s.sub, { title: "⏰ Reativar · " + (d.nome_cliente || b.nome || "Cliente") + " sem responder há " + Math.round(sil / 60000) + " min", body: comVend(d.mensagem_sugerida, b).slice(0, 140), tag: "iar-" + b.conv_id, url: "/#diana" }); if (st === 404 || st === 410) await db.hdel("p:subs", s.id); } catch (_) {} }
   return alvos.length;
 }
 async function alertaQuente(db, b, d, clienteEsperando) {
@@ -366,7 +371,7 @@ async function alertaQuente(db, b, d, clienteEsperando) {
   if (!(await db.hsetnx("ia:alertas", b.conv_id + ":" + Math.floor(Date.now() / (6 * 36e5)), String(Date.now())))) return null;
   const { inscritos } = require("./_espera"), { sendPush } = require("./_push"), subs = await inscritos(db), nomes = VEND_APELIDO[b.atendente] || [];
   let alvos = subs.filter(s => nomes.includes(s.nome)); if (!alvos.length) alvos = subs.filter(s => !s.vendedor);
-  for (const s of alvos) { try { const st = await sendPush(s.sub, { title: "🔥 Cliente quente esperando · " + (d.nome_cliente || b.nome || "Cliente"), body: String(d.mensagem_sugerida || d.proximo_passo || "").slice(0, 140), tag: "iaq-" + b.conv_id, url: "/#diana" }); if (st === 404 || st === 410) await db.hdel("p:subs", s.id); } catch (_) {} }
+  for (const s of alvos) { try { const st = await sendPush(s.sub, { title: "🔥 Cliente quente esperando · " + (d.nome_cliente || b.nome || "Cliente"), body: comVend(d.mensagem_sugerida || d.proximo_passo, b).slice(0, 140), tag: "iaq-" + b.conv_id, url: "/#diana" }); if (st === 404 || st === 410) await db.hdel("p:subs", s.id); } catch (_) {} }
   return alvos.length;
 }
 // ---------- lista de conversas (tela de 3 colunas): etapa de cada conversa + contagem dos últimos 30 dias ----------
@@ -389,7 +394,7 @@ async function sugestao(id) {
   const k = await pg();
   try { const r = (await k.query("select conv_id, analisado_em, ultima_msg, dados from public.conv_analise where conv_id=$1", [String(id || "")])).rows[0]; if (!r || !r.dados || r.dados.vazio) return { tem: false };
     const d = r.dados; return { tem: true, analisado_em: r.analisado_em, ultima_msg: r.ultima_msg, fase: d.fase || "", faseNome: FASE_NOME[d.fase] || "", temperatura: d.temperatura || "", objecao: d.objecao_principal && d.objecao_principal !== "nenhuma" ? (OBJECOES[d.objecao_principal] || d.objecao_principal) : "",
-      conselho: d.proximo_passo || "", mensagem: d.mensagem_sugerida || "", nome: d.nome_cliente || "", iphone: d.iphone_procurado || "", valor: d.valor_negociado || 0, estoque: d.estoque || "",
+      conselho: d.proximo_passo || "", mensagem: d.mensagem_sugerida || "", nome: d.nome_cliente || "", midia: d.midia_tipo && d.midia_tipo !== "nenhuma" ? d.midia_tipo : "", midiaRoteiro: d.midia_roteiro || "", iphone: d.iphone_procurado || "", valor: d.valor_negociado || 0, estoque: d.estoque || "",
       v: d.v || 1, resumo: d.resumo || "", intencao: d.intencao || "", urgencia: d.urgencia || "", risco: d.risco_perda || "", riscoMotivo: d.risco_motivo || "", chance: d.chance_fechar == null ? null : d.chance_fechar,
       objetivo: d.objetivo_mensagem || "", acao: d.proxima_acao && d.proxima_acao !== "nada" ? (ACOES[d.proxima_acao] || d.proxima_acao) : "", acaoMotivo: d.proxima_acao_motivo || "", dica: d.dica_playbook || "", alternativas: d.respostas_alternativas || [],
       historico: (await k.query("select em, fase, temperatura, chance, risco, objecao from public.conv_diag where conv_id=$1 order by em desc limit 8", [r.conv_id]).catch(() => ({ rows: [] }))).rows.map(h => ({ em: h.em, fase: FASE_NOME[h.fase] || h.fase || "", temperatura: h.temperatura || "", chance: h.chance, risco: h.risco || "", objecao: h.objecao && h.objecao !== "nenhuma" ? (OBJECOES[h.objecao] || h.objecao) : "" })) };

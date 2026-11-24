@@ -24,12 +24,20 @@ function prTexto(C,msgs){
   const cli=prNomeCli(C,msgs);
   const eu=prPrimeiro(S.nome)||"Paulo";
   let quer=prCampo(tudo,"Procuro")||prCampo(tudo,"Modelo")||"";
-  const mod=(quer+" "+tudo).match(/iphone\s*\d{1,2}\s*(?:pro\s*max|pro|plus|max|mini|e)?/i);
-  const especifico=mod&&/\d/.test(mod[0])?mod[0].replace(/\s+/g," ").replace(/iphone/i,"iPhone").replace(/\b(pro|max|plus|mini)\b/gi,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).trim():"";
-  const ola=(cli?cli+", prazer! ":"Olá, prazer! ")+"Meu nome é "+eu+" 😊 ";
-  const acao=anterior?"Vou dar continuidade no seu atendimento.":"Vou dar início no seu atendimento.";
-  const fim=especifico?" Vi que você tem interesse no "+especifico+", já vou te mandar as opções que tenho aqui na loja! Tem preferência de cor ou armazenamento?":" Vou te apresentar todos os iPhones da loja. Me fala qual modelo específico você tem interesse que eu te mando aqui!";
-  return ola+acao+fim}
+  // "iPhone 15 Pro Max", ou só "o 17 pro" / "15 pro max" (número seguido de pro/plus/max/mini)
+  const mod=(quer+" "+tudo).match(/iphone\s*\d{1,2}\s*(?:pro\s*max|pro|plus|max|mini|e\b)?|\b1[1-9]\s*(?:pro\s*max|pro|plus|max|mini)\b/i);
+  const especifico=mod&&/\d/.test(mod[0])?mod[0].replace(/\s+/g," ").replace(/^(\d)/,"iPhone $1").replace(/iphone/i,"iPhone").replace(/\b(pro|max|plus|mini)\b/gi,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).trim():"";
+  // MÉTODO: apresentação + UMA pergunta de diagnóstico (nunca catálogo/preço na 1ª mensagem). Texto varia por conversa (não parece robô).
+  const v=[...String(C.id||"")].reduce((a,c)=>a+c.charCodeAt(0),0)%3,txt2=prSemAc(tudo);
+  const cond=/lacrad/.test(txt2)?"lacrado":/semi ?nov|usad/.test(txt2)?"seminovo":"";
+  const temTroca=/entrada|troca|meu (iphone|aparelho|celular)/.test(txt2)&&!/nao (tenho|vou dar)|sem (troca|entrada)/.test(txt2);
+  const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é o "+eu+", da Miami Place 😊",(cli?"Oi "+cli+", tudo bem? ":"Oi, tudo bem? ")+"Sou o "+eu+", especialista aqui da Miami Place 😊",(cli?"Fala, "+cli+"! ":"Olá! ")+"Prazer, sou o "+eu+" da Miami Place 😊"][v];
+  const acao=anterior?" Vou dar continuidade no seu atendimento por aqui.":[" Vou te ajudar a escolher o iPhone certo pra você."," Vou cuidar do seu atendimento e te ajudar a achar o melhor iPhone pra você."," Vou dar início no seu atendimento."][v];
+  const perg=especifico&&!cond?" Vi que você tem interesse no "+especifico+": você procura ele lacrado ou seminovo?"
+   :especifico&&cond?" Vi que você procura o "+especifico+" "+cond+". Tem algum aparelho pra dar como parte do pagamento?"
+   :temTroca?" Me conta: qual modelo você tem em mente? E qual é o seu aparelho atual, pra eu já ver a avaliação?"
+   :[" Me conta: você procura lacrado ou seminovo, e já tem algum modelo em mente?"," Pra eu te mostrar as melhores opções: você procura lacrado ou seminovo? Tem algum modelo em mente?"," Me fala: qual modelo você tem em mente, e procura lacrado ou seminovo?"][v];
+  return ola+acao+perg}
 // TROCA DE ATENDENTE: a conversa vinha com outro vendedor (mensagens assinadas "*Luiz GDS:*") e quem está logado ainda não
 // falou com esse cliente → começa se apresentando ("…meu nome é Paulo, vou dar continuidade no seu atendimento") + a resposta do Copiloto.
 const prSemAc=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
@@ -56,3 +64,6 @@ function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemA
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
 document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="chatMsg")delete e.target.dataset.pre},true);
+// a IA escreve {VENDEDOR} onde entra o nome de quem atende → troca pelo primeiro nome de quem está logado
+function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||""));
+  return{...j,mensagem:tr(j.mensagem),alternativas:(j.alternativas||[]).map(tr),midiaRoteiro:tr(j.midiaRoteiro)}}
