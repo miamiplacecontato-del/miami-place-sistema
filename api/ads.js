@@ -711,6 +711,9 @@ module.exports = async (req, res) => {
         if (b.op === "tend_temas") return send(res, 200, await T.temas(db));
         if (b.op === "tend_salva") return send(res, 200, await T.salva(String(b.id || ""), !!b.on));
         if (b.op === "tend_cfg") return send(res, 200, await T.config(db, b.tags, b.perfis));
+        if (b.op === "tend_semana") return send(res, 200, await T.semana(db, { inicio: b.inicio }));
+        if (b.op === "tend_semana_dia") return send(res, 200, await T.semanaDia(db, b));
+        if (b.op === "tend_semana_agenda") return send(res, 200, await T.semanaAgenda(db, b));
         return send(res, 400, { error: { code: "op", message: "op inválida" } }); }
       if (b.op === "analise_refaz") return send(res, 200, await require("./_analise").refaz(db, String(b.id || "")));
       if (b.op === "analise_teste_audio") return send(res, 200, await require("./_analise").testaTranscricao(String(b.url || "")));
@@ -783,6 +786,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ana_fav") { const H = (await db.hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
+    if (q.get("op") === "tend_semana") return send(res, 200, await require("./_tendencias").semanaLer(db));
     if (q.get("op") === "tend") return send(res, 200, await require("./_tendencias").lista(db, { ord: q.get("ord"), q: q.get("q"), tag: q.get("tag"), salvos: q.get("salvos") }));
     if (q.get("op") === "procurados") return send(res, 200, await require("./_analise").procurados(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));

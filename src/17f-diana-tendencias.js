@@ -63,7 +63,8 @@ function dianaTendencias(){const T=S.tend;if(!T.d&&!T.carr&&!T.erro)tdCarrega();
  const grade=T.erro?`<div style="${TDB};padding:16px;color:#F59E0B">Não carregou: ${esc(T.erro)}</div>`:!T.d?`<div style="${TDB};padding:16px;color:#8A8A92">Carregando…</div>`:L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px">${L.map(tdCard).join("")}</div>`
   :`<div style="${TDB};padding:20px;color:#8A8A92;text-align:center">${T.salvos?"Nenhum post salvo ainda.":"Ainda não há posts coletados. Toque em “🔄 Atualizar agora” para fazer a primeira coleta (leva 1-2 minutos)."}</div>`;
  const aberto=T.abre&&L.find(x=>x.id===T.abre);
- return dianaShell("tendencias",`<div class="dmeta">${cab}${tdTemas()}${filtros}${status}${grade}${aberto?tdModal(aberto):""}</div>`)}
+ if((T.aba||"radar")==="semana")return dianaShell("tendencias",`<div class="dmeta">${tdAbasTopo()}${semTela()}</div>`);
+ return dianaShell("tendencias",`<div class="dmeta">${tdAbasTopo()}${cab}${tdTemas()}${filtros}${status}${grade}${aberto?tdModal(aberto):""}</div>`)}
 document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="tendencias")return;const t=e.target.closest("[data-tdcoleta],[data-tdtemas],[data-tdanalisa],[data-tdabre],[data-tdfecha],[data-tdcopia],[data-tdcopiatema],[data-tdsalva],[data-tdsalvos],[data-tdcfg],[data-tdpais],[data-tdpessoa]");if(!t)return;e.preventDefault();const T=S.tend;
  const copia=async x=>{try{await navigator.clipboard.writeText(x);toast("✓ Copiado")}catch(_){toast("Não consegui copiar")}};
  if(t.hasAttribute("data-tdfecha")){T.abre=null;return mpVai(false)}
