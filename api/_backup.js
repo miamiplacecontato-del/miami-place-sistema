@@ -15,10 +15,17 @@ async function exporta() {
     await k.query("commit"); return out;
   } finally { await k.end(); }
 }
+// também copia o Redis (logins, automações, configurações) — antes só o Supabase entrava no backup diário
+async function exportaRedis() {
+  const db = require("./_lib").store(); if (!db || !db.todas) return null; const out = { em: new Date().toISOString(), dados: {} };
+  for (const k of await db.todas()) { const t = await db.tipo(k);
+    out.dados[k] = { tipo: t, v: t === "hash" ? await db.hgetall(k) : t === "string" ? await db.get(k) : t === "set" ? await db.smembers(k) : t === "list" ? await db.lrange(k) : null }; }
+  return out;
+}
 async function faz() {
   if (process.env.MOCK_MCP) return { pulou: "teste" };
   if (!process.env.SUPABASE_DB_URL || !process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Falta o banco ou o armazenamento (Blob) no servidor");
-  const { put, list, del } = require("@vercel/blob"), d = await exporta(), cru = Buffer.from(JSON.stringify(d)), arq = cifra(zlib.gzipSync(cru, { level: 9 }));
+  const { put, list, del } = require("@vercel/blob"), d = await exporta(); try { d.redis = await exportaRedis(); } catch (e) { d.redis = { erro: String(e.message || e) }; } const cru = Buffer.from(JSON.stringify(d)), arq = cifra(zlib.gzipSync(cru, { level: 9 }));
   const nome = PASTA + d.feito.slice(0, 19).replace(/[:T]/g, "-") + "-" + crypto.randomBytes(8).toString("hex") + ".mpbk";
   const b = await put(nome, arq, { access: "public", contentType: "application/octet-stream", addRandomSuffix: false });
   const L = (await list({ prefix: PASTA, limit: 1000 })).blobs.sort((a, c) => String(c.uploadedAt).localeCompare(String(a.uploadedAt))), velhos = L.slice(GUARDA).map(x => x.url); if (velhos.length) await del(velhos);
@@ -28,4 +35,4 @@ async function faz() {
 // abre uma cópia (para conferir ou voltar)
 async function abre(url) { const r = await fetch(url); if (!r.ok) throw new Error("Não baixei a cópia: " + r.status); return JSON.parse(zlib.gunzipSync(decifra(Buffer.from(await r.arrayBuffer()))).toString()); }
 async function lista() { const { list } = require("@vercel/blob"); return (await list({ prefix: PASTA, limit: 1000 })).blobs.sort((a, c) => String(c.uploadedAt).localeCompare(String(a.uploadedAt))).map(x => ({ em: x.uploadedAt, tamanho: x.size, url: x.url })); }
-module.exports = { faz, abre, lista, exporta, cifra, decifra };
+module.exports = { exportaRedis, faz, abre, lista, exporta, cifra, decifra };

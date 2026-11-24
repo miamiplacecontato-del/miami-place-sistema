@@ -1628,7 +1628,7 @@ async function boot(){
     loadHist();abrirDoIphone(mcp).finally(()=>atualizaAoAbrir());
     setInterval(()=>{if(document.visibilityState==="visible"){loadVendas(false,true);if(!mpEhVendApp())loadFluxo(true)}},60000);
     // venda feita no site aparece no app na hora: confere o sinal do servidor a cada 8 s e ao voltar para o app
-    setInterval(()=>{if(document.visibilityState==="visible")vendasConfere()},8000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")vendasConfere()});vendasConfere();
+    setInterval(()=>{if(document.visibilityState==="visible")vendasConfere()},30000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")vendasConfere()});vendasConfere();
     mcp.watchTool(MF,"Consultar_Estoque",{input:JSON.stringify({page:1,limit:2000})},ev=>{
       if(ev.type==="data"){S.estoque=normEstoque(parsePayload(ev.result));S.estoqueErr=null;S.estoqueAt=(ev.result.cache&&ev.result.cache.storedAt)||Date.now();}
       else{S.estoqueErr=errText(ev.error,"Mercado Fone (estoque)");}
@@ -7630,9 +7630,9 @@ function crmAoVivo(forca,lead){if(!S.mcp||S.tab!=="crm")return;if(!forca&&Date.n
   if(S.crmSub==="conversas"){dcConv(true);dcHoje()}
   if(S.crmSub==="equipe")dcEspera();
   else if(S.crmSub==="funil"&&S.crmStage)dcStage(S.crmStage,true)}
-setInterval(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},15000);
+setInterval(()=>{if(document.visibilityState==="visible")crmAoVivo(false)},30000);
 // fora do CRM: confere as conversas a cada 90 s só para a bolinha verde do ícone
-setInterval(()=>{if(document.visibilityState==="visible"&&S.mcp&&S.tab!=="crm")dcHoje()},90000);
+setInterval(()=>{if(document.visibilityState==="visible"&&S.mcp&&S.tab!=="crm")dcHoje()},180000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.mcp)return;
   loadVendas(false,true);loadFluxo(true);try{S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}crmAoVivo(true)});
 // ---------- COPILOTO no chat: a última leitura da IA sobre esta conversa (fase, temperatura, objeção) e a resposta pronta, com "Usar" que põe no campo ----------

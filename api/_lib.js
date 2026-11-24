@@ -114,8 +114,9 @@ function sessionCookie(sess) {
 
 /* ---------- banco: Upstash Redis (REST), um hash por coleção ---------- */
 function redisCfg() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  // 24/11: o banco antigo (KV_*, da integração da Vercel) estourou o limite grátis; o novo (UPSTASH_*, conta própria) tem preferência
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   return url && token ? { url: url.replace(/\/$/, ""), token } : null;
 }
 // Para testar no PC sem Redis: DEV_DB_FILE=caminho.json guarda tudo num arquivo.

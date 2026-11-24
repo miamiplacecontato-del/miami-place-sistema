@@ -107,7 +107,7 @@ async function boot(){
     loadHist();abrirDoIphone(mcp).finally(()=>atualizaAoAbrir());
     setInterval(()=>{if(document.visibilityState==="visible"){loadVendas(false,true);if(!mpEhVendApp())loadFluxo(true)}},60000);
     // venda feita no site aparece no app na hora: confere o sinal do servidor a cada 8 s e ao voltar para o app
-    setInterval(()=>{if(document.visibilityState==="visible")vendasConfere()},8000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")vendasConfere()});vendasConfere();
+    setInterval(()=>{if(document.visibilityState==="visible")vendasConfere()},30000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")vendasConfere()});vendasConfere();
     mcp.watchTool(MF,"Consultar_Estoque",{input:JSON.stringify({page:1,limit:2000})},ev=>{
       if(ev.type==="data"){S.estoque=normEstoque(parsePayload(ev.result));S.estoqueErr=null;S.estoqueAt=(ev.result.cache&&ev.result.cache.storedAt)||Date.now();}
       else{S.estoqueErr=errText(ev.error,"Mercado Fone (estoque)");}
