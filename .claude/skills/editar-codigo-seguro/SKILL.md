@@ -3,7 +3,7 @@ name: editar-codigo-seguro
 description: Use antes de alterar src/*.js ou api/*.js do gerencia-app, para não quebrar o código com escapes e sem ler arquivos gigantes.
 ---
 
-Versão: v1
+Versão: v2
 
 # Passo a passo
 1. Ache só o trecho: `grep -n "texto" src/arquivo.js | cut -c1-200` (as linhas são enormes; nunca leia public/index.html nem arquivo inteiro).
@@ -15,3 +15,4 @@ Versão: v1
 
 # Lições aprendidas
 - v1: erros que já custaram tempo: `/\D/` virou `/D/` num patch bash; script com template literal quebrou em `${tdN(...)}`; `const rr=arguments[0]` dentro de arrow quebrou o botão.
+- v2: em `node -e "..." a b` os argumentos ficam em `process.argv[1]` e `[2]` (não há nome de script) — melhor `cp` + `sed` simples. E caminho do Windows com `\` dentro de `sed` vira lixo (`C:\Users` → `C:SERS`): use `/` ou um nome curto.
