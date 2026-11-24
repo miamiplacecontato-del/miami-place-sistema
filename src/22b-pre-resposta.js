@@ -31,7 +31,7 @@ function prTexto(C,msgs){
   const v=[...String(C.id||"")].reduce((a,c)=>a+c.charCodeAt(0),0)%3,txt2=prSemAc(tudo);
   const cond=/lacrad/.test(txt2)?"lacrado":/semi ?nov|usad/.test(txt2)?"seminovo":"";
   const temTroca=/entrada|troca|meu (iphone|aparelho|celular)/.test(txt2)&&!/nao (tenho|vou dar)|sem (troca|entrada)/.test(txt2);
-  const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é o "+eu+", da Miami Place 😊",(cli?"Oi "+cli+", tudo bem? ":"Oi, tudo bem? ")+"Sou o "+eu+", especialista aqui da Miami Place 😊",(cli?"Fala, "+cli+"! ":"Olá! ")+"Prazer, sou o "+eu+" da Miami Place 😊"][v];
+  const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é o "+eu+", da Miami Place 😊",(cli?cli+", tudo bem? ":"Tudo bem? ")+"Sou o "+eu+", especialista aqui da Miami Place 😊",(cli?cli+", que bom falar com você! ":"Que bom falar com você! ")+"Sou o "+eu+" da Miami Place 😊"][v];
   const acao=anterior?" Vou dar continuidade no seu atendimento por aqui.":[" Vou te ajudar a escolher o iPhone certo pra você."," Vou cuidar do seu atendimento e te ajudar a achar o melhor iPhone pra você."," Vou dar início no seu atendimento."][v];
   const perg=especifico&&!cond?" Vi que você tem interesse no "+especifico+": você procura ele lacrado ou seminovo?"
    :especifico&&cond?" Vi que você procura o "+especifico+" "+cond+". Tem algum aparelho pra dar como parte do pagamento?"
@@ -47,7 +47,7 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
   if(!ass.length||ass.some(a=>prSemAc(a).split(/\s+/)[0]===prSemAc(eu)))return"";
   const tudo=msgs.filter(m=>m.received).map(m=>String(m.body||"")).join("\n");
   const cli=prNomeCli(C,msgs);
-  const intro=(cli?cli+", tudo bem? ":"Oi, tudo bem? ")+"Prazer, meu nome é "+eu+" 😊 Vou dar continuidade no seu atendimento por aqui!";
+  const intro=(cli?cli+", tudo bem? ":"Tudo bem? ")+"Prazer, meu nome é "+eu+" 😊 Vou dar continuidade no seu atendimento por aqui!";
   const ok=sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>=Date.parse(u.createdAt);
   const resto=ok?String(sug.mensagem).replace(/^\s*(oi+|ol[aá]|fala|opa|e a[ií]|bom dia|boa tarde|boa noite)\b[^!?.\n]*[!?.,]+\s*/i,"").replace(/^./,c=>c.toUpperCase()):"";
   return intro+(resto?"\n\n"+resto:"")}
