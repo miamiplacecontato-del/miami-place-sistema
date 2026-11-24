@@ -593,7 +593,7 @@ function c3Detalhes(C){if(!C)return`<div class="c3vazio">Escolha uma conversa pa
   <div class="c3chips">${s.faseNome?`<span class="c3chip" style="color:${cor};border-color:${cor}55;background:${cor}18">${esc(s.faseNome)}</span>`:""}${s.temperatura?`<span class="c3chip" style="color:${IA_TEMP[s.temperatura]};border-color:${IA_TEMP[s.temperatura]}55;background:${IA_TEMP[s.temperatura]}18">${s.temperatura==="quente"?"🔥 ":""}${esc(s.temperatura)}</span>`:""}</div>
   <div class="c3bts">${C.lead||tel?'<button type="button" class="ghost sm" data-crm="chatficha">↗ Página completa</button>':""}${!w&&!g?'<button type="button" class="ghost sm" data-iareler>🔄 Reler IA</button>':""}</div>
   ${s.resumo?`<div class="c3resumo"><div class="c3tit">✦ Resumo IA</div>${esc(s.resumo)}</div>`:""}
-  <div class="c3info"><div>👤 <b>${esc(C.quem||"Sem vendedor")}</b><small>vendedor</small></div><div>🟢 <b>${w?"99794-8428":g?"Grupo":"99710-7799"}</b><small>WhatsApp</small></div></div>
+  <div class="c3info"><div>👤 <b id="c3quem">${esc(quemAtende(C)||"Sem vendedor")}</b><small>vendedor</small></div><div>🟢 <b>${w?"99794-8428":g?"Grupo":"99710-7799"}</b><small>WhatsApp</small></div></div>
   ${w||g?"":iaSugHTML(C)}
   ${sec("Etapa do funil",etapa)}${sec("Linha do tempo",linha)}`}
 const C3_CSS=`<style>
