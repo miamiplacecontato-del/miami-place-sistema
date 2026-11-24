@@ -5533,7 +5533,8 @@ function tdCard(p){const a=p.analise,sc=p.score==null?null:+p.score,video=p.tipo
  const txt=a&&a.gancho?a.gancho:String(p.legenda||"").replace(/\s+/g," ").slice(0,140);
  const tags=(String(p.legenda||"").match(/#[\wÀ-ú]+/g)||[]).slice(0,3);
  return`<div style="${TDB};overflow:hidden;display:flex;flex-direction:column">
-  <div style="position:relative;aspect-ratio:4/5;background:#0c0c10">${fundo}${capa}
+  <div class="tdmid" style="position:relative;aspect-ratio:4/5;background:#0c0c10">${fundo}${capa}
+   ${p.video?`<button type="button" data-tdplay="${esc(p.id)}" aria-label="Assistir o vídeo" style="position:absolute;inset:0;margin:auto;width:58px;height:58px;border-radius:50%!important;border:0!important;background:#000a!important;color:#fff!important;font-size:1.4rem;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 0 4px;box-shadow:0 4px 18px #0008">▶</button>`:""}
    ${sc!=null?`<span style="position:absolute;top:10px;left:10px;background:#000c;color:#fff;border-radius:8px;padding:3px 8px;font-size:.76rem;font-weight:800">🔥 ${sc.toLocaleString("pt-BR")}/10</span>`:""}
    <span style="position:absolute;top:10px;right:10px;background:#000c;border-radius:8px;padding:3px 7px;font-size:.8rem" title="Instagram">${dIc("instagram","font-size:14px;color:#fff")}</span>
    <span role="button" tabindex="0" data-tdsalva="${esc(p.id)}" title="${p.salvo?"Tirar dos salvos":"Salvar na biblioteca"}" style="position:absolute;bottom:10px;right:10px;background:#000c;border-radius:8px;padding:3px 8px;cursor:pointer;color:${p.salvo?"#FFD978":"#fff"}">${p.salvo?"★":"☆"}</span></div>
@@ -5595,6 +5596,14 @@ document.addEventListener("change",e=>{if(S.dianaSub!=="tendencias"||!e.target)r
  if(e.target.matches("[data-tdord]")){T.ord=e.target.value;T.d=null;tdCarrega();mpVai(false)}
  if(e.target.matches("[data-tdtag]")){T.tag=e.target.value;T.d=null;tdCarrega();mpVai(false)}});
 document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="tdBusca"&&e.key==="Enter"){S.tend.q=e.target.value.trim();S.tend.d=null;tdCarrega();mpVai(false)}});
+// ▶ assistir o Reels dentro da DIANA (toca no próprio cartão, com som e controles; um vídeo por vez)
+document.addEventListener("click",e=>{if(!e.target.closest)return;const b=e.target.closest("[data-tdplay]");if(!b)return;e.preventDefault();e.stopPropagation();
+ const p=((S.tend.d||{}).itens||[]).find(x=>x.id===b.dataset.tdplay),box=b.closest(".tdmid");if(!p||!p.video||!box)return;
+ document.querySelectorAll(".tdmid video").forEach(v=>{v.pause()});
+ const v=document.createElement("video");v.src=p.video;v.controls=true;v.autoplay=true;v.playsInline=true;v.loop=true;v.poster=p.midia||"";v.setAttribute("referrerpolicy","no-referrer");
+ v.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:2";
+ v.onerror=()=>{v.remove();toast("O link do vídeo expirou — toque em “Atualizar agora” ou abra no Instagram")};
+ b.remove();box.appendChild(v);v.play().catch(()=>{})},true);
 
 /* ===== DIANA · Automações (estilo Sellflux): lista por categoria + canvas de blocos ligáveis, salvo no servidor ===== */
 const DCAT=[["remarketing","Remarketing","#E5B94F","arrows-rotate"],["vendas","Vendas","#3B82F6","cart-shopping"],["grupo","Grupo VIP","#A855F7","users-rectangle"],["lancamento","Lançamento","#F59E0B","rocket"],["meta","Meta Ads","#C9A24A","chart-line"],["blindagem","Blindagem","#A1A1AA","shield-halved"]];

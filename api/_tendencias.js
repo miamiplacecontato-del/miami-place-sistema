@@ -24,7 +24,8 @@ async function pg() {
         analise jsonb, analisado_em timestamptz, salvo boolean default false);
       create index if not exists trend_items_score on public.trend_items (plataforma, score desc);
       create table if not exists public.trend_snap (item_id text not null, em timestamptz default now(), likes int, comments int, views int);
-      create index if not exists trend_snap_item on public.trend_snap (item_id, em desc);`);
+      create index if not exists trend_snap_item on public.trend_snap (item_id, em desc);
+      alter table public.trend_items add column if not exists video text;`);
     esq = true;
   }
   return k;
@@ -75,10 +76,13 @@ async function coleta(db, o = {}) {
       // post de perfil: mede pelo tamanho da conta (engajamento por mil seguidores) — perfil pequeno que bombou também aparece
       if (p.seguidores) vel = vel * 1000 / Math.max(1000, p.seguidores);
       const a = ant[p.id]; if (a) { const dh = Math.max(0.5, (Date.now() - Date.parse(a.atualizado)) / 36e5), cres = ((likes || 0) + 3 * com - (+a.likes || 0) - 3 * (+a.comments || 0)) / dh; if (cres > vel) vel = cres; }
-      const midia = (p.media_type === "VIDEO" && p.thumbnail_url) || p.media_url || ((p.children && p.children.data || []).find(x => x.media_url) || {}).media_url || "";
-      await k.query(`insert into public.trend_items (id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, velocidade, coletado, atualizado, views)
-        values ($1,'instagram',$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now(),$11) on conflict (id) do update set likes=excluded.likes, comments=excluded.comments, views=coalesce(excluded.views, public.trend_items.views), midia=coalesce(nullif(excluded.midia,''), public.trend_items.midia), velocidade=excluded.velocidade, atualizado=now()`,
-        [p.id, p.tag, p.permalink || "", String(p.caption || "").slice(0, 4000), p.media_type || "", midia, likes, com, new Date(pub).toISOString(), vel, views]);
+      const filhos = (p.children && p.children.data) || [], fv = filhos.find(x => x.media_type === "VIDEO" && x.media_url), fi = filhos.find(x => x.media_type !== "VIDEO" && x.media_url);
+      const midia = (p.media_type === "VIDEO" && p.thumbnail_url) || (p.media_type !== "VIDEO" && p.media_url) || (fi && fi.media_url) || "";
+      // link do vídeo (o Instagram troca esse link de tempos em tempos; a coleta a cada 6 h renova)
+      const video = (p.media_type === "VIDEO" && p.media_url) || (fv && fv.media_url) || "";
+      await k.query(`insert into public.trend_items (id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, publicado, velocidade, coletado, atualizado, views, video)
+        values ($1,'instagram',$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now(),$11,$12) on conflict (id) do update set likes=excluded.likes, comments=excluded.comments, views=coalesce(excluded.views, public.trend_items.views), midia=coalesce(nullif(excluded.midia,''), public.trend_items.midia), video=coalesce(nullif(excluded.video,''), public.trend_items.video), velocidade=excluded.velocidade, atualizado=now()`,
+        [p.id, p.tag, p.permalink || "", String(p.caption || "").slice(0, 4000), p.media_type || "", midia, likes, com, new Date(pub).toISOString(), vel, views, video]);
       await k.query("insert into public.trend_snap (item_id, likes, comments, views) values ($1,$2,$3,$4)", [p.id, likes, com, views]);
     }
     // nota 0–10 = percentil da velocidade (posts dos últimos 30 dias)
@@ -148,7 +152,7 @@ async function lista(db, q = {}) {
   try {
     const ord = { viral: "score desc nulls last", curtidas: "likes desc nulls last", views: "views desc nulls last", recentes: "publicado desc", engajamento: "(coalesce(likes,0) + 3*comments) desc" }[q.ord] || "score desc nulls last";
     const busca = String(q.q || "").trim().slice(0, 60), tag = String(q.tag || "").replace(/[^\w@.À-ú]/g, "").slice(0, 40);
-    const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, likes, comments, views, publicado, score, salvo, analisado_em, analise
+    const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, video, likes, comments, views, publicado, score, salvo, analisado_em, analise
       from public.trend_items where publicado > now() - interval '30 days' and ($1 = '' or legenda ilike '%' || $1 || '%') and ($2 = '' or tag = $2) and ($3::boolean is false or salvo)
       order by ${ord} limit 120`, [busca, tag, q.salvos === "1"])).rows;
     const tags = (await k.query("select tag, count(*) n from public.trend_items where publicado > now() - interval '30 days' group by tag order by n desc")).rows;
