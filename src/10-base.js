@@ -395,7 +395,7 @@ function render(top){if(S.qdArrastando){clearTimeout(renderAdiado);renderAdiado=
   if(top===true){S.alvoScroll=POS[S.tab]||0}
   if(renderQ)return;renderQ=true;requestAnimationFrame(()=>{renderQ=false;
     if(document.activeElement&&["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)&&!document.activeElement.classList.contains("hap")&&document.activeElement.closest("#main")&&!top){return}
-    const h=VIEWS[S.tab](),igual=top!==true&&S._ultAba===S.tab&&S._ultHtml===h&&$("#main").querySelector(":scope>section.view");S._ultAba=S.tab;S._ultHtml=h;if(igual)S.anim="";else{$("#main").innerHTML='<section class="view '+(S.anim||"")+'">'+h+'</section>';S.anim="";bind();aplicaScroll()}if(S.aposArrasto){const fn=S.aposArrasto;S.aposArrasto=null;fn()}})}
+    const h=VIEWS[S.tab](),igual=top!==true&&S._ultAba===S.tab&&S._ultHtml===h&&$("#main").querySelector(":scope>section.view");S._ultAba=S.tab;S._ultHtml=h;if(igual)S.anim="";else{if(typeof dScrollGuarda==="function")dScrollGuarda();$("#main").innerHTML='<section class="view '+(S.anim||"")+'">'+h+'</section>';S.anim="";bind();aplicaScroll();if(typeof dScrollVolta==="function")dScrollVolta()}if(S.aposArrasto){const fn=S.aposArrasto;S.aposArrasto=null;fn()}})}
 const wd=dow(TODAY);
 $("#hdate").textContent="Miami Place · "+DIAS[wd]+", "+fdate(TODAY)+" de "+mesNome(TODAY);
 

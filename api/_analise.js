@@ -277,7 +277,30 @@ async function analisaUma(db, cv, F, o = {}) {
     // CRM automático: move o negócio do cliente para a etapa certa, guarda o valor e agenda a reativação
     if (dados && !dados.vazio && !erro && cv.tel && !o.semCrm) { try { dados.crm = await require("./_negocios").daAnalise(db, { tel: cv.tel, nome: dados.nome_cliente || cv.nome, conv_id: cv.id, dados });
       if (dados.crm && dados.crm.feito) await k.query("update public.conv_analise set dados = jsonb_set(dados, '{crm}', $2::jsonb) where conv_id=$1", [cv.id, JSON.stringify(dados.crm)]); } catch (e) { dados.crm = { erro: String(e.message || e).slice(0, 160) }; } }
+    // COPILOTO PROATIVO: cliente quente mandou mensagem e está esperando → aviso no celular do vendedor com a resposta pronta
+    if (db && dados && !dados.vazio && !erro && !o.semCrm) { const u = M[M.length - 1]; try { await alertaQuente(db, base, dados, !!(u && u.received && !u.isInternal)); } catch (_) {} }
     return { ...base, dados, erro };
+  } finally { await k.end().catch(() => {}); }
+}
+
+// ---------- copiloto proativo: aviso de cliente quente esperando (1 por conversa a cada 6 h, só no horário da loja) ----------
+const VEND_APELIDO = { "Lívia": ["LIA", "LIVIA"], "Luiz": ["LUIZ"], "Paulo": ["PAULO"], "César": ["CESAR"], "Camila": ["CAMILA"] };
+async function alertaQuente(db, b, d, clienteEsperando) {
+  if (!clienteEsperando || d.temperatura !== "quente" || !["atendimento", "orcamento", "negociacao", "visita", "compra_futura"].includes(d.fase)) return null;
+  const h = +new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(Date.now()); if (h < 10 || h >= 22) return null;
+  if (!b.ultima_msg || Date.now() - Date.parse(b.ultima_msg) > 2 * 36e5) return null;
+  if (!(await db.hsetnx("ia:alertas", b.conv_id + ":" + Math.floor(Date.now() / (6 * 36e5)), String(Date.now())))) return null;
+  const { inscritos } = require("./_espera"), { sendPush } = require("./_push"), subs = await inscritos(db), nomes = VEND_APELIDO[b.atendente] || [];
+  let alvos = subs.filter(s => nomes.includes(s.nome)); if (!alvos.length) alvos = subs.filter(s => !s.vendedor);
+  for (const s of alvos) { try { const st = await sendPush(s.sub, { title: "🔥 Cliente quente esperando · " + (d.nome_cliente || b.nome || "Cliente"), body: String(d.mensagem_sugerida || d.proximo_passo || "").slice(0, 140), tag: "iaq-" + b.conv_id, url: "/#diana" }); if (st === 404 || st === 410) await db.hdel("p:subs", s.id); } catch (_) {} }
+  return alvos.length;
+}
+// ---------- sugestão da IA para a conversa aberta no chat (leve: só lê a última análise guardada) ----------
+async function sugestao(id) {
+  const k = await pg();
+  try { const r = (await k.query("select conv_id, analisado_em, ultima_msg, dados from public.conv_analise where conv_id=$1", [String(id || "")])).rows[0]; if (!r || !r.dados || r.dados.vazio) return { tem: false };
+    const d = r.dados; return { tem: true, analisado_em: r.analisado_em, ultima_msg: r.ultima_msg, fase: d.fase || "", faseNome: FASE_NOME[d.fase] || "", temperatura: d.temperatura || "", objecao: d.objecao_principal && d.objecao_principal !== "nenhuma" ? (OBJECOES[d.objecao_principal] || d.objecao_principal) : "",
+      conselho: d.proximo_passo || "", mensagem: d.mensagem_sugerida || "", iphone: d.iphone_procurado || "", valor: d.valor_negociado || 0, estoque: d.estoque || "" };
   } finally { await k.end().catch(() => {}); }
 }
 
@@ -291,9 +314,15 @@ const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_P
 // ---------- aquece: analisa as conversas novas/alteradas aos poucos ----------
 async function aquece(db, o = {}) {
   const ate = Date.now() + (o.maxMs || 50000), dias = o.dias || 90, L = await listaConvs(db, dias), F = await funis(db);
+  // COPILOTO AO VIVO: a lista completa fica guardada 10 min; a 1ª página (as 50 conversas mais recentes) é lida na hora, a cada volta do relógio
+  try { const P = ((await dc.dcGet("/conversations?take=50&skip=0")) || {}).data || [], pos = new Map(L.map((c, i) => [c.id, i]));
+    for (const x of P) { if (x.isGroup) continue; const c = { id: x.id, nome: x.name || (x.contact && x.contact.name) || "", tel: String((x.contact && (x.contact.contactId || x.contact.phoneNumber)) || "").replace(/\D/g, ""), ult: x.lastMessageDate, attendants: (x.attendants || []).map(a => ({ name: a.name })), contact: { externalInfo: { pipelineIds: ((x.contact && x.contact.externalInfo) || {}).pipelineIds || [] } } };
+      if (pos.has(c.id)) L[pos.get(c.id)] = c; else L.unshift(c); } } catch (_) {}
   const k = await pg(); let R; try { R = Object.fromEntries((await k.query("select conv_id, ultima_msg, analisado_em, erro, coalesce((dados->>'v')::int, 1) v, coalesce((dados->>'vazio')::boolean, false) vazio from public.conv_analise where conv_id = any($1)", [L.map(c => c.id)])).rows.map(r => [r.conv_id, r])); } finally { await k.end().catch(() => {}); }
+  // conversa com mensagem nas últimas 3 h é refeita 3 min depois da última análise (ao vivo); as outras, 30 min
+  const espera = c => Date.now() - Date.parse(c.ult) < 3 * 36e5 ? 3 * 60000 : 30 * 60000;
   const novas = L.filter(c => { const r = R[c.id]; if (!r) return true; if (r.erro && Date.now() - Date.parse(r.analisado_em) > 5 * 60000) return true;
-    return Date.parse(c.ult) > Date.parse(r.ultima_msg || 0) + 60000 && Date.now() - Date.parse(r.analisado_em) > 30 * 60000; });
+    return Date.parse(c.ult) > Date.parse(r.ultima_msg || 0) + 30000 && Date.now() - Date.parse(r.analisado_em) > espera(c); }).sort((a, b) => Date.parse(b.ult) - Date.parse(a.ult));
   // depois das novas, refaz as antigas (análise da versão anterior) das mais recentes para as mais velhas, sem mexer no CRM (já passaram)
   const ja = new Set(novas.map(c => c.id)), velhas = o.semVelhas ? [] : L.filter(c => !ja.has(c.id) && R[c.id] && !R[c.id].vazio && R[c.id].v < VERSAO && Date.now() - Date.parse(c.ult) < 30 * 864e5).map(c => ({ ...c, velha: true }));
   const precisa = novas.concat(velhas);
@@ -374,4 +403,4 @@ async function refaz(db, id) { const L = await listaConvs(db, 120).catch(() => [
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 
-module.exports = { procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };

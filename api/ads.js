@@ -633,6 +633,8 @@ async function iaFinaliza(j, d, mem, db, extra) {
 // POST {op:"criar", campanha, conjunto, anuncio, ligado, validar} → cria o anúncio (validar = só confere, não cria)
 module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
+  // sugestão da IA para a conversa aberta no chat: liberada também para o vendedor (é ele quem responde)
+  { const q0 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q0.get("op") === "ia_sugestao") return send(res, 200, await require("./_analise").sugestao(String(q0.get("id") || ""))); }
   if (await require("./_lib").bloqueiaVendApp(req, res)) return;
   const q = new URL(req.url, "http://x").searchParams, per = ["hoje", "ontem", "7d", "mes"].includes(q.get("per")) ? q.get("per") : "hoje";
   const temMeta = process.env.META_ACCESS_TOKEN, temWindsor = process.env.WINDSOR_API_KEY;
