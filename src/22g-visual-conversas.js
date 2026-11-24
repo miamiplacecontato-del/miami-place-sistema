@@ -1,0 +1,61 @@
+// VISUAL DAS CONVERSAS (computador): as abas "Painel · Conversas · CRM" e "Conversas de hoje · Conversas · Quadro…" sobem para a
+// linha da busca (topo) — o espaço que sobra vai todo para o WhatsApp. Cores um pouco mais claras (grafite azulado, menos preto),
+// cabeçalho do cliente sem caixas vazias e barra de digitar mais bonita. Celular não muda.
+function topoAbas(){const box0=document.getElementById("dTopAbas");
+  if(!document.querySelector(".c3")||innerWidth<900){if(box0)box0.remove();return}
+  const hd=document.querySelector("header:has(.dbusca)");if(!hd)return;let box=box0;
+  if(!box||box.parentElement!==hd){if(box)box.remove();box=document.createElement("div");box.id="dTopAbas";const b=hd.querySelector(".dbusca");b?b.after(box):hd.appendChild(box)}
+  const grp=[...document.querySelectorAll("#dianaConteudo>div[data-noprint]")].find(x=>x.querySelector("[data-ddnav]")),ab=document.querySelector("#dianaConteudo .c3abas");
+  let mudou=false;if(grp){box.querySelectorAll("div[data-noprint]").forEach(x=>x!==grp&&x.remove());if(grp.parentElement!==box){box.prepend(grp);mudou=true}}
+  if(ab){box.querySelectorAll(".c3abas").forEach(x=>x!==ab&&x.remove());if(ab.parentElement!==box){box.appendChild(ab);mudou=true}}
+  if(mudou&&typeof c3Marca==="function")requestAnimationFrame(()=>{try{c3Marca()}catch(_){}})}
+{let pend=0;new MutationObserver(()=>{if(pend)return;pend=requestAnimationFrame(()=>{pend=0;try{topoAbas()}catch(_){}})}).observe(document.documentElement,{childList:true,subtree:true})}
+addEventListener("resize",()=>{try{topoAbas()}catch(_){}});
+(()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){
+/* abas no topo, ao lado da busca */
+#dTopAbas{display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin-left:10px}
+#dTopAbas>div[data-noprint]{margin:0!important;flex:none;flex-wrap:nowrap!important;gap:4px!important}
+#dTopAbas>div[data-noprint] [data-ddnav]{padding:3px 9px!important;font-size:.68rem!important;white-space:nowrap}
+#dTopAbas .c3abas{position:static!important;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;min-width:0;margin-left:auto!important}
+#dTopAbas .c3abas button{height:26px!important;padding:0 9px!important;font-size:.68rem!important;border-radius:999px!important;white-space:nowrap;background:#1E1F2A!important;border:1px solid #30313E!important;color:#C9CAD6!important}
+#dTopAbas .c3abas button.on{background:#2A2410!important;border-color:#E5B94F!important;color:#FFD978!important}
+header:has(#dTopAbas) .dbusca{max-width:200px!important;flex:0 1 200px!important}
+#dianaConteudo:has(.c3){padding:4px 6px 6px!important}
+/* menos preto: grafite azulado, com profundidade */
+body:has(.c3) .dshell,body:has(.c3) #dianaConteudo{background:#14151D!important}
+body:has(.c3) header:has(.dbusca){background:linear-gradient(180deg,#1A1B25,#15161F)!important;border-bottom:1px solid #262735!important}
+.c3{background:#191A24!important;border:1px solid #2A2B38!important;border-radius:14px!important;box-shadow:0 10px 30px #0006}
+.c3l,.c3r{background:linear-gradient(180deg,#1C1D28,#181922)!important}.c3l{border-right:1px solid #2A2B38!important}.c3r{border-left:1px solid #2A2B38!important}
+.c3st{background:#21222E!important;border-color:#2F3040!important}
+.c3l .convbusca input,.c3l input[type=search]{background:#14151D!important;border-color:#2F3040!important}
+.c3 .convitem{border-bottom:1px solid #23243050!important}.c3 .convitem:hover{background:#22232F!important}
+.c3 .convitem.c3sel{background:linear-gradient(90deg,#2A2614,#1F2030)!important;box-shadow:inset 3px 0 0 #E5B94F!important}
+.c3r .c3sec,.c3r>div>div[class]{border-color:#2C2D3A!important}
+/* cabeçalho do cliente: uma faixa só, sem caixas vazias */
+.c3m .chattopo{display:flex!important;align-items:center!important;gap:8px!important;padding:10px 12px!important;background:linear-gradient(180deg,#1E1F2B,#1A1B25)!important;border-bottom:1px solid #2A2B38!important;min-height:0!important}
+.c3m .chattopo>button,.c3m .chattopo .chatquem{box-shadow:none!important}
+.c3 .c3m .chattopo.wa button.chatquem,.c3m .chattopo .chatquem{outline:0!important;flex:1;display:flex!important;align-items:center;gap:10px;background:none!important;border:0!important;padding:0!important;margin:0!important;text-align:left;justify-content:flex-start!important;min-width:0;height:auto!important;border-radius:0!important}
+.c3m .chattopo .chatquem b{font-size:.95rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c3m .chattopo .crmavatar{width:36px!important;height:36px!important;min-width:36px!important;font-size:.9rem!important}
+.c3m .chattopo>button:not(.chatquem){width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;background:#24253200!important;border:1px solid #30313E!important}
+.c3etapas{background:#181922!important;border-bottom:1px solid #2A2B38!important;padding:6px 14px!important}
+/* barra de digitar */
+.c3barra{background:#181922!important;border-top:1px solid #262735!important}
+.c3m .crmenvia{display:flex!important;align-items:flex-end!important;gap:8px!important;padding:8px 12px 10px!important;background:#1A1B25!important;border-top:1px solid #262735!important}
+.c3m .crmenvia #chatMsg{flex:1;background:#232432!important;border:1px solid #33344A!important;border-radius:22px!important;padding:11px 16px!important;color:#F4F4F5!important;font-size:.88rem!important;line-height:1.35!important;min-height:44px!important;box-shadow:inset 0 1px 0 #ffffff08!important;resize:none}
+.c3m .crmenvia #chatMsg:focus{border-color:#E5B94F!important;outline:none!important;box-shadow:0 0 0 3px #E5B94F22!important}
+.c3m .crmenvia #chatMsg::placeholder{color:#7A7B8C!important}
+.c3m .crmenvia>button,.c3m .crmenvia>label{width:44px!important;height:44px!important;min-width:44px!important;border-radius:50%!important;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;background:#232432!important;border:1px solid #33344A!important;color:#D4D4D8!important;flex:none;box-shadow:none!important}
+.c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD6B,#D9A93A)!important;border-color:#E5B94F!important;color:#111!important}
+.c3m .crmenvia>button:hover,.c3m .crmenvia>label:hover{filter:brightness(1.12)}
+}`;document.head.appendChild(st)})();
+// reforço: o tema geral do site (html.mpsite #main button…) pinta todo botão; aqui os da tela de conversas ganham
+(()=>{const P="html body #main ",st=document.createElement("style");st.textContent=`@media (min-width:900px){
+${P}.c3 .c3m .chattopo button.chatquem{background:none!important;border:0!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
+${P}.c3 .c3m .chattopo>button:not(.chatquem){background:transparent!important;border:1px solid #30313E!important;border-radius:50%!important;color:#D4D4D8!important;-webkit-text-fill-color:#D4D4D8}
+${P}#dTopAbas .c3abas button{background:#1E1F2A!important;border:1px solid #30313E!important;color:#C9CAD6!important;-webkit-text-fill-color:#C9CAD6;border-radius:999px!important}
+${P}#dTopAbas .c3abas button.on{background:#2A2410!important;border-color:#E5B94F!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978}
+${P}.c3 .c3m .crmenvia>button,${P}.c3 .c3m .crmenvia>label{background:#232432!important;border:1px solid #33344A!important;border-radius:50%!important;color:#D4D4D8!important;-webkit-text-fill-color:#D4D4D8}
+${P}.c3 .c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD6B,#D9A93A)!important;border-color:#E5B94F!important;color:#111!important;-webkit-text-fill-color:#111}}`;document.head.appendChild(st)})();
+// o topo divide o espaço com outros itens que crescem: aqui só a faixa das abas cresce
+(()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){header:has(#dTopAbas)>*:not(.dbusca):not(#dTopAbas){flex:0 0 auto!important;min-width:0}header:has(#dTopAbas)>#dTopAbas{flex:1 1 0!important;width:auto!important;max-width:none!important}header:has(#dTopAbas){gap:8px!important}}`;document.head.appendChild(st)})();
