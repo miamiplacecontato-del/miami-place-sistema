@@ -620,6 +620,10 @@ const C3_CSS=`<style>
 .c3 .convorg{font-size:.62rem!important;padding:0 5px!important;margin:2px 0 0!important;display:inline-block!important;align-self:flex-start;max-width:100%}
 .c3 .c3chip{font-size:.6rem!important;padding:0 5px!important;margin:2px 4px 0 0!important}
 .c3 #iaSug{border:1px solid #26262C!important;background:#141419!important}
+/* o campo de escrever fica DENTRO da conversa (as regras do celular "teclado aberto" prendiam ele embaixo da tela inteira) */
+body.chatcheio.teclado .c3m .crmchat.full~.crmenvia,body.teclado .c3m .crmchat.full~.crmenvia,body.chatcheio .c3m .crmenvia,.c3 .c3m .crmenvia{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;width:auto!important;margin:0!important;z-index:auto!important;transform:none!important}
+/* botão Imprimir/PDF some nas Conversas (ficava por cima dos Detalhes) */
+#btnImprime{display:none!important}
 </style>`;
 function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
  try{meio=C?crmChatView():`<div class="c3vazio">💬<br>Escolha uma conversa à esquerda.</div>`}finally{}
