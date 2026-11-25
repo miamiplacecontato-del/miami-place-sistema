@@ -8538,7 +8538,7 @@ function topoAbas(){const box0=document.getElementById("dTopAbas");
   let mudou=false;if(grp){box.querySelectorAll("div[data-noprint]").forEach(x=>x!==grp&&x.remove());if(grp.parentElement!==box){box.prepend(grp);mudou=true}}
   if(ab){box.querySelectorAll(".c3abas").forEach(x=>x!==ab&&x.remove());if(ab.parentElement!==box){box.appendChild(ab);mudou=true}}
   if(mudou&&typeof c3Marca==="function")requestAnimationFrame(()=>{try{c3Marca()}catch(_){}})}
-{let pend=0;new MutationObserver(()=>{if(pend)return;pend=requestAnimationFrame(()=>{pend=0;try{topoAbas()}catch(_){}})}).observe(document.documentElement,{childList:true,subtree:true})}
+{new MutationObserver(()=>{try{topoAbas()}catch(_){}}).observe(document.documentElement,{childList:true,subtree:true})} // na hora (antes de pintar): as abas não "pulam" para o topo um quadro depois
 addEventListener("resize",()=>{try{topoAbas()}catch(_){}});
 (()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){
 /* abas no topo, ao lado da busca */
@@ -8613,6 +8613,11 @@ html body .c3 .crmavatar{color:#fff!important;-webkit-text-fill-color:#fff!impor
 html body #chatBox video.msgvid{height:300px!important;max-height:300px!important;object-fit:contain}`;document.head.appendChild(st)}
 
 {const st=document.createElement("style");st.textContent=`html body #chatBox .msg :is(.txt,span):not(.hora):not([style*="color"]){color:#E9EDEF!important;-webkit-text-fill-color:#E9EDEF!important}html body #chatBox .msg .hora{color:#A7B0B8!important;-webkit-text-fill-color:#A7B0B8!important}`;document.head.appendChild(st)}
+// ---------- tamanhos fixos no chat: cabeçalho, etapas e caixa de mensagem não mudam de altura quando a conversa carrega ou a IA põe o texto pronto ----------
+{const st=document.createElement("style");st.textContent=`html body .c3m .chattopo{flex:0 0 57px!important;height:57px!important;min-height:57px!important;box-sizing:border-box}
+html body .c3m #c3Etapas,html body .c3m .c3barra{flex-shrink:0!important}
+html body .c3m .crmenvia{flex:0 0 auto!important}
+html body .c3m .crmenvia #chatMsg{height:66px!important;min-height:66px!important;max-height:66px!important;overflow-y:auto!important;resize:none!important}`;document.head.appendChild(st)}
 
 // 🎬 BIBLIOTECA DE MÍDIA nas CONFIGURAÇÕES da DIANA: tela própria para subir (arrastar ou escolher), renomear e tirar
 // os vídeos, fotos e áudios prontos. É a mesma biblioteca do botão 🎬 Mídia da conversa (Redis "midia:lib" + Blob).
