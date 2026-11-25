@@ -504,7 +504,7 @@ async function mpNota(id){toast("Abrindo a nota…");const api=b=>fetch("/api/cr
     const prods=d.itens.map(i=>{let nome=String(i.produto||i.descricao||""),cor="",gb="";const pt=nome.split(/\s+-\s+/);if(pt.length>=3&&/^(IPHONE|IPAD|APPLE|MAC|AIRPODS|CELULAR)/i.test(i.tipo||"")){cor=pt[pt.length-1];const g=pt.find(s=>/^\d+\s*(GB|TB)$/i.test(s.trim()));gb=g?g.replace(/\s+/g,""):"";nome=pt.filter(s=>s!==cor&&s!==g).join(" ")}
       return{tipo:i.tipo||"",nome:nome.replace(/\s+/g," ").trim(),gb,cor,imei:i.imei||"",sn:i.serial||"",pago:+i.total||0,total:+i.total||0,iph:/^IPHONE$/i.test(i.tipo||""),brinde:(i.total||0)<=.009&&(i.desconto||0)>0}});
     const pagTxt=d.pagamentos.map(p=>{const fm=String(p.forma||"Sem forma"),n=+p.parcela||0;return titCase(fm)+(n>1?" em "+n+"x":"")+" "+brl(+p.valor_bruto||+p.valor||0)}).join(" + ");
-    const cli=c?{nome:c.nome,cpf:c.cpf_cnpj,cep:c.cep,rua:c.rua,numero:c.numero,bairro:c.bairro,cidade:c.cidade,uf:c.estado,tel:c.telefone,email:c.email}:{nome:V.cliente_nome};
+    const cli=c?{nome:c.nome,cpf:c.cpf_cnpj,cep:c.cep,rua:c.rua,numero:c.numero,bairro:c.bairro,cidade:c.cidade,uf:c.estado,tel:c.telefone,email:c.email,nasc:c.nascimento||""}:{nome:V.cliente_nome};
     notaAbre(id,{vid:id,cli:V.cliente_nome,cid:V.cliente_id,prods,pagTxt,cliPronto:cli})}catch(e){alert("Não abriu a nota:\n\n"+e.message)}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-mpnota]");if(!b)return;e.preventDefault();e.stopPropagation();mpNota(+b.dataset.mpnota)},true);
 function mpCliente(d){const c=d.cliente,end=[[c.rua,c.numero].filter(Boolean).join(", "),c.complemento,c.bairro,[c.cidade,c.estado].filter(Boolean).join(" / "),c.cep].filter(Boolean).join(" · ");const t=d.totais;

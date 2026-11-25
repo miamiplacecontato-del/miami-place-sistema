@@ -386,13 +386,18 @@ function notaPag(v){const pg=(S.cxPag||{})[v.vid];if(!pg)return"";const f=[];
   const crL=(pg.parc||0)+(pg.cred||0)+(pg.cc||0),outros=(pg.pix||0)+(pg.din||0)+(pg.deb||0)+(pg.troca||0)+(pg.outro||0),cr=crL>0?Math.max(crL,(v.bruto||0)-outros):0,vl=n=>" "+brl(n);
   if(pg.pix)f.push("PIX"+vl(pg.pix));if(pg.din)f.push("Dinheiro"+vl(pg.din));if(pg.deb)f.push("Débito"+vl(pg.deb));if(cr>0)f.push("Crédito"+(v.parcelas?" em "+v.parcelas+"x":"")+vl(cr));
   if(pg.troca)f.push("iPhone na troca"+vl(pg.troca));if(pg.outro)f.push("Outros"+vl(pg.outro));return f.join(" + ")}
-function notaTexto(v,c,cor,pag){const ap=notaItens(v),cel=ap.length&&ap.every(p=>p.iph||/^CELULAR/i.test(p.tipo||"")),x=s=>s&&String(s).trim()?String(s).trim():NC;
-  const end=[c.rua?c.rua+(c.numero?", "+c.numero:""):"",c.bairro,c.cidade?c.cidade+(c.uf?"/"+c.uf:""):""].filter(Boolean).join(", ");
+// Modelo de nota da loja (25/11/2026). Empresa (CNPJ com 14 números) preenche CNPJ; inscrição estadual fica para preencher na janela.
+function notaTexto(v,c,cor,pag){const ap=notaItens(v),x=s=>s&&String(s).trim()?String(s).trim():NC,L=String.fromCharCode(10);
+  const doc=String(c.cpf||"").replace(/[^0-9]/g,""),emp=doc.length===14;
+  const nasc=c.nasc?(/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(c.nasc)?c.nasc.slice(0,10).split("-").reverse().join("/"):c.nasc):"";
   const mod=ap.map(p=>(p.iph?"iPhone "+String(p.nome).replace(/^iphone\s*/i,""):titCase(p.nome))+(p.gb?" "+p.gb:"")).join(" + ");
   const ser=ap.map(p=>p.imei||p.sn).filter(Boolean).join(" / "),val=ap.reduce((s,p)=>s+(p.pago||p.total),0);
-  return["*Nota fiscal*",(cel?"Dados para fins de emissão de nota fiscal de aparelho de telefone móvel":"Dados para fins de emissão de nota fiscal"),"",
-    "✅* Nome completo: "+x(c.nome||v.cli),"✅* CPF: "+x(c.cpf),"✅* CEP: "+x(c.cep),"✅* Endereço: "+x(end),"✅* Telefone: "+x(c.tel),
-    "✅* Modelo: "+x(mod),"✅* Cor: "+x(cor),"✅* S/N ou IMEI: "+x(ser),"✅* Valor: "+(val?brl(val):NC),"✅* Forma de pagamento: "+x(pag),"✅* E-mail: "+x(c.email)].join(String.fromCharCode(10))}
+  return["🚀 FORMULÁRIO DE NOTA FISCAL 🚀","",
+    "Não ACEITAMOS foto, PDF ou arquivo","Não aCEITAMOS, informação separada","Envie tudo de uma única vez.","CONFIRA as informações, veja se não está faltando nada.","NÃO aceitamos e não fazemos nota","com informações faltando ou do jeito listado acima.","",
+    "SEGUE abaixo as informação:","",
+    "✅NOME COMPLETO: "+x(c.nome||v.cli),"","✅CPF: "+(emp?"":x(c.cpf)),"","✅CNPJ SE FOR EMPRESA: "+(emp?c.cpf:""),"","✅INSCRIÇÃO ESTADUAL SE FOR EMPRESA: "+(emp?x(c.ie):""),"",
+    "✅DATA DE NASCIMENTO: "+(emp&&!nasc?"":x(nasc)),"","✅CEP: "+x(c.cep),"","✅RUA: "+x(c.rua),"","✅NÚMERO DA CASA: "+x(c.numero),"","✅BAIRRO: "+x(c.bairro),"","✅ESTADO: "+x(c.uf),"",
+    "✅MODELO E GB: "+x(mod),"","✅COR: "+x(cor),"","✅IMEI: "+x(ser),"","✅VALOR: "+(val?brl(val):NC),"","✅FORMA DE PAGAMENTO: "+x(pag)].join(L)}
 function notaAbre(vid,vx){const v=vx||(S.vdUlt||[]).find(x=>String(x.vid)===String(vid));if(!v)return;
   const ap=notaItens(v);let cli={},cor=[...new Set(ap.map(p=>titCase(p.cor||"")).filter(Boolean))].join(" / "),pag=v.pagTxt!=null?v.pagTxt:notaPag(v);
   const o=document.createElement("div");o.className="vdmodal";o.innerHTML=`<div class="vdmbox"><div class="row sp" style="margin-bottom:8px"><b>Nota fiscal · ${esc(v.cli||"venda "+v.vid)}</b><button type="button" class="ghost sm" data-fecha>Fechar</button></div>

@@ -59,6 +59,8 @@ module.exports = async (req, res) => {
   const cad = await doCadastro(cid, nome).catch(e => { erros.push("Cadastro: " + (e.message || e)); return null; });
   const cli = {};
   for (const k of ["nome", "cpf", "cep", "rua", "numero", "bairro", "cidade", "uf", "tel", "email"]) cli[k] = (cad && cad[k]) || (venda && venda[k]) || "";
+  cli.nasc = ""; if (cid) try { const k = await require("./_mensagens").conecta(); try { const r = (await k.query("select to_char(nascimento,'YYYY-MM-DD') nasc, cpf_cnpj, cep, rua, numero, bairro, estado from public.clientes where id_mf::text=$1 limit 1", [String(cid)])).rows[0];
+      if (r) { cli.nasc = r.nasc || ""; for (const [a, b2] of [["cpf", "cpf_cnpj"], ["cep", "cep"], ["rua", "rua"], ["numero", "numero"], ["bairro", "bairro"], ["uf", "estado"]]) if (!cli[a] && r[b2]) cli[a] = limpa(r[b2]); } } finally { await k.end().catch(() => {}); } } catch (e) { erros.push("Nascimento: " + (e.message || e)); }
   send(res, 200, { cli, cadastro: !!cad, venda: !!venda, cadastroLigado: !!cfg("CONTROLE_TOTAL"), erros });
 };
 
