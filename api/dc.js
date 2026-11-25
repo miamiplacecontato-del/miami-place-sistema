@@ -223,7 +223,14 @@ module.exports = async (req, res) => {
           atend: (b.attendant && b.attendant.name) || "" };
       }) });
     }
-    if (q.get("op") === "msgs" && q.get("id")) return send(res, 200, await dc.mensagens(q.get("id"), Math.min(60, +q.get("take") || 40)));
+    if (q.get("op") === "msgs" && q.get("id")) { const idm = q.get("id"), tk = Math.min(60, +q.get("take") || 40);
+      try { return send(res, 200, await dc.mensagens(idm, tk)); } catch (e1) {
+        // reserva: 2ª tentativa rápida e, se ainda falhar, o histórico salvo no Supabase (conv_hist)
+        try { await new Promise(r => setTimeout(r, 1200)); return send(res, 200, await dc.mensagens(idm, tk)); } catch (_) {}
+        try { const k = await require("./_mensagens").conecta(); try { const a = (await k.query("select tel from public.conv_analise where conv_id=$1", [idm])).rows[0];
+            if (a && a.tel) { const R = (await k.query("select id, criado_em, cliente, interna, texto, anexos from public.conv_hist where right(tel,8)=$1 order by criado_em desc limit $2", [String(a.tel).slice(-8), tk])).rows;
+              if (R.length) { res.setHeader("X-Reserva", "1"); return send(res, 200, R.map(m => ({ id: m.id, createdAt: m.criado_em, body: m.texto || "", received: !!m.cliente, status: null, isInternal: !!m.interna, deleted: false, attachments: m.anexos || [] }))); } } } finally { await k.end().catch(() => {}); } } catch (_) {}
+        throw e1; } }
     send(res, 400, { error: { code: "op", message: "op inválida" } });
   } catch (e) {
     send(res, e.status || 502, { error: { code: e.status === 429 ? "rate_limited" : "datacrazy", message: e.message, espera: e.espera || 0 } });

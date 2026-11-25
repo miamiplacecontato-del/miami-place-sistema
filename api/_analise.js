@@ -293,7 +293,11 @@ const Q_AUTO = /bem-?vind|como (vc|voc[eê]) se chama|um consultor entrar|qual (
 async function analisaUma(db, cv, F, o = {}) {
   const k = await pg();
   try {
-    const jr = String(cv.id).startsWith("w:") ? { data: await msgsW(cv.id) } : await dc.dcGet("/conversations/" + encodeURIComponent(cv.id) + "/messages?take=250"), RAW = (jr && (jr.messages || jr.data)) || (Array.isArray(jr) ? jr : []);
+    const leR = async () => { const jr = String(cv.id).startsWith("w:") ? { data: await msgsW(cv.id) } : await dc.dcGet("/conversations/" + encodeURIComponent(cv.id) + "/messages?take=250"); return (jr && (jr.messages || jr.data)) || (Array.isArray(jr) ? jr : []); };
+    let RAW = await leR();
+    // AO VIVO: a tela manda a hora da última mensagem que ela vê; se o DataCrazy ainda não entregou essa mensagem, espera e lê de novo (até 3x)
+    const ateMs = Date.parse(o.ate || "") || 0, ultR = () => Math.max(0, ...RAW.map(m => Date.parse(m.createdAt) || 0));
+    for (let t = 0; ateMs && ultR() < ateMs - 1500 && t < 3; t++) { await new Promise(r => setTimeout(r, 2000)); RAW = await leR().catch(() => RAW); }
     const pipeIds = ((RAW.find(m => m.contact && m.contact.externalInfo && (m.contact.externalInfo.pipelineIds || []).length) || {}).contact || { externalInfo: {} }).externalInfo.pipelineIds || [];
     const M = RAW.filter(m => !m.deleted).map(m => ({ id: m.id, createdAt: m.createdAt, body: m.body || "", received: !!m.received, isInternal: !!m.isInternal, attachments: (m.attachments || []).map(a => ({ type: a.type, mimeType: a.mimeType, url: a.url, fileName: a.fileName })) })).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     // guarda o histórico (abrir a conversa fica instantâneo)
@@ -548,7 +552,7 @@ async function detalhe(db, id) {
     return { analise: a, nomes: { ERROS, RESULTADOS, OBJECOES, FASES: FASE_NOME }, mensagens: M.map(m => ({ em: m.createdAt, cliente: !!m.received, interna: !!m.isInternal, texto: m.body || "", anexos: (m.attachments || []).map(x => ({ ...x, audio: ehAudio(x), transcricao: T[x.url] || "" })) })) };
   } finally { await k.end().catch(() => {}); }
 }
-async function refaz(db, id, o = {}) { const L = String(id).startsWith("w:") ? await listaW(120, 2000) : await listaConvs(db, 120).catch(() => []), c = L.find(x => x.id === id) || (o.c ? { id, nome: o.c.nome || "", tel: String(o.c.tel || "").replace(/\D/g, ""), ult: new Date().toISOString(), attendants: [], contact: { externalInfo: { pipelineIds: [] } } } : null); if (!c) throw new Error("Conversa não está na lista dos últimos 120 dias"); const F = await funis(db).catch(() => []); const V = await vendasDe([c.tel], new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), hojeBR()); return analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [] }); }
+async function refaz(db, id, o = {}) { const L = String(id).startsWith("w:") ? await listaW(120, 2000) : await listaConvs(db, 120).catch(() => []), c = L.find(x => x.id === id) || (o.c ? { id, nome: o.c.nome || "", tel: String(o.c.tel || "").replace(/\D/g, ""), ult: new Date().toISOString(), attendants: [], contact: { externalInfo: { pipelineIds: [] } } } : null); if (!c) throw new Error("Conversa não está na lista dos últimos 120 dias"); const F = await funis(db).catch(() => []); const V = await vendasDe([c.tel], new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), hojeBR()); return analisaUma(db, c, F, { compras: V[String(c.tel).slice(-8)] || [], ate: o.ate }); }
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 

@@ -640,9 +640,9 @@ module.exports = async (req, res) => {
     if (!id || /^g:/.test(id)) return send(res, 400, { error: { code: "valor", message: "conversa inválida" } });
     const min = Math.floor(Date.now() / 60000), cnt = String((await db2.hget("ia:auto", "_n").catch(() => "")) || "").split(":"), n = +cnt[0] === min ? +cnt[1] || 0 : 0;
     const ult = +((await db2.hget("ia:auto", id).catch(() => 0)) || 0);
-    if (n >= 12 || Date.now() - ult < 20000) return send(res, 200, { pulou: true });
+    if (n >= 12 || Date.now() - ult < 8000) return send(res, 200, { pulou: true });
     await db2.hset("ia:auto", id, String(Date.now())).catch(() => {}); await db2.hset("ia:auto", "_n", min + ":" + (n + 1)).catch(() => {});
-    const A = require("./_analise"); try { await A.refaz(db2, id, { c: { nome: b2.nome, tel: b2.tel } }); } catch (e) { return send(res, 200, { erro: String(e.message || e).slice(0, 160) }); }
+    const A = require("./_analise"); try { await A.refaz(db2, id, { c: { nome: b2.nome, tel: b2.tel }, ate: b2.ate }); } catch (e) { return send(res, 200, { erro: String(e.message || e).slice(0, 160) }); }
     return send(res, 200, await A.sugestao(id)); }
   // 🎬 BIBLIOTECA DE MÍDIA (vídeos, fotos e áudios prontos para mandar ao lead). Todos veem e mandam; só o gerente tira.
   { const qm = new URL(req.url, "http://x").searchParams;
