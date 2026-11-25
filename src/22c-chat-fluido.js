@@ -33,17 +33,17 @@ function marcaVisto(id){id=String(id||"");if(!id)return;const ch=S.dc&&S.dc.chat
 // COPILOTO AO VIVO: cada mensagem nova do cliente (com a conversa aberta) → a IA relê na hora (espera 6 s para juntar
 // mensagens em sequência). A resposta nova entra no 📋 Template (com ✨) e já vem escrita na caixa se ela estiver vazia.
 S.iaAuto={};
-function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;const u=ch.msgs[ch.msgs.length-1];if(!u.received)return;
+function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;const u=ch.msgs[ch.msgs.length-1];const espera=u.received?6000:12000;
   const id=String(C.id),q=u.createdAt;const sug=(S.iaSug||{})[C.id];
   if(sug&&sug.analisado_em&&Date.parse(sug.analisado_em)>=Date.parse(q))return; // já é a resposta para essa mensagem
   if(S.iaAuto[id]&&S.iaAuto[id].q===q)return;clearTimeout((S.iaAuto[id]||{}).tm);
-  S.iaAuto[id]={q,tm:setTimeout(()=>iaAutoRoda(C,q),6000)};iaAutoBotao(true)}
+  S.iaAuto[id]={q,tm:setTimeout(()=>iaAutoRoda(C,q),espera)};iaAutoBotao(true)}
 async function iaAutoRoda(C,q){const id=String(C.id);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}
   try{const r=await fetch("/api/ads?op=ia_auto",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:C.nome||"",tel:C.tel||""})});const j=await r.json().catch(()=>({}));
     if(j&&j.tem){S.iaSug[C.id]=iaComNome(j);try{preResposta(C,S.dc.chat)}catch(_){}const r3=document.querySelector(".c3r");if(r3&&typeof c3Detalhes==="function"){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y}
       const b=document.getElementById("iaSug");if(b&&typeof iaSugHTML==="function")b.outerHTML=iaSugHTML(C);
       const p=document.getElementById("c3Tpl"),bt=document.querySelector("[data-c3tpl]");if(p&&bt){p.remove();bt.click()}else if(bt){bt.classList.add("iaNova");S.iaNovaId=id}}
-    else if(j&&j.pulou)setTimeout(()=>iaBusca(C,true),15000)}catch(_){}iaAutoBotao(false)}
+    else if(j&&j.pulou)setTimeout(()=>{if(S.crmChat&&String(S.crmChat.id)===id&&S.iaAuto[id]&&S.iaAuto[id].q===q)iaAutoRoda(C,q);else iaBusca(C,true)},21000)}catch(_){}iaAutoBotao(false)}
 function iaAutoBotao(on){S.iaPensaId=on&&S.crmChat?String(S.crmChat.id):null;const bt=document.querySelector("[data-c3tpl]");if(!bt)return;bt.classList.toggle("iaPensa",!!on)}
 {const _cp2=chatPinta;chatPinta=function(){const r=_cp2.apply(this,arguments);try{if(r)iaAutoVer(S.crmChat,S.dc.chat)}catch(_){}return r}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-c3tpl]");if(b){b.classList.remove("iaNova");S.iaNovaId=null}},true);

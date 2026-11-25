@@ -28,7 +28,7 @@ async function salva(db, lista, quem, semLacrado) {
 }
 function texto() {
   return `TABELA OFICIAL DE PREÇOS DA LOJA (etiquetas, atualizada em ${atual.atualizado}) — único lugar de onde você pode tirar preço além da própria conversa:\n` +
-    atual.tabela.map(x => `- ${x.modelo} ${x.memoria} ${x.estado}: R$ ${brl(x.preco)} à vista (PIX/dinheiro) ou 12x de R$ ${brl(parcela(x.preco))} sem juros no cartão`).join("\n") +
+    atual.tabela.map(x => `- ${x.modelo} ${x.memoria} ${x.estado}: 12x de R$ ${brl(parcela(x.preco))} sem juros (etiqueta R$ ${brl(x.preco)} no cartão; à vista tem desconto — só se o cliente pedir)`).join("\n") +
     `\nMODELOS QUE NÃO EXISTEM MAIS LACRADOS NO MERCADO (a Apple parou de fabricar — só seminovo): ${atual.semLacrado || SEM_LACRADO}.` +
     `\nModelo, memória ou condição que NÃO está nesta tabela: não tem preço oficial aqui — não estime; diga que já passa o valor certinho e avise o vendedor.`;
 }
