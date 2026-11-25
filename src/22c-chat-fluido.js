@@ -40,7 +40,7 @@ function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(Strin
   S.iaAuto[id]={q,tm:setTimeout(()=>iaAutoRoda(C,q),espera)};iaAutoBotao(true)}
 async function iaAutoRoda(C,q){const id=String(C.id);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}
   try{const r=await fetch("/api/ads?op=ia_auto",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:C.nome||"",tel:C.tel||""})});const j=await r.json().catch(()=>({}));
-    if(j&&j.tem){S.iaSug[C.id]=iaComNome(j);try{preResposta(C,S.dc.chat)}catch(_){}const r3=document.querySelector(".c3r");if(r3&&typeof c3Detalhes==="function"){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y}
+    if(j&&j.tem){S.iaSug[C.id]=iaComNome(j);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}try{preResposta(C,S.dc.chat)}catch(_){}const r3=document.querySelector(".c3r");if(r3&&typeof c3Detalhes==="function"){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y}
       const b=document.getElementById("iaSug");if(b&&typeof iaSugHTML==="function")b.outerHTML=iaSugHTML(C);
       const p=document.getElementById("c3Tpl"),bt=document.querySelector("[data-c3tpl]");if(p&&bt){p.remove();bt.click()}else if(bt){bt.classList.add("iaNova");S.iaNovaId=id}}
     else if(j&&j.pulou)setTimeout(()=>{if(S.crmChat&&String(S.crmChat.id)===id&&S.iaAuto[id]&&S.iaAuto[id].q===q)iaAutoRoda(C,q);else iaBusca(C,true)},21000)}catch(_){}iaAutoBotao(false)}

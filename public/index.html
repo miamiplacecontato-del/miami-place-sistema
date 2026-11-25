@@ -8169,14 +8169,17 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
 function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)for(let i=ch.msgs.length-1;i>=0;i--){const m=ch.msgs[i];if(m.received)continue;const a=(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1];if(a)return a.trim()}
   const env=(S.envios||[]).filter(e=>C&&e.conv===C.id);if(env.length)return S.nome||"Paulo Cesar";return C&&C.quem||""}
 function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
+  if(S.crmChat&&String(S.crmChat.id)!==String(C.id))return;if(ch.id!=null&&String(ch.id)!==String(C.id))return;
   const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");
   const ta=document.getElementById("chatMsg");if(!ta||ta.dataset.prk===k+"|"+chave||(ta.value.trim()&&ta.dataset.pre!=="1"))return;ta.dataset.prk=k+"|"+chave;
+  // o texto pronto que já apareceu FICA (mesmo se a IA reler e escrever diferente) até chegar mensagem nova nesta conversa
+  S.preFeito=S.preFeito||{};const pf=S.preFeito[k];if(pf&&pf.n===ch.msgs.length&&pf.t){if(ta.value!==pf.t&&(!ta.value.trim()||ta.dataset.pre==="1")){ta.value=pf.t;ta.dataset.pre="1";ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}return}
   // 2º caso: a loja falou por último e o cliente sumiu há 20+ min → a reativação do Copiloto (com contexto) já vem escrita
   const u=ch.msgs[ch.msgs.length-1],sil=u&&!u.received?Date.now()-Date.parse(u.createdAt):0;
   const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"")
    // 3º caso (atendimento com a IA): o cliente falou por último e a IA já leu essa mensagem → a resposta recomendada vem escrita
    ||(u&&u.received&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>=Date.parse(u.createdAt)?sug.mensagem:"");if(!t)return;
-  ta.value=t;ta.dataset.pre="1";ta.dispatchEvent(new Event("input",{bubbles:true}));
+  ta.value=t;ta.dataset.pre="1";S.preFeito[k]={n:ch.msgs.length,t};ta.dispatchEvent(new Event("input",{bubbles:true}));
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
 document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="chatMsg")delete e.target.dataset.pre},true);
@@ -8228,7 +8231,7 @@ function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(Strin
   S.iaAuto[id]={q,tm:setTimeout(()=>iaAutoRoda(C,q),espera)};iaAutoBotao(true)}
 async function iaAutoRoda(C,q){const id=String(C.id);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}
   try{const r=await fetch("/api/ads?op=ia_auto",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:C.nome||"",tel:C.tel||""})});const j=await r.json().catch(()=>({}));
-    if(j&&j.tem){S.iaSug[C.id]=iaComNome(j);try{preResposta(C,S.dc.chat)}catch(_){}const r3=document.querySelector(".c3r");if(r3&&typeof c3Detalhes==="function"){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y}
+    if(j&&j.tem){S.iaSug[C.id]=iaComNome(j);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}try{preResposta(C,S.dc.chat)}catch(_){}const r3=document.querySelector(".c3r");if(r3&&typeof c3Detalhes==="function"){const y=r3.scrollTop;r3.innerHTML=c3Detalhes(C);r3.scrollTop=y}
       const b=document.getElementById("iaSug");if(b&&typeof iaSugHTML==="function")b.outerHTML=iaSugHTML(C);
       const p=document.getElementById("c3Tpl"),bt=document.querySelector("[data-c3tpl]");if(p&&bt){p.remove();bt.click()}else if(bt){bt.classList.add("iaNova");S.iaNovaId=id}}
     else if(j&&j.pulou)setTimeout(()=>{if(S.crmChat&&String(S.crmChat.id)===id&&S.iaAuto[id]&&S.iaAuto[id].q===q)iaAutoRoda(C,q);else iaBusca(C,true)},21000)}catch(_){}iaAutoBotao(false)}
