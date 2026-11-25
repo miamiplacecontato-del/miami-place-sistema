@@ -8595,13 +8595,19 @@ ${P}.c3 .c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD
  addEventListener("scroll",zera,true);setInterval(zera,1500)}
 // ---------- a lista de conversas NÃO volta para o topo quando a tela é redesenhada (abrir conversa, mensagem nova, IA) ----------
 {const _rd=render;render=function(){const pega=()=>{const L=document.getElementById("convLista");if(!L)return null;return[L,L.closest(".c3l"),L.parentElement].filter(Boolean).map(x=>({sel:x.id?"#"+x.id:x.classList.contains("c3l")?".c3l":null,y:x.scrollTop})).filter(o=>o.sel&&o.y>0)};
-  const antes=arguments[0]&&!(typeof c3Ativo==="function"&&c3Ativo())?null:pega(),r=_rd.apply(this,arguments);if(antes&&antes.length){const volta=()=>antes.forEach(o=>{const x=document.querySelector(o.sel);if(x&&Math.abs(x.scrollTop-o.y)>2)x.scrollTop=o.y});volta();requestAnimationFrame(()=>requestAnimationFrame(volta));setTimeout(volta,120);setTimeout(volta,400)}return r}}
+  const antes=arguments[0]&&!(typeof c3Ativo==="function"&&c3Ativo())?null:pega(),r=_rd.apply(this,arguments);if(antes&&antes.length){const volta=()=>antes.forEach(o=>{const x=document.querySelector(o.sel);if(x&&Math.abs(x.scrollTop-o.y)>2)x.scrollTop=o.y});volta();requestAnimationFrame(()=>requestAnimationFrame(volta))}return r}}
 // ---------- cores certas já no desenho (antes o ajuste automático de contraste corrigia 120 ms depois e as letras "piscavam" a cada atualização) ----------
 {const st=document.createElement("style");st.textContent=`html body .c3 :is(b,strong,h3,h4):not([style*="color"]){color:#ECEAF2!important;-webkit-text-fill-color:#ECEAF2!important}
 html body .c3 small:not([style*="color"]){color:#A1A1AA!important;-webkit-text-fill-color:#A1A1AA!important}
 html body .c3 :is(.small.muted,span.muted):not([style*="color"]){color:#9AA3C7!important;-webkit-text-fill-color:#9AA3C7!important}
 html body .c3 .wabadge{color:#062B14!important;-webkit-text-fill-color:#062B14!important}
 html body .c3 .crmavatar{color:#fff!important;-webkit-text-fill-color:#fff!important}`;document.head.appendChild(st)}
+// ---------- posição da lista e do painel da direita aplicada ANTES de a tela aparecer (sem "pula e volta") ----------
+// Guarda a rolagem enquanto você rola; quando a tela é redesenhada, a lista nova já nasce na mesma posição (o observador roda antes da pintura).
+{const POSV={};let ult={};
+ document.addEventListener("scroll",e=>{const t=e.target;if(!t||t.nodeType!==1)return;if(t.id==="convLista")POSV.lista=t.scrollTop;else if(t.classList&&t.classList.contains("c3r")){POSV.dir=t.scrollTop;POSV.dirId=S.crmChat&&S.crmChat.id}},true);
+ new MutationObserver(()=>{const L=document.getElementById("convLista");if(L&&L!==ult.L){ult.L=L;if(POSV.lista&&Math.abs(L.scrollTop-POSV.lista)>2)L.scrollTop=POSV.lista}
+   const R=document.querySelector(".c3r");if(R&&R!==ult.R){ult.R=R;if(POSV.dir&&S.crmChat&&POSV.dirId===S.crmChat.id)R.scrollTop=POSV.dir}}).observe(document.body,{childList:true,subtree:true})}
 
 // 🎬 BIBLIOTECA DE MÍDIA nas CONFIGURAÇÕES da DIANA: tela própria para subir (arrastar ou escolher), renomear e tirar
 // os vídeos, fotos e áudios prontos. É a mesma biblioteca do botão 🎬 Mídia da conversa (Redis "midia:lib" + Blob).
