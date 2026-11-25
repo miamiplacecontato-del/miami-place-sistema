@@ -8309,10 +8309,10 @@ async function midSobe(files){if(!files||!files.length)return;for(const f of fil
   catch(e){toast("Não subiu "+f.name+": "+String(e.message||e).replace(/^Vercel Blob: /,""))}}}
 // mandar para a conversa aberta
 async function midEnvia(x){const C=S.crmChat;if(!C)return;document.getElementById("c3Mid")&&document.getElementById("c3Mid").remove();
-  if(x.tipo==="video"){if(String(C.id).startsWith("w:")){toast("Vídeo pelo WhatsApp da DIANA ainda não dá — mande pelo número principal.");return}
-    const e={id:Date.now().toString(36),conv:C.id,tipo:"VIDEO",leg:"",fase:"Mandando o vídeo…"};S.envios.push(e);const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
+  if(x.tipo==="video"||(x.tipo==="audio"&&String(C.id).startsWith("w:"))){const ehV=x.tipo==="video";
+    const e={id:Date.now().toString(36),conv:C.id,tipo:ehV?"VIDEO":"AUDIO",leg:"",fase:ehV?"Mandando o vídeo…":"Mandando o áudio…"};S.envios.push(e);const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
     const tira=ms=>setTimeout(()=>{S.envios=S.envios.filter(y=>y!==e);chatPinta()||render()},ms);
-    try{const r=await fetch("/api/midia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:"VIDEO",conv:C.id,url:x.url,legenda:"",manter:true})}),j=await r.json().catch(()=>({}));
+    try{const r=await fetch("/api/midia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:ehV?"VIDEO":"AUDIO",conv:C.id,url:x.url,mime:x.mime||"",legenda:"",manter:true})}),j=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);e.fase="Enviado ✓";envioAtualiza(e);tique();if(S.dc.chat)S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),2500);tira(4000)}
     catch(err){e.erro=String(err.message||err);envioAtualiza(e);toast("Não foi: "+e.erro);tira(10000)}return}
   try{const b=await fetch(x.url).then(r=>{if(!r.ok)throw new Error("arquivo sumiu");return r.blob()});
@@ -8591,6 +8591,20 @@ document.addEventListener("drop",e=>{const d=e.target.closest&&e.target.closest(
 #mgModal .mgrod{display:flex;align-items:center;justify-content:space-between;padding:4px 9px 8px}#mgModal .mgrod small{color:#71717A;font-size:.66rem}
 #mgModal .mgrod button{background:none!important;border:0!important;color:#71717A!important;cursor:pointer;padding:2px 4px!important;width:auto!important}#mgModal .mgrod button:hover{color:#F87171!important}
 #mgModal .mgvazio{color:#71717A;padding:24px;text-align:center}`;document.head.appendChild(st)})();
+// 🎤 ÁUDIO: botão próprio na barra da conversa (ao lado de 🎬 Mídia) — abre a biblioteca já só com os áudios gravados.
+// 🎬 Mídia passa a mostrar vídeos e fotos. O nome de cada item (o que aparece no atalho) é editado em Configurações → Biblioteca de mídia.
+{const _b=c3Barra;c3Barra=function(C){return _b.apply(this,arguments).replace('<button type="button" class="ghost sm" data-c3mid>','<button type="button" class="ghost sm" data-c3aud>🎤 Áudio</button><button type="button" class="ghost sm" data-c3mid>')}}
+document.addEventListener("click",e=>{if(!e.target.closest)return;const a=e.target.closest("[data-c3aud]"),m=e.target.closest("[data-c3mid]");
+  if(m&&!a){if(S.midFiltro==="audio")S.midFiltro="todos";return} // segue para o midAbre normal
+  if(!a)return;e.preventDefault();e.stopImmediatePropagation();const aberto=document.getElementById("c3Mid");
+  if(aberto&&S.midFiltro==="audio"){aberto.remove();return}S.midFiltro="audio";if(aberto)aberto.remove();midAbre(a)},true);
+// no painel, áudio aparece como linha (nome grande + ▶ ouvir + Enviar) — mais rápido de achar que um quadrado
+(()=>{const st=document.createElement("style");st.textContent=`.c3mid .midgrade:has(.midcard){}.c3barra [data-c3aud]{margin-left:0!important}`;document.head.appendChild(st)})();
+{const _p=midPainel;midPainel=function(){if(S.midFiltro!=="audio")return _p.apply(this,arguments);const L=(S.midLib||[]).filter(x=>x.tipo==="audio");
+  return`<div class="midtopo"><b>🎤 Áudios gravados</b><span class="small muted" style="margin-left:6px">toque ▶ para ouvir · Enviar manda na hora</span><label class="ghost sm midadd">+ Adicionar<input type="file" id="midArq" accept="audio/*" multiple hidden></label></div>
+  ${S.midLib===null?'<div class="small muted" style="padding:10px">Carregando…</div>':L.length?`<div class="audlista">${L.map(x=>`<div class="audl"><button type="button" class="ghost sm" data-midver="${esc(x.id)}" title="Ouvir">▶</button><span class="audn" title="${esc(x.nome)}">${esc(x.nome)}</span><button type="button" class="pri sm" data-midenv="${esc(x.id)}">Enviar</button></div>`).join("")}</div>`:'<div class="small muted" style="padding:10px">Nenhum áudio ainda. Grave no celular (garantia, troca, como chegar na loja…) e suba em <b>Configurações → Biblioteca de mídia</b> ou em <b>+ Adicionar</b>.</div>'}`}}
+(()=>{const st=document.createElement("style");st.textContent=`.c3mid .audlista{display:flex;flex-direction:column;gap:5px}.c3mid .audl{display:flex;align-items:center;gap:8px;background:#101016;border:1px solid #26262C;border-radius:10px;padding:6px 8px}
+.c3mid .audn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.8rem;color:#E4E4E7}`;document.head.appendChild(st)})();
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};

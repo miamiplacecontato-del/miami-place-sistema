@@ -24,10 +24,10 @@ async function midSobe(files){if(!files||!files.length)return;for(const f of fil
   catch(e){toast("Não subiu "+f.name+": "+String(e.message||e).replace(/^Vercel Blob: /,""))}}}
 // mandar para a conversa aberta
 async function midEnvia(x){const C=S.crmChat;if(!C)return;document.getElementById("c3Mid")&&document.getElementById("c3Mid").remove();
-  if(x.tipo==="video"){if(String(C.id).startsWith("w:")){toast("Vídeo pelo WhatsApp da DIANA ainda não dá — mande pelo número principal.");return}
-    const e={id:Date.now().toString(36),conv:C.id,tipo:"VIDEO",leg:"",fase:"Mandando o vídeo…"};S.envios.push(e);const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
+  if(x.tipo==="video"||(x.tipo==="audio"&&String(C.id).startsWith("w:"))){const ehV=x.tipo==="video";
+    const e={id:Date.now().toString(36),conv:C.id,tipo:ehV?"VIDEO":"AUDIO",leg:"",fase:ehV?"Mandando o vídeo…":"Mandando o áudio…"};S.envios.push(e);const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
     const tira=ms=>setTimeout(()=>{S.envios=S.envios.filter(y=>y!==e);chatPinta()||render()},ms);
-    try{const r=await fetch("/api/midia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:"VIDEO",conv:C.id,url:x.url,legenda:"",manter:true})}),j=await r.json().catch(()=>({}));
+    try{const r=await fetch("/api/midia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:ehV?"VIDEO":"AUDIO",conv:C.id,url:x.url,mime:x.mime||"",legenda:"",manter:true})}),j=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);e.fase="Enviado ✓";envioAtualiza(e);tique();if(S.dc.chat)S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),2500);tira(4000)}
     catch(err){e.erro=String(err.message||err);envioAtualiza(e);toast("Não foi: "+e.erro);tira(10000)}return}
   try{const b=await fetch(x.url).then(r=>{if(!r.ok)throw new Error("arquivo sumiu");return r.blob()});

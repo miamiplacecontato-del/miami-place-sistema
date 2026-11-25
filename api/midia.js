@@ -116,7 +116,15 @@ module.exports = async (req, res) => {
   const b = await readBody(req).catch(() => ({}));
   // legenda da foto/vídeo com o nome de quem está logado
   if (b.legenda) { const nm = await require("./_lib").nomeAssinatura(req).catch(() => null); b.legenda = require("./_lib").assina(nm, b.legenda); }
-  if (b.tipo === "VIDEO" && String(b.conv || "").startsWith("w:")) return send(res, 400, { error: { code: "video", message: "Vídeo pelo WhatsApp da DIANA ainda não: mande o vídeo pelo DataCrazy ou como link." } });
+  // vídeo/áudio JÁ GRAVADO (biblioteca 🎬/🎤, link do Blob) pelo WhatsApp próprio da DIANA (WAHA): manda pelo link
+  if ((b.tipo === "VIDEO" || (b.tipo === "AUDIO" && b.url)) && String(b.conv || "").startsWith("w:")) {
+    const chat = String(b.conv).slice(2); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
+    if (!/^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(String(b.url || ""))) return send(res, 400, { error: { code: "url", message: "Arquivo inválido" } });
+    const c = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+    const ehV = b.tipo === "VIDEO", nomeA = (ehV ? "video-" : "audio-") + Date.now() + "." + (ehV ? "mp4" : (String(b.url).split("?")[0].split(".").pop() || "mp3").slice(0, 4));
+    const r = await require("./_dianamotor").waMidia(c, chat, String(b.url), ehV ? String(b.legenda || "") : "", { mime: ehV ? "video/mp4" : (String(b.mime || "").split(";")[0] || "audio/mpeg"), nome: nomeA });
+    return r.ok ? send(res, 200, { ok: true, via: r.via }) : send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });
+  }
   if (b.tipo === "VIDEO") return video(req, res, b, tok);
   const tipo = b.tipo === "IMAGE" ? "IMAGE" : b.tipo === "AUDIO" ? "AUDIO" : null;
   const mime = String(b.mime || "").split(";")[0].trim().toLowerCase();
