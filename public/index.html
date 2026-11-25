@@ -5993,9 +5993,9 @@ try{S.dSideOff=!!localStorage.getItem("dSideOff")}catch(_){}
  function ajusta(root){const C=new Map(),fz=el=>{if(C.has(el))return C.get(el);const v=fundo(el);C.set(el,v);return v};const L=(root.nodeType===1?[root,...root.querySelectorAll("*")]:[]);for(const el of L){if(!temTexto(el)||/^(SCRIPT|STYLE|SVG|PATH|OPTION)$/i.test(el.tagName))continue;const cs=getComputedStyle(el);if(cs.visibility==="hidden"||cs.display==="none"||cs.backgroundClip==="text"||cs.webkitBackgroundClip==="text"||+cs.opacity<.3)continue;
    const t=rgb(cs.webkitTextFillColor&&cs.webkitTextFillColor!=="rgba(0, 0, 0, 0)"?cs.webkitTextFillColor:cs.color);const b=fz(el);if(!t||!b)continue;
    const lt=lum(t),lb=lum(b),r=(Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05);if(r>=3)continue;
-   const cor=lb<.35?"#eceaf2":"#1d1a26";el.style.setProperty("color",cor,"important");el.style.setProperty("-webkit-text-fill-color",cor,"important")}}
+   const cor=lb<.35?"#eceaf2":"#1d1a26";if(el.dataset.ctr===cor)continue;el.dataset.ctr=cor;el.style.setProperty("color",cor,"important");el.style.setProperty("-webkit-text-fill-color",cor,"important")}}
  let fila=new Set(),tm=0;const roda=()=>{tm=0;const L=[...fila];fila.clear();L.forEach(n=>{try{if(n.isConnected)ajusta(n)}catch(_){}})};
- new MutationObserver(ms=>{for(const m of ms){if(m.type==="childList")m.addedNodes.forEach(n=>{if(n.nodeType===1)fila.add(n);else if(n.parentElement)fila.add(n.parentElement)});else if(m.target.nodeType===1)fila.add(m.target)}if(!tm)tm=setTimeout(roda,120)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
+ new MutationObserver(ms=>{for(const m of ms){if(m.type==="childList")m.addedNodes.forEach(n=>{if(n.nodeType===1)fila.add(n);else if(n.parentElement)fila.add(n.parentElement)});else if(m.target.nodeType===1&&!(m.attributeName==="style"&&m.target.dataset&&m.target.dataset.ctr))fila.add(m.target)}if(!tm)tm=setTimeout(roda,120)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
  setTimeout(()=>ajusta(document.body),800);})();
 
 // catálogo de ações (igual ao DataCrazy): categoria → [nome, título, explicação, ícone]
@@ -7699,7 +7699,9 @@ async function dcConvMais(btn){const C=S.dc.conv;if(!C||C.fim||S.dc._mais)return
 function convListaHTML(){const C=S.dc.conv;const q=S.crmConvQ.trim();
   return C.lista.length?C.lista.map(convItem).join("")+(C.fim?`<div class="small muted" style="text-align:center;padding:10px">Essas são todas as conversas.</div>`:`<button type="button" class="ghost" data-convmais style="width:100%;margin-top:8px">Carregar mais conversas (dias anteriores)</button>`):`<div class="empty">${q?"Ninguém encontrado com “"+esc(q)+"”.":S.crmConvF==="esperando"?"Ninguém esperando resposta agora. 👏":"Nenhuma conversa."}</div>`}
 // troca só a lista (a busca continua com o teclado aberto)
-function convAtualizaLista(){const el=$("#convLista"),bx=$("#convBusca");if(!el||!S.dc.conv||document.activeElement!==bx)return false;el.innerHTML=convListaHTML();ligaConvItens(el);return true}
+// troca só a lista, no mesmo lugar: a rolagem (da lista e da coluna) e a conversa marcada ficam onde estavam
+function convListaRepinta(el){const rol=[el,el.closest(".c3l"),el.parentElement].filter(Boolean).map(x=>[x,x.scrollTop]);el.innerHTML=convListaHTML();ligaConvItens(el);rol.forEach(([x,y])=>{if(x.scrollTop!==y)x.scrollTop=y});return true}
+function convAtualizaLista(){const el=$("#convLista");if(!el||!S.dc.conv)return false;if(!S.crmChat&&!c3Ativo()&&document.activeElement!==$("#convBusca"))return false;return convListaRepinta(el)}
 function ligaConvItens(root){root.querySelectorAll("[data-convmais]").forEach(b=>b.onclick=()=>dcConvMais(b));root.querySelectorAll(".convitem[data-chat]").forEach(b=>b.onclick=()=>{abreChat({id:b.dataset.chat,lead:b.dataset.lead||null,tel:b.dataset.tel||"",nome:b.dataset.nome,quem:b.dataset.quem,foto:b.dataset.foto||""})})}
 function crmConversas(){const C=S.dc.conv,chave=convChave();if(!C||C.chave!==chave)dcConv();
   const esp=C&&C.chave===chave?C.lista.filter(c=>c.waiting).length:null;
@@ -7775,7 +7777,7 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     // AO VIVO: aplica na lista as conversas que mudaram (vêm prontas no pulso); só busca a lista de novo para as do WhatsApp próprio (w:)
     const CV=S.dc.conv,semFiltro=CV&&S.crmConvF!=="esperando"&&!S.crmConvQ.trim()&&S.crmFonte!=="diana";let aplicou=false;
     if(semFiltro){const P=(j.l||[]).filter(x=>x.d&&mudou.includes(x.id));for(const x of P){const i=CV.lista.findIndex(c=>c.id===x.id),ant=i>=0?CV.lista[i]:null,nv=Object.assign({},ant||{},x.d);if(i>=0)CV.lista[i]=nv;else CV.lista.unshift(nv);aplicou=true}
-      if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el&&!S.crmChat&&!c3Ativo()){el.innerHTML=convListaHTML();ligaConvItens(el)}else if(!convAtualizaLista())render()}}}
+      if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el)convListaRepinta(el);else render()}}}
     const soW=mudou.filter(id=>!(j.l||[]).some(x=>x.id===id&&x.d));
     if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&(soW.some(id=>id!==S.crmChat.id)||!semFiltro&&mudou.some(id=>id!==S.crmChat.id))&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
     if(S.crmChat&&(mudou.includes(S.crmChat.id)||String(S.crmChat.id).startsWith("w:")))dcChat(true);
@@ -8566,7 +8568,7 @@ body:has(.c3) header:has(.dbusca){background:linear-gradient(180deg,#1A1B25,#151
 .c3m .chattopo .crmavatar{width:36px!important;height:36px!important;min-width:36px!important;font-size:.9rem!important}
 .c3m .chattopo>button:not(.chatquem){width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;background:#24253200!important;border:1px solid #30313E!important}
 .c3etapas{background:#181922!important;border-bottom:1px solid #2A2B38!important;padding:6px 22px 6px 14px!important;box-sizing:border-box;max-width:100%;overflow:hidden}
-html body .c3etapas{flex:0 0 auto!important;min-height:44px}html body .c3et{flex:0 1 auto!important;min-width:0!important}html body .c3et small{white-space:nowrap}html body .c3lin{flex:1 1 4px;min-width:4px}
+html body .c3etapas{flex:0 0 auto!important}html body .c3et{flex:1 1 0!important;min-width:0!important}html body .c3et small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}html body .c3lin{flex:0 0 6px!important}
 /* barra de digitar */
 .c3barra{background:#181922!important;border-top:1px solid #262735!important}
 .c3m .crmenvia{display:flex!important;align-items:flex-end!important;gap:8px!important;padding:8px 12px 10px!important;background:#1A1B25!important;border-top:1px solid #262735!important}
@@ -8591,6 +8593,15 @@ ${P}.c3 .c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD
 (()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){#dianaConteudo:has(.c3){overflow:hidden!important}}`;document.head.appendChild(st)})();
 {const zera=()=>{const d=document.getElementById("dianaConteudo");if(d&&d.querySelector(".c3")&&innerWidth>=900){if(d.scrollTop)d.scrollTop=0;const p=d.parentElement;if(p&&p.scrollTop)p.scrollTop=0}};
  addEventListener("scroll",zera,true);setInterval(zera,1500)}
+// ---------- a lista de conversas NÃO volta para o topo quando a tela é redesenhada (abrir conversa, mensagem nova, IA) ----------
+{const _rd=render;render=function(){const pega=()=>{const L=document.getElementById("convLista");if(!L)return null;return[L,L.closest(".c3l"),L.parentElement].filter(Boolean).map(x=>({sel:x.id?"#"+x.id:x.classList.contains("c3l")?".c3l":null,y:x.scrollTop})).filter(o=>o.sel&&o.y>0)};
+  const antes=arguments[0]&&!(typeof c3Ativo==="function"&&c3Ativo())?null:pega(),r=_rd.apply(this,arguments);if(antes&&antes.length){const volta=()=>antes.forEach(o=>{const x=document.querySelector(o.sel);if(x&&Math.abs(x.scrollTop-o.y)>2)x.scrollTop=o.y});volta();requestAnimationFrame(()=>requestAnimationFrame(volta));setTimeout(volta,120);setTimeout(volta,400)}return r}}
+// ---------- cores certas já no desenho (antes o ajuste automático de contraste corrigia 120 ms depois e as letras "piscavam" a cada atualização) ----------
+{const st=document.createElement("style");st.textContent=`html body .c3 :is(b,strong,h3,h4):not([style*="color"]){color:#ECEAF2!important;-webkit-text-fill-color:#ECEAF2!important}
+html body .c3 small:not([style*="color"]){color:#A1A1AA!important;-webkit-text-fill-color:#A1A1AA!important}
+html body .c3 :is(.small.muted,span.muted):not([style*="color"]){color:#9AA3C7!important;-webkit-text-fill-color:#9AA3C7!important}
+html body .c3 .wabadge{color:#062B14!important;-webkit-text-fill-color:#062B14!important}
+html body .c3 .crmavatar{color:#fff!important;-webkit-text-fill-color:#fff!important}`;document.head.appendChild(st)}
 
 // 🎬 BIBLIOTECA DE MÍDIA nas CONFIGURAÇÕES da DIANA: tela própria para subir (arrastar ou escolher), renomear e tirar
 // os vídeos, fotos e áudios prontos. É a mesma biblioteca do botão 🎬 Mídia da conversa (Redis "midia:lib" + Blob).

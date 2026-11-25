@@ -201,9 +201,9 @@ try{S.dSideOff=!!localStorage.getItem("dSideOff")}catch(_){}
  function ajusta(root){const C=new Map(),fz=el=>{if(C.has(el))return C.get(el);const v=fundo(el);C.set(el,v);return v};const L=(root.nodeType===1?[root,...root.querySelectorAll("*")]:[]);for(const el of L){if(!temTexto(el)||/^(SCRIPT|STYLE|SVG|PATH|OPTION)$/i.test(el.tagName))continue;const cs=getComputedStyle(el);if(cs.visibility==="hidden"||cs.display==="none"||cs.backgroundClip==="text"||cs.webkitBackgroundClip==="text"||+cs.opacity<.3)continue;
    const t=rgb(cs.webkitTextFillColor&&cs.webkitTextFillColor!=="rgba(0, 0, 0, 0)"?cs.webkitTextFillColor:cs.color);const b=fz(el);if(!t||!b)continue;
    const lt=lum(t),lb=lum(b),r=(Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05);if(r>=3)continue;
-   const cor=lb<.35?"#eceaf2":"#1d1a26";el.style.setProperty("color",cor,"important");el.style.setProperty("-webkit-text-fill-color",cor,"important")}}
+   const cor=lb<.35?"#eceaf2":"#1d1a26";if(el.dataset.ctr===cor)continue;el.dataset.ctr=cor;el.style.setProperty("color",cor,"important");el.style.setProperty("-webkit-text-fill-color",cor,"important")}}
  let fila=new Set(),tm=0;const roda=()=>{tm=0;const L=[...fila];fila.clear();L.forEach(n=>{try{if(n.isConnected)ajusta(n)}catch(_){}})};
- new MutationObserver(ms=>{for(const m of ms){if(m.type==="childList")m.addedNodes.forEach(n=>{if(n.nodeType===1)fila.add(n);else if(n.parentElement)fila.add(n.parentElement)});else if(m.target.nodeType===1)fila.add(m.target)}if(!tm)tm=setTimeout(roda,120)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
+ new MutationObserver(ms=>{for(const m of ms){if(m.type==="childList")m.addedNodes.forEach(n=>{if(n.nodeType===1)fila.add(n);else if(n.parentElement)fila.add(n.parentElement)});else if(m.target.nodeType===1&&!(m.attributeName==="style"&&m.target.dataset&&m.target.dataset.ctr))fila.add(m.target)}if(!tm)tm=setTimeout(roda,120)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
  setTimeout(()=>ajusta(document.body),800);})();
 
 // catálogo de ações (igual ao DataCrazy): categoria → [nome, título, explicação, ícone]

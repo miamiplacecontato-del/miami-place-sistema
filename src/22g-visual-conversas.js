@@ -39,7 +39,7 @@ body:has(.c3) header:has(.dbusca){background:linear-gradient(180deg,#1A1B25,#151
 .c3m .chattopo .crmavatar{width:36px!important;height:36px!important;min-width:36px!important;font-size:.9rem!important}
 .c3m .chattopo>button:not(.chatquem){width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;background:#24253200!important;border:1px solid #30313E!important}
 .c3etapas{background:#181922!important;border-bottom:1px solid #2A2B38!important;padding:6px 22px 6px 14px!important;box-sizing:border-box;max-width:100%;overflow:hidden}
-html body .c3etapas{flex:0 0 auto!important;min-height:44px}html body .c3et{flex:0 1 auto!important;min-width:0!important}html body .c3et small{white-space:nowrap}html body .c3lin{flex:1 1 4px;min-width:4px}
+html body .c3etapas{flex:0 0 auto!important}html body .c3et{flex:1 1 0!important;min-width:0!important}html body .c3et small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}html body .c3lin{flex:0 0 6px!important}
 /* barra de digitar */
 .c3barra{background:#181922!important;border-top:1px solid #262735!important}
 .c3m .crmenvia{display:flex!important;align-items:flex-end!important;gap:8px!important;padding:8px 12px 10px!important;background:#1A1B25!important;border-top:1px solid #262735!important}
@@ -64,3 +64,12 @@ ${P}.c3 .c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD
 (()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){#dianaConteudo:has(.c3){overflow:hidden!important}}`;document.head.appendChild(st)})();
 {const zera=()=>{const d=document.getElementById("dianaConteudo");if(d&&d.querySelector(".c3")&&innerWidth>=900){if(d.scrollTop)d.scrollTop=0;const p=d.parentElement;if(p&&p.scrollTop)p.scrollTop=0}};
  addEventListener("scroll",zera,true);setInterval(zera,1500)}
+// ---------- a lista de conversas NÃO volta para o topo quando a tela é redesenhada (abrir conversa, mensagem nova, IA) ----------
+{const _rd=render;render=function(){const pega=()=>{const L=document.getElementById("convLista");if(!L)return null;return[L,L.closest(".c3l"),L.parentElement].filter(Boolean).map(x=>({sel:x.id?"#"+x.id:x.classList.contains("c3l")?".c3l":null,y:x.scrollTop})).filter(o=>o.sel&&o.y>0)};
+  const antes=arguments[0]&&!(typeof c3Ativo==="function"&&c3Ativo())?null:pega(),r=_rd.apply(this,arguments);if(antes&&antes.length){const volta=()=>antes.forEach(o=>{const x=document.querySelector(o.sel);if(x&&Math.abs(x.scrollTop-o.y)>2)x.scrollTop=o.y});volta();requestAnimationFrame(()=>requestAnimationFrame(volta));setTimeout(volta,120);setTimeout(volta,400)}return r}}
+// ---------- cores certas já no desenho (antes o ajuste automático de contraste corrigia 120 ms depois e as letras "piscavam" a cada atualização) ----------
+{const st=document.createElement("style");st.textContent=`html body .c3 :is(b,strong,h3,h4):not([style*="color"]){color:#ECEAF2!important;-webkit-text-fill-color:#ECEAF2!important}
+html body .c3 small:not([style*="color"]){color:#A1A1AA!important;-webkit-text-fill-color:#A1A1AA!important}
+html body .c3 :is(.small.muted,span.muted):not([style*="color"]){color:#9AA3C7!important;-webkit-text-fill-color:#9AA3C7!important}
+html body .c3 .wabadge{color:#062B14!important;-webkit-text-fill-color:#062B14!important}
+html body .c3 .crmavatar{color:#fff!important;-webkit-text-fill-color:#fff!important}`;document.head.appendChild(st)}

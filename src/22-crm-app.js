@@ -252,7 +252,9 @@ async function dcConvMais(btn){const C=S.dc.conv;if(!C||C.fim||S.dc._mais)return
 function convListaHTML(){const C=S.dc.conv;const q=S.crmConvQ.trim();
   return C.lista.length?C.lista.map(convItem).join("")+(C.fim?`<div class="small muted" style="text-align:center;padding:10px">Essas são todas as conversas.</div>`:`<button type="button" class="ghost" data-convmais style="width:100%;margin-top:8px">Carregar mais conversas (dias anteriores)</button>`):`<div class="empty">${q?"Ninguém encontrado com “"+esc(q)+"”.":S.crmConvF==="esperando"?"Ninguém esperando resposta agora. 👏":"Nenhuma conversa."}</div>`}
 // troca só a lista (a busca continua com o teclado aberto)
-function convAtualizaLista(){const el=$("#convLista"),bx=$("#convBusca");if(!el||!S.dc.conv||document.activeElement!==bx)return false;el.innerHTML=convListaHTML();ligaConvItens(el);return true}
+// troca só a lista, no mesmo lugar: a rolagem (da lista e da coluna) e a conversa marcada ficam onde estavam
+function convListaRepinta(el){const rol=[el,el.closest(".c3l"),el.parentElement].filter(Boolean).map(x=>[x,x.scrollTop]);el.innerHTML=convListaHTML();ligaConvItens(el);rol.forEach(([x,y])=>{if(x.scrollTop!==y)x.scrollTop=y});return true}
+function convAtualizaLista(){const el=$("#convLista");if(!el||!S.dc.conv)return false;if(!S.crmChat&&!c3Ativo()&&document.activeElement!==$("#convBusca"))return false;return convListaRepinta(el)}
 function ligaConvItens(root){root.querySelectorAll("[data-convmais]").forEach(b=>b.onclick=()=>dcConvMais(b));root.querySelectorAll(".convitem[data-chat]").forEach(b=>b.onclick=()=>{abreChat({id:b.dataset.chat,lead:b.dataset.lead||null,tel:b.dataset.tel||"",nome:b.dataset.nome,quem:b.dataset.quem,foto:b.dataset.foto||""})})}
 function crmConversas(){const C=S.dc.conv,chave=convChave();if(!C||C.chave!==chave)dcConv();
   const esp=C&&C.chave===chave?C.lista.filter(c=>c.waiting).length:null;
@@ -328,7 +330,7 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     // AO VIVO: aplica na lista as conversas que mudaram (vêm prontas no pulso); só busca a lista de novo para as do WhatsApp próprio (w:)
     const CV=S.dc.conv,semFiltro=CV&&S.crmConvF!=="esperando"&&!S.crmConvQ.trim()&&S.crmFonte!=="diana";let aplicou=false;
     if(semFiltro){const P=(j.l||[]).filter(x=>x.d&&mudou.includes(x.id));for(const x of P){const i=CV.lista.findIndex(c=>c.id===x.id),ant=i>=0?CV.lista[i]:null,nv=Object.assign({},ant||{},x.d);if(i>=0)CV.lista[i]=nv;else CV.lista.unshift(nv);aplicou=true}
-      if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el&&!S.crmChat&&!c3Ativo()){el.innerHTML=convListaHTML();ligaConvItens(el)}else if(!convAtualizaLista())render()}}}
+      if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el)convListaRepinta(el);else render()}}}
     const soW=mudou.filter(id=>!(j.l||[]).some(x=>x.id===id&&x.d));
     if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&(soW.some(id=>id!==S.crmChat.id)||!semFiltro&&mudou.some(id=>id!==S.crmChat.id))&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
     if(S.crmChat&&(mudou.includes(S.crmChat.id)||String(S.crmChat.id).startsWith("w:")))dcChat(true);
