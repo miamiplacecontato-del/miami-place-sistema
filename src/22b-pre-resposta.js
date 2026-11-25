@@ -98,7 +98,7 @@ function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemA
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
 document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="chatMsg")delete e.target.dataset.pre},true);
 // a IA escreve {VENDEDOR} onde entra o nome de quem atende → troca pelo primeiro nome de quem está logado
-function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||""));
+function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||"")).replace(/\b([Ss]ou|[Aa]qui [eé]) (o|a) ([A-ZÁÉÍÓÚÂÊÔÃÕ][a-záéíóúâêôãõç]+)\b/g,(m,x,y,n)=>n===eu||/^(Miami|Place)$/.test(n)?m:x+" o "+eu);
   return{...j,mensagem:tr(j.mensagem),alternativas:(j.alternativas||[]).map(tr),midiaRoteiro:tr(j.midiaRoteiro)}}
 // depois de cada redesenho da tela, a caixa nova recebe de volta o texto pronto (se continuar valendo)
 {const _r=render;render=function(){const x=_r.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{if(S.crmChat&&S.dc&&S.dc.chat&&S.dc.chat.id===S.crmChat.id)preResposta(S.crmChat,S.dc.chat)}catch(_){}}));return x}}

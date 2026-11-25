@@ -6,6 +6,7 @@ const fs = require("fs"), path = require("path");
 const VAULT = process.env.VAULT || "C:/Users/cpaul/Downloads/SEGUNDO CEREBRO/Base de Conhecimento";
 const NOTAS = [
   "Miami Place/OBJEÇÃO.md",
+  "Miami Place/Respostas que funcionaram (Paulo).md",
   "Miami Place/Psicologia de Vendas - Miami Place (Treinamento da Equipe).md",
   "Vendas pelo WhatsApp - Curso Completo/07 - Os Primeiros 60 Segundos.md",
   "Vendas pelo WhatsApp - Curso Completo/08 - Estrutura de uma Conversa de Venda Completa.md",

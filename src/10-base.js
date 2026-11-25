@@ -393,11 +393,39 @@ addEventListener("touchstart",()=>{S.alvoScroll=null},{passive:true});
 function aplicaScroll(){if(S.alvoScroll==null)return;const alvo=S.alvoScroll,max=document.documentElement.scrollHeight-innerHeight;
   if(max>=alvo-2){window.scrollTo(0,alvo);S.alvoScroll=null}}
 let renderAdiado=null;
+// MORFA: aplica a tela nova em cima da atual mudando só o que é diferente.
+// Mantém: estilo/classe colocados depois por código quando a tela nova não traz (altura da coluna, cor ajustada), valor de campo de texto, foto/vídeo/áudio com o mesmo endereço.
+function morfa(a,b){
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.nodeType===1&&a.id!==b.id)){a.replaceWith(b);return}
+  if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+  for(const at of [...b.attributes]){if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value)}
+  for(const at of [...a.attributes]){if(!b.hasAttribute(at.name)&&!/^(style|data-ctr|data-sig|data-prk|data-pre|data-k)$/.test(at.name)&&at.name!=="class")a.removeAttribute(at.name)}
+  if(!b.hasAttribute("class")&&a.hasAttribute("class")&&!a.className.trim())a.removeAttribute("class");
+  if(/^(TEXTAREA|INPUT|SELECT)$/.test(a.nodeName)){if(a.nodeName==="SELECT"&&a.innerHTML!==b.innerHTML){a.innerHTML=b.innerHTML;a.value=b.value}return}
+  if(/^(IMG|VIDEO|AUDIO|IFRAME|CANVAS|svg)$/i.test(a.nodeName))return;
+  // casa cada parte pelo tipo + id + 1ª classe; conversa da lista casa pelo número dela (se subiu na lista, só é movida).
+  // Uma parte que foi levada para outro lugar (ex.: abas no topo) não desalinha o resto.
+  const A=[...a.childNodes],B=[...b.childNodes],usado=new Set(),porChave=new Map();
+  A.forEach(x=>{const k=x.nodeType===1&&x.getAttribute("data-chat");if(k&&!porChave.has(k))porChave.set(k,x)});
+  let r=0;const ancora=()=>{while(r<A.length&&usado.has(A[r]))r++;return A[r]||null};
+  for(const y of B){const k=y.nodeType===1&&y.getAttribute("data-chat");let x=null;
+    if(k){x=porChave.get(k)||null;if(x&&(usado.has(x)||!morfaCasa(x,y)))x=null}
+    else for(let t=r,v=0;t<A.length&&v<6;t++){if(usado.has(A[t]))continue;v++;if(morfaCasa(A[t],y)){x=A[t];break}}
+    const an=ancora();if(!x){a.insertBefore(y,an);continue}
+    usado.add(x);if(x!==an)a.insertBefore(x,an);morfa(x,y)}
+  A.forEach(x=>{if(!usado.has(x)&&x.parentNode===a)x.remove()})}
+function morfaCasa(x,y){if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName)return false;if(x.nodeType!==1)return true;
+  const c1=e=>(e.getAttribute("class")||"").trim().split(/\s+/)[0];return x.id===y.id&&c1(x)===c1(y)&&(x.getAttribute("data-chat")||"")===(y.getAttribute("data-chat")||"")}
+// mesma ideia para trocar o conteúdo de UMA parte (lista, painel da direita) sem apagar tudo
+function morfaHTML(el,html){const t=el.cloneNode(false);t.innerHTML=html;morfa(el,t)}
 function render(top){if(S.qdArrastando){clearTimeout(renderAdiado);renderAdiado=setTimeout(()=>render(top),400);return}if(top!==true&&Date.now()-ultimoScroll<320){clearTimeout(renderAdiado);renderAdiado=setTimeout(()=>render(),360);return}
   if(top===true){S.alvoScroll=POS[S.tab]||0}
   if(renderQ)return;renderQ=true;requestAnimationFrame(()=>{renderQ=false;
     if(document.activeElement&&["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)&&!document.activeElement.classList.contains("hap")&&document.activeElement.closest("#main")&&!top){return}
-    const h=VIEWS[S.tab](),igual=top!==true&&S._ultAba===S.tab&&S._ultHtml===h&&$("#main").querySelector(":scope>section.view");S._ultAba=S.tab;S._ultHtml=h;if(igual)S.anim="";else{if(typeof dScrollGuarda==="function")dScrollGuarda();$("#main").innerHTML='<section class="view '+(S.anim||"")+'">'+h+'</section>';S.anim="";bind();aplicaScroll();if(typeof dScrollVolta==="function")dScrollVolta()}if(S.aposArrasto){const fn=S.aposArrasto;S.aposArrasto=null;fn()}})}
+    const h=VIEWS[S.tab](),mesmaAba=S._ultAba===S.tab,igual=top!==true&&mesmaAba&&S._ultHtml===h&&$("#main").querySelector(":scope>section.view");S._ultAba=S.tab;S._ultHtml=h;if(igual)S.anim="";else{if(typeof dScrollGuarda==="function")dScrollGuarda();const sv=$("#main").querySelector(":scope>section.view");
+      // mesma tela: troca SÓ o que mudou (fotos, rolagem e texto digitado ficam; nada pisca). Tela nova: desenha do zero.
+      if(typeof MP_DIANA!=="undefined"&&MP_DIANA&&mesmaAba&&sv&&!S.anim&&!S.semMorfa){const nv=document.createElement("section");nv.className="view";nv.innerHTML=h;try{morfa(sv,nv)}catch(e){$("#main").innerHTML='<section class="view">'+h+'</section>'}}
+      else $("#main").innerHTML='<section class="view '+(S.anim||"")+'">'+h+'</section>';S.anim="";bind();aplicaScroll();if(typeof dScrollVolta==="function")dScrollVolta()}if(S.aposArrasto){const fn=S.aposArrasto;S.aposArrasto=null;fn()}})}
 const wd=dow(TODAY);
 $("#hdate").textContent="Miami Place · "+DIAS[wd]+", "+fdate(TODAY)+" de "+mesNome(TODAY);
 
