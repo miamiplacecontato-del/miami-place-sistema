@@ -157,11 +157,11 @@ module.exports = async (req, res) => {
     // Guardado 4 s no Redis para várias telas abertas não estourarem o limite do DataCrazy.
     if (q.get("op") === "pulso") {
       const db = store(), raw = db ? await db.hget("dc:pulso", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
-      if (c && Date.now() - c.em < 4000) return send(res, 200, c);
+      if (c && Date.now() - c.em < 3000) return send(res, 200, c);
       // DataCrazy + WhatsApp próprio (WAHA → Supabase): um falhar não derruba o outro
       const [r, W] = await Promise.all([dc.conversas({ status: "all", take: 25 }).catch(() => (c ? null : { data: [] })), (async () => { const k = await require("./_mensagens").conecta();
         try { return (await k.query("select distinct on (chat) chat, de_mim, criado_em from public.wa_mensagens where criado_em > now() - interval '7 days' and chat ~ '@(c\.us|lid|s\.whatsapp\.net)$' order by chat, criado_em desc")).rows.sort((x, y) => y.criado_em - x.criado_em).slice(0, 25); } finally { await k.end().catch(() => {}); } })().catch(() => [])]);
-      const lDc = r ? r.data.filter(x => !x.isGroup).map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient })) : c.l.filter(x => !String(x.id).startsWith("w:"));
+      const lDc = r ? r.data.filter(x => !x.isGroup).map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient, d: x })) : c.l.filter(x => !String(x.id).startsWith("w:"));
       const out = { em: Date.now(), l: lDc.concat(W.map(x => ({ id: "w:" + x.chat, u: new Date(x.criado_em).toISOString(), w: !x.de_mim, c: !x.de_mim }))) };
       if (db) db.hset("dc:pulso", "v", JSON.stringify(out)).catch(() => {});
       return send(res, 200, out);

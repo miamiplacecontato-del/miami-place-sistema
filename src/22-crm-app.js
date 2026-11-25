@@ -323,12 +323,17 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     const ant=S.pulso;S.pulso=novo;if(!Object.keys(ant).length)return;
     const mudou=Object.keys(novo).filter(id=>ant[id]!==novo[id]);if(!mudou.length)return;
     // tela de 3 colunas: com a conversa aberta, a lista da esquerda também atualiza (no máximo a cada 10 s; troca só a lista)
-    if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&mudou.some(id=>id!==S.crmChat.id)&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
+    // AO VIVO: aplica na lista as conversas que mudaram (vêm prontas no pulso); só busca a lista de novo para as do WhatsApp próprio (w:)
+    const CV=S.dc.conv,semFiltro=CV&&S.crmConvF!=="esperando"&&!S.crmConvQ.trim()&&S.crmFonte!=="diana";let aplicou=false;
+    if(semFiltro){const P=(j.l||[]).filter(x=>x.d&&mudou.includes(x.id));for(const x of P){const i=CV.lista.findIndex(c=>c.id===x.id),ant=i>=0?CV.lista[i]:null,nv=Object.assign({},ant||{},x.d);if(i>=0)CV.lista[i]=nv;else CV.lista.unshift(nv);aplicou=true}
+      if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el&&!S.crmChat&&!c3Ativo()){el.innerHTML=convListaHTML();ligaConvItens(el)}else if(!convAtualizaLista())render()}}}
+    const soW=mudou.filter(id=>!(j.l||[]).some(x=>x.id===id&&x.d));
+    if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&(soW.some(id=>id!==S.crmChat.id)||!semFiltro&&mudou.some(id=>id!==S.crmChat.id))&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
     if(S.crmChat&&(mudou.includes(S.crmChat.id)||String(S.crmChat.id).startsWith("w:")))dcChat(true);
-    else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas")dcConv(true);
+    else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas"&&(!aplicou||soW.length))dcConv(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
   catch(_){}finally{S._pulso=false}}
-siVivo(crmPulso,5000);
+siVivo(crmPulso,3000);
 /* ---- CRM · Hoje: conversas do dia por atendente (calculado no servidor: api/conversas) ---- */
 async function dcHoje(fresh){if(S.dc._hoje)return;S.dc._hoje=true;
   try{const r=await fetch("/api/conversas"+(fresh?"?fresh=1":""),{credentials:"same-origin"});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
