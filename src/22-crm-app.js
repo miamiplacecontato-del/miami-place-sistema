@@ -79,11 +79,16 @@ const horaCurta=s=>{const d=new Date(s),hj=new Date();const mesmoDia=d.toDateStr
 async function dcChat(fresh){const C=S.crmChat;if(!C)return;S.dc.chat=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat:{id:C.id,msgs:null};
   try{const m=await dcDireto(String(C.id).startsWith("g:")?"op=gmsgs&chat="+encodeURIComponent(C.id):String(C.id).startsWith("w:")?"op=wmsgs&chat="+encodeURIComponent(C.id):"op=msgs&id="+encodeURIComponent(C.id));if(S.crmChat&&S.crmChat.id===C.id&&S.dc.chat&&S.dc.chat.id===C.id){S.dc.chat.msgs=m.slice().reverse();(S.msgCache||(S.msgCache={}))[C.id]=S.dc.chat.msgs;S.chatTent=0}}catch(e){const mc=(S.msgCache||{})[C.id];if(S.dc.chat&&S.dc.chat.id===C.id&&!S.dc.chat.msgs&&mc)S.dc.chat.msgs=mc;S.chatTent=(S.chatTent||0)+1;if(S.chatTent<=3)setTimeout(()=>{if(S.crmChat&&S.crmChat.id===C.id)dcChat(true)},S.chatTent*2500);else{S.chatTent=0;dcErro(e)}}if(!S.crmChat||S.crmChat.id!==C.id)return;if(!chatPinta())render()}
 // Mensagem nova entra direto na conversa aberta, sem redesenhar a tela (assim chega mesmo com o teclado aberto e o texto digitado fica)
+// troca SÓ as mensagens que mudaram (as que já estão na tela ficam: foto e áudio não piscam nem recarregam)
+function remendaLimpo(x){if(x.nodeType!==1)return x.textContent;const c=x.cloneNode(true);[c,...c.querySelectorAll("*")].forEach(e=>{e.removeAttribute("style");e.removeAttribute("data-ctr");e.classList&&e.classList.remove("tocando")});c.querySelectorAll(".wavt").forEach(e=>e.textContent="");return c.outerHTML}
+function remendaHTML(box,html){const tp=document.createElement("div");tp.innerHTML=html;const nv=[...tp.childNodes],ve=[...box.childNodes];
+  nv.forEach((x,i)=>{const k=remendaLimpo(x),o=ve[i];if(o&&(o.__k||(o.__k=remendaLimpo(o)))===k)return;x.__k=k;if(o)box.replaceChild(x,o);else box.appendChild(x)});
+  for(let i=ve.length-1;i>=nv.length;i--)if(ve[i].parentNode===box)box.removeChild(ve[i])}
 function chatPinta(){const cb=$("#chatBox"),C=S.crmChat,ch=S.dc.chat;if(!cb||!C||!ch||ch.id!==C.id||!ch.msgs)return false;
   const n=ch.msgs.length,u=ch.msgs[n-1]||{},env=(S.envios||[]).filter(e=>e.conv===C.id),sig=n+"|"+(u.id||"")+"|"+(u.status||"")+"|"+env.length;
   if(cb.dataset.sig===sig)return true;
   const noFim=ch.noFim!==false,nova=n!==ch.vistos;
-  cb.innerHTML=(n?msgsHTML(ch.msgs):'<div class="small muted">Sem mensagens.</div>')+env.map(envioHTML).join("");cb.dataset.sig=sig;
+  remendaHTML(cb,(n?msgsHTML(ch.msgs):'<div class="small muted">Sem mensagens.</div>')+env.map(envioHTML).join(""));cb.dataset.sig=sig;
   wavLiga(cb);cb.querySelectorAll("[data-fotozoom]").forEach(b=>b.onclick=()=>fotoZoom(b.dataset.fotozoom));
   if(noFim){const fim=()=>{cb.scrollTop=cb.scrollHeight};fim();setTimeout(fim,150);cb.querySelectorAll("img").forEach(x=>x.addEventListener("load",()=>{if(ch.noFim!==false)fim()},{once:true}))}
   else cb.scrollTop=ch.topo||0;

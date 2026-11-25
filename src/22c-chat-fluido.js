@@ -51,3 +51,8 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 // o redesenho da tela mantém o "pensando…" e o "✨ nova" no botão Template
 {const _b=c3Barra;c3Barra=function(C){const h=_b.apply(this,arguments),id=C&&String(C.id),cl=(S.iaPensaId===id?" iaPensa":"")+(S.iaNovaId===id?" iaNova":"");return cl?h.replace('class="ghost sm" data-c3tpl','class="ghost sm'+cl+'" data-c3tpl'):h}}
 (()=>{const st=document.createElement("style");st.textContent='[data-c3tpl].iaPensa::after{content:" 🤖 pensando…";color:#A78BFA}[data-c3tpl].iaNova{border-color:#A78BFA!important;box-shadow:0 0 0 2px #A78BFA55}[data-c3tpl].iaNova::after{content:" ✨ nova";color:#C4B5FD}';document.head.appendChild(st)})();
+// PRÉ-CARREGADO: as 15 conversas do topo da lista são baixadas por trás (1 a cada 5 s, para não estourar o limite do DataCrazy).
+// Abrir qualquer uma delas é instantâneo; a versão nova chega por trás e só as mensagens novas entram na tela.
+siVivo(async()=>{if(document.visibilityState!=="visible"||!document.getElementById("convLista")||S._preCarr)return;const C=S.dc&&S.dc.conv;if(!C||!C.lista)return;
+  const alvo=C.lista.slice(0,15).find(c=>c&&c.id&&!c.grupo&&!/^g:/.test(String(c.id))&&!S.msgCache[c.id]);if(!alvo)return;S._preCarr=true;const id=String(alvo.id);
+  try{const m=await dcDireto(id.startsWith("w:")?"op=wmsgs&chat="+encodeURIComponent(id):"op=msgs&id="+encodeURIComponent(id));if(Array.isArray(m)&&!S.msgCache[id])S.msgCache[id]=m.slice().reverse()}catch(_){}S._preCarr=false},5000);
