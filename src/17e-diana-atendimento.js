@@ -160,3 +160,29 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=
 document.addEventListener("change",e=>{if(!e.target||e.target.id!=="dFoto")return;const fi=e.target,f=fi.files&&fi.files[0];fi.value="";if(!f)return;const id=(S.crmChat||{}).id;
  if(/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f);if(id)danReleConv(id),setTimeout(()=>danReleConv(id),20000)});
 document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="dMsg"&&e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();const b=document.querySelector("[data-dtxt]");if(b)b.click()}});
+
+// ---------- COPILOTO também na janela da conversa (Atendimento / Análise): resposta pronta da IA, "Usar" põe na caixa, "Nova" faz a IA reler agora ----------
+// O texto pronto já entra na caixa (se ela estiver vazia); o que você digitou não se perde quando a conversa relê.
+S.danCop=S.danCop||{};
+function danCopHTML(id){const s=S.danCop[id];const cx="margin:0;padding:8px 12px;border-top:1px solid #202024;background:#15151C;font-size:.8rem";
+ if(!s)return`<div id="dCop" data-dcopid="${esc(id)}" style="${cx};color:#929299">🤖 Copiloto lendo a conversa…</div>`;
+ if(s.pensa)return`<div id="dCop" data-dcopid="${esc(id)}" style="${cx};color:#929299">🤖 Copiloto relendo a conversa agora…</div>`;
+ const tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"}[s.temperatura]||"#929299",bt="border:1px solid #303034;background:#202024;color:#E4E4E7;border-radius:99px;padding:4px 12px;font-size:.74rem;cursor:pointer";
+ if(!s.tem||!s.mensagem)return`<div id="dCop" data-dcopid="${esc(id)}" style="${cx};display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="color:#929299">🤖 Copiloto: sem sugestão ainda.</span><button type="button" data-dcopnova style="${bt}">🔄 Ler agora</button></div>`;
+ return`<div id="dCop" data-dcopid="${esc(id)}" style="${cx}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>🤖 <b>Copiloto</b>${s.faseNome?" · "+esc(s.faseNome):""}${s.temperatura?` · <b style="color:${tc}">${esc(s.temperatura)}</b>`:""}${s.chance!=null?" · "+s.chance+"% de chance":""}</span><span style="display:flex;gap:6px"><button type="button" data-dcopusa style="${bt};background:#4F63E7;border-color:#4F63E7;color:#fff">Usar</button><button type="button" data-dcopnova style="${bt}">🔄 Nova</button></span></div>
+  ${s.objetivo?`<div style="color:#8E8E98;font-size:.72rem;margin-top:4px">Objetivo: ${esc(s.objetivo)}</div>`:""}<div style="margin-top:5px;color:#D4D4D8;max-height:84px;overflow-y:auto;white-space:pre-wrap">“${esc(s.mensagem)}”</div></div>`}
+function danCopPinta(id){const b=document.getElementById("dCop");if(!b||b.dataset.dcopid!==String(id))return;b.outerHTML=danCopHTML(id);
+ const ta=document.getElementById("dMsg"),s=S.danCop[id];if(!ta)return;
+ if(S.danTxt&&S.danTxt.id===id&&S.danTxt.t&&!ta.value){ta.value=S.danTxt.t;ta.dataset.pre=S.danTxt.pre||""}
+ else if(s&&s.tem&&s.mensagem&&(!ta.value.trim()||ta.dataset.pre==="1")&&ta.value!==s.mensagem){ta.value=s.mensagem;ta.dataset.pre="1";S.danTxt={id,t:ta.value,pre:"1"}}
+ try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,120)+"px"}catch(_){}}
+function danCopBusca(id){fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{S.danCop[id]=typeof iaComNome==="function"?iaComNome(j||{tem:false}):(j||{tem:false});danCopPinta(id)})}
+function danCopNova(id){const a=((S.dan||{}).det||{}).analise||{};S.danCop[id]={pensa:true};danCopPinta(id);
+ fetch("/api/ads?op=ia_auto",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:a.nome||"",tel:a.tel||""})}).then(r=>r.json()).catch(()=>({})).then(j=>{if(j&&j.tem){S.danCop[id]=typeof iaComNome==="function"?iaComNome(j):j;const ta=document.getElementById("dMsg");if(ta&&ta.dataset.pre==="1")ta.value="";danCopPinta(id)}else if(j&&j.pulou)setTimeout(()=>danCopNova(id),9000);else danCopBusca(id)})}
+{const _dcomp=danComposer;danComposer=function(a){const h=_dcomp.apply(this,arguments);if(!h||!a||!a.conv_id)return h;const id=String(a.conv_id);
+  setTimeout(()=>{if(S.danCop[id]&&!S.danCop[id].pensa)danCopPinta(id);else if(!S.danCop[id])danCopBusca(id);else danCopPinta(id)},0);return danCopHTML(id)+h}}
+document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-dcopusa],[data-dcopnova]");if(!t)return;e.preventDefault();const b=document.getElementById("dCop");if(!b)return;const id=b.dataset.dcopid;
+ if(t.hasAttribute("data-dcopnova"))return danCopNova(id);const s=S.danCop[id],ta=document.getElementById("dMsg");if(ta&&s&&s.mensagem){ta.value=s.mensagem;ta.dataset.pre="";S.danTxt={id,t:ta.value};ta.focus();ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,120)+"px"}});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="dMsg"){const b=document.getElementById("dCop");e.target.dataset.pre="";S.danTxt={id:b?b.dataset.dcopid:"",t:e.target.value}}});
+// depois de mandar, a caixa fica vazia e a IA relê a conversa (nova sugestão em ~15 s)
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-dtxt]");if(!t)return;const id=t.dataset.dtxt;setTimeout(()=>{const ta=document.getElementById("dMsg");if(ta&&!ta.value){S.danTxt=null;setTimeout(()=>danCopNova(id),12000)}},1500)});

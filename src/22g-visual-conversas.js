@@ -38,7 +38,8 @@ body:has(.c3) header:has(.dbusca){background:linear-gradient(180deg,#1A1B25,#151
 .c3m .chattopo .chatquem b{font-size:.95rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c3m .chattopo .crmavatar{width:36px!important;height:36px!important;min-width:36px!important;font-size:.9rem!important}
 .c3m .chattopo>button:not(.chatquem){width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;background:#24253200!important;border:1px solid #30313E!important}
-.c3etapas{background:#181922!important;border-bottom:1px solid #2A2B38!important;padding:6px 14px!important}
+.c3etapas{background:#181922!important;border-bottom:1px solid #2A2B38!important;padding:6px 22px 6px 14px!important;box-sizing:border-box;max-width:100%;overflow:hidden}
+html body .c3etapas{flex:0 0 auto!important;min-height:44px}html body .c3et{flex:0 1 auto!important;min-width:0!important}html body .c3et small{white-space:nowrap}html body .c3lin{flex:1 1 4px;min-width:4px}
 /* barra de digitar */
 .c3barra{background:#181922!important;border-top:1px solid #262735!important}
 .c3m .crmenvia{display:flex!important;align-items:flex-end!important;gap:8px!important;padding:8px 12px 10px!important;background:#1A1B25!important;border-top:1px solid #262735!important}
