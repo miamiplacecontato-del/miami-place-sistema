@@ -59,3 +59,7 @@ ${P}.c3 .c3m .crmenvia>button,${P}.c3 .c3m .crmenvia>label{background:#232432!im
 ${P}.c3 .c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD6B,#D9A93A)!important;border-color:#E5B94F!important;color:#111!important;-webkit-text-fill-color:#111}}`;document.head.appendChild(st)})();
 // o topo divide o espaço com outros itens que crescem: aqui só a faixa das abas cresce
 (()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){header:has(#dTopAbas)>*:not(.dbusca):not(#dTopAbas){flex:0 0 auto!important;min-width:0}header:has(#dTopAbas)>#dTopAbas{flex:1 1 0!important;width:auto!important;max-width:none!important}header:has(#dTopAbas){gap:8px!important}}`;document.head.appendChild(st)})();
+// a tela de conversas não rola por trás da barra de cima (cortava a bolinha do cliente e os ícones ⭐💲): quadro sempre preso no topo
+(()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){#dianaConteudo:has(.c3){overflow:hidden!important}}`;document.head.appendChild(st)})();
+{const zera=()=>{const d=document.getElementById("dianaConteudo");if(d&&d.querySelector(".c3")&&innerWidth>=900){if(d.scrollTop)d.scrollTop=0;const p=d.parentElement;if(p&&p.scrollTop)p.scrollTop=0}};
+ addEventListener("scroll",zera,true);setInterval(zera,1500)}

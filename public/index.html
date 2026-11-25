@@ -8538,6 +8538,10 @@ ${P}.c3 .c3m .crmenvia>button,${P}.c3 .c3m .crmenvia>label{background:#232432!im
 ${P}.c3 .c3m .crmenvia>button:last-child{background:linear-gradient(180deg,#F2CD6B,#D9A93A)!important;border-color:#E5B94F!important;color:#111!important;-webkit-text-fill-color:#111}}`;document.head.appendChild(st)})();
 // o topo divide o espaço com outros itens que crescem: aqui só a faixa das abas cresce
 (()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){header:has(#dTopAbas)>*:not(.dbusca):not(#dTopAbas){flex:0 0 auto!important;min-width:0}header:has(#dTopAbas)>#dTopAbas{flex:1 1 0!important;width:auto!important;max-width:none!important}header:has(#dTopAbas){gap:8px!important}}`;document.head.appendChild(st)})();
+// a tela de conversas não rola por trás da barra de cima (cortava a bolinha do cliente e os ícones ⭐💲): quadro sempre preso no topo
+(()=>{const st=document.createElement("style");st.textContent=`@media (min-width:900px){#dianaConteudo:has(.c3){overflow:hidden!important}}`;document.head.appendChild(st)})();
+{const zera=()=>{const d=document.getElementById("dianaConteudo");if(d&&d.querySelector(".c3")&&innerWidth>=900){if(d.scrollTop)d.scrollTop=0;const p=d.parentElement;if(p&&p.scrollTop)p.scrollTop=0}};
+ addEventListener("scroll",zera,true);setInterval(zera,1500)}
 
 // 🎬 BIBLIOTECA DE MÍDIA nas CONFIGURAÇÕES da DIANA: tela própria para subir (arrastar ou escolher), renomear e tirar
 // os vídeos, fotos e áudios prontos. É a mesma biblioteca do botão 🎬 Mídia da conversa (Redis "midia:lib" + Blob).
@@ -8605,6 +8609,27 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const a=e.targ
   ${S.midLib===null?'<div class="small muted" style="padding:10px">Carregando…</div>':L.length?`<div class="audlista">${L.map(x=>`<div class="audl"><button type="button" class="ghost sm" data-midver="${esc(x.id)}" title="Ouvir">▶</button><span class="audn" title="${esc(x.nome)}">${esc(x.nome)}</span><button type="button" class="pri sm" data-midenv="${esc(x.id)}">Enviar</button></div>`).join("")}</div>`:'<div class="small muted" style="padding:10px">Nenhum áudio ainda. Grave no celular (garantia, troca, como chegar na loja…) e suba em <b>Configurações → Biblioteca de mídia</b> ou em <b>+ Adicionar</b>.</div>'}`}}
 (()=>{const st=document.createElement("style");st.textContent=`.c3mid .audlista{display:flex;flex-direction:column;gap:5px}.c3mid .audl{display:flex;align-items:center;gap:8px;background:#101016;border:1px solid #26262C;border-radius:10px;padding:6px 8px}
 .c3mid .audn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.8rem;color:#E4E4E7}`;document.head.appendChild(st)})();
+// RENOMEAR FÁCIL (25/11): o nome é o que aparece no atalho. Na Biblioteca vira uma caixa visível com ✏️; depois de subir,
+// o cursor já vai para o nome do arquivo novo. Nos painéis 🎤/🎬 da conversa, o ✏️ troca o nome ali mesmo.
+(()=>{const st=document.createElement("style");st.textContent=`#mgModal .mgrot{display:block;margin:8px 8px 2px;color:#8A8A92;font-size:.64rem}
+#mgModal .mgnwrap{position:relative;margin:0 7px}#mgModal .mgnwrap::after{content:"✏️";position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:.7rem;pointer-events:none;opacity:.8}
+#mgModal input.mgnome{display:block;width:100%!important;box-sizing:border-box;margin:0!important;background:#16161D!important;border:1px solid #34343F!important;padding:6px 24px 6px 8px!important}
+#mgModal input.mgnome:focus{border-color:#E5B94F!important;box-shadow:0 0 0 3px #E5B94F22!important}
+.c3mid .midren{background:none!important;border:0!important;cursor:pointer;padding:2px 4px!important;font-size:.75rem!important;opacity:.7;width:auto!important}.c3mid .midren:hover{opacity:1}
+.c3mid input.midrenin{flex:1;min-width:0;background:#0F0F13!important;border:1px solid #E5B94F!important;border-radius:7px!important;color:#F4F4F5!important;font-size:.78rem!important;padding:4px 6px!important}`;document.head.appendChild(st)})();
+{const _h=midGerHTML;midGerHTML=function(){return _h.apply(this,arguments).replace(/<input class="mgnome"([^>]*)>/g,'<span class="mgrot">Nome no atalho</span><div class="mgnwrap"><input class="mgnome" placeholder="ex.: iPhone 14 azul"$1></div>')}}
+// depois de subir: foca o nome do mais novo
+{const _ms=midSobe;midSobe=async function(){const antes=new Set((S.midLib||[]).map(x=>x.id));await _ms.apply(this,arguments);const novo=(S.midLib||[]).find(x=>!antes.has(x.id));
+  if(novo)setTimeout(()=>{const i=document.querySelector('#mgModal [data-mgnome="'+novo.id+'"]');if(i){i.focus();i.select();toast("✏️ Dê um nome para o atalho (ex.: iPhone 14) e aperte Enter")}},300)}}
+// ✏️ nos painéis da conversa
+{const _c=midCard;midCard=function(x){return _c.apply(this,arguments).replace('<div class="midbts">','<div class="midbts"><button type="button" class="midren" data-midren="'+esc(x.id)+'" title="Renomear">✏️</button>')}}
+{const _p=midPainel;midPainel=function(){const h=_p.apply(this,arguments);return S.midFiltro==="audio"?h.replace(/(<span class="audn"[^>]*>[^<]*<\/span>)/g,(m)=>{const id=(m.match(/title="[^"]*"/)||[""])[0];return m}).replace(/<button type="button" class="pri sm" data-midenv="([^"]+)">Enviar<\/button>/g,'<button type="button" class="midren" data-midren="$1" title="Renomear">✏️</button><button type="button" class="pri sm" data-midenv="$1">Enviar</button>'):h}}
+function midRenSalva(id,nome){nome=String(nome||"").trim();const x=(S.midLib||[]).find(y=>y.id===id);if(!x||!nome||nome===x.nome){midRepinta();return}x.nome=nome;midRepinta();
+  fetch("/api/ads?op=midia_lib_nome",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome})}).then(r=>toast(r.ok?"✅ Nome salvo: "+nome:"Não salvou o nome")).catch(()=>toast("Não salvou o nome"))}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-midren]");if(!b)return;e.preventDefault();e.stopPropagation();const id=b.dataset.midren,x=(S.midLib||[]).find(y=>y.id===id);if(!x)return;
+  const alvo=b.closest(".audl")?b.closest(".audl").querySelector(".audn"):b.closest(".midcard")&&b.closest(".midcard").querySelector(".midnome");if(!alvo)return;
+  const i=document.createElement("input");i.className="midrenin";i.value=x.nome;i.placeholder="ex.: iPhone 14";alvo.replaceWith(i);i.focus();i.select();let feito=false;const ok=()=>{if(feito)return;feito=true;midRenSalva(id,i.value)};
+  i.addEventListener("keydown",k=>{if(k.key==="Enter"){k.preventDefault();ok()}else if(k.key==="Escape"){feito=true;midRepinta()}});i.addEventListener("blur",ok)},true);
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};
