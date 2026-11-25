@@ -65,7 +65,7 @@ function prTexto(C,msgs){
 const prSemAc=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
 function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)return"";
   const eu=prPrimeiro(S.nome)||"Paulo",loja=msgs.filter(m=>!m.received&&!PR_AUTO.test(String(m.body||"")));
-  const ass=loja.map(m=>(String(m.body||"").match(/^\s*\*([^*:\n]{2,40}):\*/)||[])[1]).filter(Boolean);
+  const ass=loja.map(m=>(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1]).filter(Boolean);
   if(!ass.length||ass.some(a=>prSemAc(a).split(/\s+/)[0]===prSemAc(eu)))return"";
   const tudo=msgs.filter(m=>m.received).map(m=>String(m.body||"")).join("\n");
   const cli=prNomeCli(C,msgs);
@@ -74,7 +74,7 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
   const resto=ok?String(sug.mensagem).replace(/^\s*(oi+|ol[aá]|fala|opa|e a[ií]|bom dia|boa tarde|boa noite)\b[^!?.\n]*[!?.,]+\s*/i,"").replace(/^./,c=>c.toUpperCase()):"";
   return intro+(resto?"\n\n"+resto:"")}
 // quem está atendendo de verdade = quem assinou a última mensagem da loja ("*Paulo Cesar:*"); sem assinatura, o atendente do DataCrazy
-function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)for(let i=ch.msgs.length-1;i>=0;i--){const m=ch.msgs[i];if(m.received)continue;const a=(String(m.body||"").match(/^\s*\*([^*:\n]{2,40}):\*/)||[])[1];if(a)return a.trim()}
+function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)for(let i=ch.msgs.length-1;i>=0;i--){const m=ch.msgs[i];if(m.received)continue;const a=(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1];if(a)return a.trim()}
   const env=(S.envios||[]).filter(e=>C&&e.conv===C.id);if(env.length)return S.nome||"Paulo Cesar";return C&&C.quem||""}
 function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
   const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");
