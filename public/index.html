@@ -7428,7 +7428,9 @@ S.crmChat=null;S.crmSub="hoje";S.crmPessoa=null;S.crmPipe=null;S.crmStage=null;S
 S.dc={pipes:null,counts:{},stageBiz:{},atend:null,perdas:null,conv:null,convAt:0,busca:null,lead:{},erro:null};
 async function dcCall(tool,args,cacheMs){const r=await S.mcp.callTool(DC,tool,args||{},{cache:cacheMs?{staleTime:cacheMs,gcTime:86400000}:{}});return parsePayload(r)}
 async function dcLimpa(...tools){for(const t of tools){try{await S.mcp.invalidate(DC,t)}catch(_){}}}
-const dcErro=e=>{S.dc.erro=errText(e,"DataCrazy");toast(S.dc.erro);render()};
+// limite de leituras por minuto: não incomoda ninguém — a tela fica com o que já tem e tenta de novo sozinha em 15 s
+const dcErro=e=>{const m=String(e&&e.message||e);if(/limite|esperar|429|rate/i.test(m)){if(!S.dc._limTm)S.dc._limTm=setTimeout(()=>{S.dc._limTm=null;if(S.tab==="crm"&&S.crmSub==="conversas"&&!S.crmChat)dcConv(true)},15000);return}
+  S.dc.erro=errText(e,"Conversas");toast(S.dc.erro);render()};
 async function dcPipes(){if(S.dc._pipes)return;S.dc._pipes=true;
   try{const L=await dcDireto("op=pipes");if(Array.isArray(L)&&L.length){S.dc.pipes=L.sort((a,b)=>{const x=DC_ORDEM.indexOf(a.name),y=DC_ORDEM.indexOf(b.name);return(x<0?99:x)-(y<0?99:y)});render();return}}catch(_){}
   try{const p=await dcCall("DATACRAZY_pipeline_list",{limit:50},86400000);const lista=(p.data||[]).sort((a,b)=>{const x=DC_ORDEM.indexOf(a.name),y=DC_ORDEM.indexOf(b.name);return(x<0?99:x)-(y<0?99:y)});
