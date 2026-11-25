@@ -79,3 +79,8 @@ html body .c3 .crmavatar{color:#fff!important;-webkit-text-fill-color:#fff!impor
  document.addEventListener("scroll",e=>{const t=e.target;if(!t||t.nodeType!==1)return;if(t.id==="convLista")POSV.lista=t.scrollTop;else if(t.classList&&t.classList.contains("c3r")){POSV.dir=t.scrollTop;POSV.dirId=S.crmChat&&S.crmChat.id}},true);
  new MutationObserver(()=>{const L=document.getElementById("convLista");if(L&&L!==ult.L){ult.L=L;if(POSV.lista&&Math.abs(L.scrollTop-POSV.lista)>2)L.scrollTop=POSV.lista}
    const R=document.querySelector(".c3r");if(R&&R!==ult.R){ult.R=R;if(POSV.dir&&S.crmChat&&POSV.dirId===S.crmChat.id)R.scrollTop=POSV.dir}}).observe(document.body,{childList:true,subtree:true})}
+// ---------- foto e vídeo já ocupam o espaço certo ANTES de carregar (a conversa não fica "descendo" enquanto as fotos chegam) ----------
+{const st=document.createElement("style");st.textContent=`html body #chatBox .msg img[data-fotozoom]{height:260px!important;max-height:260px!important;object-fit:cover;background:#0B0D1A}
+html body #chatBox video.msgvid{height:300px!important;max-height:300px!important;object-fit:contain}`;document.head.appendChild(st)}
+
+{const st=document.createElement("style");st.textContent=`html body #chatBox .msg :is(.txt,span):not(.hora):not([style*="color"]){color:#E9EDEF!important;-webkit-text-fill-color:#E9EDEF!important}html body #chatBox .msg .hora{color:#A7B0B8!important;-webkit-text-fill-color:#A7B0B8!important}`;document.head.appendChild(st)}
