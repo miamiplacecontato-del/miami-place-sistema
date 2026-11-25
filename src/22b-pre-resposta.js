@@ -44,6 +44,12 @@ function prTexto(C,msgs){
   const acao=anterior?" Vou dar continuidade no seu atendimento por aqui.":[" Vou te ajudar a escolher o iPhone certo pra você."," Vou cuidar do seu atendimento e te ajudar a achar o melhor iPhone pra você."," Vou dar início no seu atendimento."][v];
   // CLIENTE QUER VENDER o aparelho dele: a loja NÃO compra iPhone, só pega na TROCA (iPhone 13 ou mais novo) → vira oportunidade de upgrade
   const vende=/\b(voces|vcs|vc|voce) (compra|compram|pega|pegam)\b(?! (pra|para) (mim|eu))|\bquero vender\b|\bqueria vender\b|\bvender (o |meu |um |minha )|\bvendo (o |meu |um )|\bcompram (iphone|aparelho|celular)|\bcompra(m)? usado/.test(txt2);
+  // CLIENTE QUER AVALIAR o aparelho dele ("quero avaliar meu iPhone 13", "quanto vale o meu…"): se apresenta e já faz as perguntas da avaliação
+  const avalia=/\bavalia(r|cao|ção)?\b|\bavaliacao\b|\bquanto (vale|paga|pagam|da|voces dao|vcs dao|sai) (o |no |pelo |meu |minha )|\bquanto o meu\b/.test(txt2);
+  if(avalia){const n=+((especifico.match(/\d{1,2}/)||[])[0]||0),apar=especifico?"o seu "+especifico:"o seu iPhone";
+    const perg=" Pra eu avaliar "+apar+", me passa:"+(especifico?"":" qual o modelo,")+" a memória (GB), a saúde da bateria (Ajustes > Bateria > Saúde da Bateria), se ele tem algum defeito ou marca e se já foi trocada alguma peça (tela, bateria, câmera)?";
+    if(n&&n<13)return ola+" Na avaliação pra troca a gente aceita a partir do iPhone 13, então "+apar+" não entra 😕 Mas consigo te ajudar a ir pra um iPhone mais novo com ótimas condições (até 12x sem juros). Qual modelo você tem em mente?";
+    return ola+(anterior?" Vou dar continuidade no seu atendimento.":" Vou cuidar da sua avaliação.")+perg}
   if(vende){const n=+((especifico.match(/\d{1,2}/)||[])[0]||0),apar=especifico?"o seu "+especifico:"o seu iPhone";    if(n&&n<13)return ola+" Aqui na loja a gente não compra aparelho: trabalhamos com troca, e aceitamos a partir do iPhone 13. Então "+apar+" não entra na troca, mas consigo te ajudar a pegar um iPhone mais novo com ótimas condições (dá pra parcelar em até 12x sem juros). Qual modelo você tem em mente?";
     return ola+" Aqui na loja a gente não compra aparelho, mas pega ele na troca: "+apar+" entra como parte do pagamento de um iPhone mais novo 📲 Me conta: "+(especifico?"qual a memória dele e a saúde da bateria? E":"qual iPhone você tem (modelo e memória)? E")+" você pensa em ir pra qual modelo?"}
   // MALÍCIA + ENVOLVIMENTO: modelo antigo não existe lacrado (não pergunta "lacrado ou seminovo"); se tem no estoque, já fala;
