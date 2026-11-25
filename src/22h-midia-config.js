@@ -85,3 +85,13 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   const alvo=b.closest(".audl")?b.closest(".audl").querySelector(".audn"):b.closest(".midcard")&&b.closest(".midcard").querySelector(".midnome");if(!alvo)return;
   const i=document.createElement("input");i.className="midrenin";i.value=x.nome;i.placeholder="ex.: iPhone 14";alvo.replaceWith(i);i.focus();i.select();let feito=false;const ok=()=>{if(feito)return;feito=true;midRenSalva(id,i.value)};
   i.addEventListener("keydown",k=>{if(k.key==="Enter"){k.preventDefault();ok()}else if(k.key==="Escape"){feito=true;midRepinta()}});i.addEventListener("blur",ok)},true);
+// 📝 LEGENDA de vídeos e fotos salvos (vai junto no WhatsApp quando toca Enviar). Editada na Biblioteca, salva ao sair do campo.
+{const _h=midGerHTML;midGerHTML=function(){let h=_h.apply(this,arguments);
+  return h.replace(/(<input class="mgnome"[^>]*data-mgnome="([^"]+)"[^>]*><\/div>)/g,(m,tudo,id)=>{const x=(S.midLib||[]).find(y=>y.id===id);if(!x||x.tipo==="audio")return m;
+    return tudo+`<span class="mgrot">Legenda (vai junto no WhatsApp)</span><textarea class="mgleg" data-mgleg="${esc(id)}" rows="2" placeholder="ex.: iPhone 14 128GB · bateria 89% · 12x sem juros" ${mpEhVendApp()?"disabled":""}>${esc(x.legenda||"")}</textarea>`})}}
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.mgleg)return;const id=t.dataset.mgleg,x=(S.midLib||[]).find(y=>y.id===id);if(!x)return;x.legenda=t.value.trim();
+  fetch("/api/ads?op=midia_lib_nome",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:x.nome,legenda:x.legenda})}).then(r=>toast(r.ok?"✅ Legenda salva":"Não salvou a legenda")).catch(()=>toast("Não salvou a legenda"))});
+// no painel da conversa, mostra a legenda embaixo do nome (pra saber o que vai junto)
+{const _c=midCard;midCard=function(x){const h=_c.apply(this,arguments);return x.legenda&&x.tipo!=="audio"?h.replace('<div class="midbts">','<div class="midleg" title="'+esc(x.legenda)+'">📝 '+esc(x.legenda)+'</div><div class="midbts">'):h}}
+(()=>{const st=document.createElement("style");st.textContent=`#mgModal textarea.mgleg{display:block;width:calc(100% - 14px)!important;box-sizing:border-box;margin:0 7px!important;background:#16161D!important;border:1px solid #34343F!important;border-radius:7px!important;color:#E4E4E7!important;font-size:.74rem!important;padding:6px 8px!important;resize:vertical;min-height:44px}
+#mgModal textarea.mgleg:focus{border-color:#E5B94F!important;outline:none}.c3mid .midleg{font-size:.64rem;color:#8A8A92;padding:2px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;document.head.appendChild(st)})();
