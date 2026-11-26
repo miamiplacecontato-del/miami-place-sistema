@@ -94,3 +94,26 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const it=e.tar
  if(!e.target.closest(".dbusca")){const box=document.getElementById("dBuscaRes");if(box)box.hidden=true}},true);
 // atalho: "/" foca a busca
 document.addEventListener("keydown",e=>{if(e.key!=="/"||!MP_DIANA)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;const el=document.getElementById("dBusca");if(el){e.preventDefault();el.focus()}});
+
+// ---------- DIANA · ACABAMENTO PREMIUM (v509) — ideias do Magic UI e do Uiverse (MIT), feitas só com CSS ----------
+// Brilho passando nos botões dourados, cartões que sobem com borda dourada, foco dourado nos campos,
+// fundo com luz sutil, seleção dourada e entrada suave do menu. Respeita "reduzir movimento" do aparelho.
+if(MP_DIANA){const st2=document.createElement("style");st2.id="dianaDS2";st2.textContent=`
+html.dds .dshell{background-image:radial-gradient(1100px 480px at 88% -12%,rgba(229,185,79,.075),transparent 60%),radial-gradient(900px 520px at -12% 112%,rgba(168,85,247,.055),transparent 62%)!important;background-attachment:fixed!important}
+html.dds ::selection{background:rgba(229,185,79,.35);color:#fff}
+html.dds .dshell :where(input,select,textarea):focus,html.dds .dshell :where(input,select,textarea):focus-visible{outline:none!important;border-color:#E5B94F!important;box-shadow:0 0 0 3px rgba(229,185,79,.18)!important}
+html.dds .dshell :where(button,a):focus-visible{outline:2px solid rgba(229,185,79,.7);outline-offset:2px}
+html.dds .dshell button[style*="FFD978"],html.dds #main .dshell .dbtn.dpri,html.dds .dbtn.dpri{position:relative!important;overflow:hidden!important;box-shadow:0 6px 22px rgba(229,185,79,.22),inset 0 1px 0 rgba(255,255,255,.35)!important}
+html.dds .dxcard,html.dds .dxcard.hov{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+html.dds .dxcard.hov:hover{border-color:rgba(229,185,79,.42)!important;box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 1px rgba(229,185,79,.10)}
+html.dds .dnav{transition:background .18s ease,color .18s ease,transform .18s ease}
+html.dds .dnav:hover{transform:translateX(2px)}
+html.dds .dnav.on{box-shadow:0 6px 20px rgba(229,185,79,.25),inset 0 1px 0 rgba(255,255,255,.3)}
+html.dds .dbadge{letter-spacing:.01em}
+@media (prefers-reduced-motion:no-preference){
+ html.dds .dshell button[style*="FFD978"]::before,html.dds #main .dshell .dbtn.dpri::before,html.dds .dbtn.dpri::before{content:""!important;display:block!important;position:absolute!important;top:0;left:-70%;width:45%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent)!important;transform:skewX(-20deg);animation:dsBrilho 4.2s ease-in-out infinite!important;pointer-events:none}
+ html.dds .dxcard.hov:hover{transform:translateY(-3px)}
+ html.dds .dshell button[style*="FFD978"]:not(:disabled):hover,html.dds .dbtn.dpri:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.05)}
+}
+@keyframes dsBrilho{0%,68%{left:-70%}100%{left:135%}}
+`;document.head.appendChild(st2)}

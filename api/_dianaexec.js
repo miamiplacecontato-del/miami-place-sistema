@@ -216,13 +216,13 @@ async function anda(k, db, e, a, cfgW, ate) {
           if (m.name === "send-text-message") {
             let t = vars(mo.text, c, e).trim();
             if ((mo.buttons || []).length) { botoes = mo.buttons; t = (t ? t + "\n\n" : "") + mo.buttons.map((x, i) => `*${i + 1}* - ${x.text}`).join("\n") + "\n\n_Responda com o número ou o texto da opção._"; }
-            if (t) { r = await motor.waTexto(cfgW, e.tel, t); L("texto", t.slice(0, 120)); }
+            if (t) { if (!teste) await motor.digitando(cfgW, e.tel, t); r = await motor.waTexto(cfgW, e.tel, t); L("texto", t.slice(0, 120)); }
           } else if (m.name === "send-file-message" && mo.url) {
             r = await motor.waMidia(cfgW, e.tel, mo.url, vars(mo.text || "", c, e).trim(), { mime: mo.mimeType, nome: mo.filename });
             L(/audio/.test(mo.mimeType || "") ? "audio" : /video/.test(mo.mimeType || "") ? "video" : /image/.test(mo.mimeType || "") ? "foto" : "arquivo", mo.filename || mo.url);
           }
           if (!r.ok) { falhou = r.erro || "falhou"; break; }
-          if (!teste) await dorme(1200); // entre um envio e outro (o WhatsApp entrega na ordem)
+          if (!teste) await dorme(1500 + Math.floor(Math.random() * 2500)); // entre um envio e outro: intervalo aleatório (1,5 a 4 s), como gente — anti-banimento
         }
         if (falhou) { L("erro", falhou); if (o.errorNextBlockId) { id = o.errorNextBlockId; continue; } return await fecha("erro", { bloco: id }); }
         if (botoes) { L("espera", "esperando a resposta do cliente"); return await fecha("resposta", { bloco: id, aguarda: { botoes: botoes.map(x => ({ t: x.text, to: x.nextBlockId || null })), senao: o.nextBlockId || null, desde: Date.now() } }); }

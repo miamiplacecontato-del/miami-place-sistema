@@ -46,6 +46,18 @@ function vars(texto, c) {
   });
 }
 
+// mostra "digitando…" no WhatsApp do cliente por um tempo proporcional ao texto (como uma pessoa) — falha aqui nunca impede o envio
+async function digitando(cfg, fone, texto) {
+  try {
+    const w = cfgWa(cfg), cid = chatId(fone); if (!cid) return 0;
+    const ms = Math.max(1800, Math.min(9000, String(texto || "").length * 45)) + Math.floor(Math.random() * 900);
+    const corpo = JSON.stringify({ session: w.sessao, chatId: cid }), h = { "X-Api-Key": w.key, "Content-Type": "application/json" };
+    await fetch(`${w.url}/api/startTyping`, { method: "POST", headers: h, body: corpo }).catch(() => {});
+    await new Promise(r => setTimeout(r, process.env.DIANA_RAPIDO ? 0 : ms));
+    await fetch(`${w.url}/api/stopTyping`, { method: "POST", headers: h, body: corpo }).catch(() => {});
+    return ms;
+  } catch (_) { return 0; }
+}
 async function waTexto(cfg, fone, texto) {
   const w = cfgWa(cfg), cid = await confirmaChat(w, chatId(fone));
   if (!cid) return { ok: false, erro: "telefone inválido" };
@@ -189,4 +201,4 @@ async function rodaFluxo(auto, contato, opts) {
   return { ok: true, passos, enviados };
 }
 
-module.exports = { rodaFluxo, waTexto, waMidia, vars, chatId, cfgWa };
+module.exports = { digitando, rodaFluxo, waTexto, waMidia, vars, chatId, cfgWa };
