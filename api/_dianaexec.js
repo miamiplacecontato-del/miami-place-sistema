@@ -347,17 +347,44 @@ async function recebida(corpo) {
 
 // venda concluída no Miami Phone = "negócio ganho" e "entrou na etapa Comprou/Pago"
 async function vendasNovas(k, db) {
-  const V = (await k.query("select v.id_mf id, v.cliente_nome nome, c.telefone from public.vendas v left join public.clientes c on c.id_mf=v.cliente_id_mf and c.loja_id=v.loja_id where v.status='concluido' and v.data > now() - interval '2 days'")).rows;
+  const V = (await k.query("select v.id_mf id, v.cliente_nome nome, c.telefone, v.data, (select string_agg(coalesce(i.produto,''), ' | ') from public.venda_itens i where i.loja_id=v.loja_id and i.venda_id_mf=v.id_mf) itens from public.vendas v left join public.clientes c on c.id_mf=v.cliente_id_mf and c.loja_id=v.loja_id where v.status='concluido' and v.data > now() - interval '2 days'")).rows;
   const ini = await db.hget("diana:vendas", "_ini");
   for (const v of V) {
     if (!(await db.hsetnx("diana:vendas", String(v.id), String(Date.now())))) continue;
     if (!ini || !v.telefone) continue; // na 1ª vez só marca as que já existiam
     const ctt = { tel: v.telefone, nome: v.nome };
+    try { await etiquetasDaVenda(k, db, v); } catch (_) {}
     await dispara(k, db, { tipo: "ganho" }, ctt);
     const etapas = new Set(); for (const a of await autosAtivas(db)) for (const t of ((a.dc.blocks.find(b => b.type === "trigger") || {}).options || {}).triggers || []) { const s = etapaDe(t.options); if (s && /comprou|pago|ganh|retirad|vendid/i.test(s.name)) etapas.add(s.name); }
     for (const s of etapas) await dispara(k, db, { tipo: "etapa", etapa: s }, ctt);
   }
   if (!ini) await db.hset("diana:vendas", "_ini", String(Date.now()));
+}
+// Fase 1: cada venda concluída põe etiquetas no cliente e dispara as automações dessas etiquetas
+function tagsDaVenda(itens, troca) {
+  // item por item: "IPHONE 17 PRO MAX…" é aparelho; "CAPA MAGSAFE IPHONE 17 PRO" é acessório
+  const T = ["comprou"], L = String(itens || "").split("|").map(x => x.trim()).filter(Boolean);
+  for (const x of L) {
+    if (/^(apple\s+)?iphone\b/i.test(x)) T.push("comprou-iphone");
+    else if (/^(apple\s+)?watch\b|^apple watch/i.test(x)) T.push("comprou-apple-watch");
+    else if (/^(apple\s+)?(ipad|macbook|imac|airpods)\b/i.test(x)) T.push("comprou-outro-apple");
+    else T.push("comprou-acessorio");
+  }
+  if (troca) T.push("fez-troca");
+  return [...new Set(T)];
+}
+async function etiquetasDaVenda(k, db, v) {
+  const tel = tel55(v.telefone); if (!tel) return [];
+  let troca = false; try { troca = (await k.query("select 1 from public.trocas where venda_id_mf=$1 limit 1", [v.id])).rows.length > 0; } catch (_) {}
+  const c = await contato(k, tel, v.nome || null); c.campos = c.campos || {};
+  if (v.itens) c.campos.produto_comprado = String(v.itens).slice(0, 300);
+  c.campos.ultima_compra = new Date(v.data || Date.now()).toISOString().slice(0, 10);
+  const T = tagsDaVenda(v.itens, troca);
+  for (const z of T) if (!(c.tags || []).map(norm).includes(norm(z))) c.tags = (c.tags || []).concat(z);
+  await salvaContato(k, c);
+  // dispara para todas (inclusive quem já tinha a etiqueta de uma compra antiga): cada compra nova roda o pós-venda de novo
+  for (const z of T) await dispara(k, db, { tipo: "tag", tag: z }, c);
+  return T;
 }
 // aniversário: uma vez por dia, a partir da hora marcada no gatilho (padrão 10h)
 async function aniversarios(k, db) {
@@ -451,4 +478,4 @@ async function sellflux(chave, corpo, teste) {
   });
 }
 
-module.exports = { sellflux, chaveSellflux, pararPorTag, gancho, chaveGancho, tick, recebida, manual, etiqueta, execs, parar, contatoVer, dispara, vars, cutuca, msDelay, proximoHorario };
+module.exports = { tagsDaVenda, etiquetasDaVenda, sellflux, chaveSellflux, pararPorTag, gancho, chaveGancho, tick, recebida, manual, etiqueta, execs, parar, contatoVer, dispara, vars, cutuca, msDelay, proximoHorario };
