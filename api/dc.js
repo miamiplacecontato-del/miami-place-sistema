@@ -7,6 +7,18 @@ const { send, requireAuth, store, readBody, safeEq } = require("./_lib");
 const dc = require("./_dc");
 const crypto = require("crypto");
 
+// conversas do WhatsApp próprio (WAHA → Supabase), no mesmo formato das do DataCrazy; o vendedor vem de public.conv_vendedor
+const PREV = { audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 Figurinha" };
+async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0 } = {}) {
+  const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' order by chat, criado_em desc),
+            n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
+            t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc)
+            select u.*, n.contato, t.telefone, v.vendedor from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat)
+            where ($1::boolean is false or not u.de_mim) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
+            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip])).rows;
+  return R.map(r => { const nome = r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: r.telefone || "", tel: r.telefone || "", isGroup: false, grupo: false, diana: true,
+            waiting: !r.de_mim, lastFromClient: !r.de_mim, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
+}
 module.exports = async (req, res) => {
   const q = new URL(req.url, "http://x").searchParams;
   // webhook de automação da DIANA (página/formulário manda POST com nome e telefone; sem login, com chave própria da automação)
@@ -93,16 +105,9 @@ module.exports = async (req, res) => {
         if (q.get("op") === "wconvs") {
           const espera = q.get("status") === "waiting", busca = String(q.get("q") || "").trim(), dig = busca.replace(/\D/g, "");
           const take = Math.min(100, +q.get("take") || 50), skip = Math.max(0, +q.get("skip") || 0);
-          const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' order by chat, criado_em desc),
-            n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
-            t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc)
-            select u.*, n.contato, t.telefone from u left join n using (chat) left join t using (chat)
-            where ($1::boolean is false or not u.de_mim) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
-            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip])).rows;
+          const data = await wConvs(k, { espera, busca, dig, take, skip });
           const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
-          const data = R.map(r => { const nome = r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: r.telefone || "", tel: r.telefone || "", isGroup: false, grupo: false, diana: true,
-            waiting: !r.de_mim, lastFromClient: !r.de_mim, attendants: [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
-          return send(res, 200, { data, count: tot, desde: "18/11/2026" });
+          return send(res, 200, { data, count: tot });
         }
         const chat = String(q.get("chat") || "").replace(/^w:/, ""); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
         if (q.get("op") === "wmsgs") {
@@ -114,10 +119,12 @@ module.exports = async (req, res) => {
         }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), L = require("./_lib"); let texto = String(b.texto || "").trim(); if (!texto) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });
-        texto = L.assina(await L.nomeAssinatura(req).catch(() => null), texto);
+        const quem = await L.nomeAssinatura(req).catch(() => null); texto = L.assina(quem, texto);
         const db = store(), c = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
         const r = await require("./_dianamotor").waTexto(c, chat, texto);
         if (!r.ok) return send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });
+        // conversa sem vendedor: quem respondeu primeiro pela DIANA vira o vendedor dela (antes vinha dos atendentes do DataCrazy)
+        if (quem) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'diana') on conflict (chat) do nothing", [chat, String(quem).slice(0, 80)]).catch(() => {});
         return send(res, 200, { ok: true, id: r.id });
       } finally { await k.end().catch(() => {}); }
     }
@@ -167,7 +174,14 @@ module.exports = async (req, res) => {
     if (q.get("op") === "pulso") {
       const db = store(), raw = db ? await db.hget("dc:pulso", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
       if (c && Date.now() - c.em < 3000) return send(res, 200, c);
-      // DataCrazy + WhatsApp próprio (WAHA → Supabase): um falhar não derruba o outro
+      // 26/11: tudo pelo WhatsApp próprio (WAHA → Supabase). O DataCrazy só volta se CRM_FONTE=datacrazy na Vercel.
+      if (process.env.CRM_FONTE !== "datacrazy") {
+        const k = await require("./_mensagens").conecta(); let W = [];
+        try { W = await wConvs(k, { take: 25 }); } catch (e) { if (c) return send(res, 200, c); throw e; } finally { await k.end().catch(() => {}); }
+        const out = { em: Date.now(), l: W.map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient, d: x })) };
+        if (db) db.hset("dc:pulso", "v", JSON.stringify(out)).catch(() => {});
+        return send(res, 200, out);
+      }
       const [r, W] = await Promise.all([dc.conversas({ status: "all", take: 25 }).catch(() => (c ? null : { data: [] })), (async () => { const k = await require("./_mensagens").conecta();
         try { return (await k.query("select distinct on (chat) chat, de_mim, criado_em from public.wa_mensagens where criado_em > now() - interval '7 days' and chat ~ '@(c\.us|lid|s\.whatsapp\.net)$' order by chat, criado_em desc")).rows.sort((x, y) => y.criado_em - x.criado_em).slice(0, 25); } finally { await k.end().catch(() => {}); } })().catch(() => [])]);
       const lDc = r ? r.data.filter(x => !x.isGroup).map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient, d: x })) : c.l.filter(x => !String(x.id).startsWith("w:"));

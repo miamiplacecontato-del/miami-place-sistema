@@ -235,7 +235,7 @@ function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S
   ${S._c3?c3Etapas(C):""}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
   ${S._c3?c3Barra(C):iaSugHTML(C)}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
-S.crmConvF="todas";S.crmConvQ="";S.crmFonte="ambos"; // 24/11: os dois números numa lista só (Paulo pediu menos botões)
+S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":"all")+"|"+S.crmConvQ.trim();
 const convOp=()=>S.crmFonte==="diana"?"op=wconvs":"op=convs"; // "ambos": a 1ª página junta os dois; "ver mais" continua pelo número da loja
 async function dcOrigens(){if(S.dc._org||(S.dc.orgAt&&Date.now()-S.dc.orgAt<120000))return;S.dc._org=true;try{S.dc.origens=await dcDireto("op=origens");S.dc.orgAt=Date.now();const el=$("#convLista");if(el&&S.dc.conv){morfaHTML(el,convListaHTML());ligaConvItens(el)}}catch(_){}S.dc._org=false}
@@ -244,9 +244,9 @@ async function dcConv(fresh){dcOrigens();if(S.dc._conv)return;S.dc._conv=true;co
   try{const [r,g,wR]=await Promise.all([dcDireto(convOp()+"&take=50&status="+st+(q?"&q="+encodeURIComponent(q):"")),st==="all"?dcDireto("op=grupos"+(q?"&q="+encodeURIComponent(q):"")).catch(()=>({data:[]})):Promise.resolve({data:[]}),S.crmFonte==="ambos"?dcDireto("op=wconvs&take=50&status="+st+(q?"&q="+encodeURIComponent(q):"")).catch(()=>({data:[]})):Promise.resolve({data:[]})]);if(chave===convChave()){const ant=S.dc.conv&&S.dc.conv.chave===chave&&!fresh?S.dc.conv:null,dc0=r.data||[],extra=ant?ant.lista.filter(c=>!c.grupo&&!dc0.some(x=>x.id===c.id)&&ant.skip>50):[];S.dc.conv={chave,lista:convOrdena(dc0.concat(extra,g.data||[],(wR||{}).data||[])),total:r.count||0,skip:ant&&ant.skip>50?ant.skip:50,fim:dc0.length<50}}S.dc.convAt=Date.now()}catch(e){dcErro(e)}
   S.dc._conv=false;convAtualizaLista()||render()}
 // só quem espera resposta (tela Equipe)
-async function dcEspera(){if(S.dc._esp)return;S.dc._esp=true;try{const r=await dcDireto("op=convs&take=60&status=waiting");S.dc.esp=r.data||[]}catch(e){dcErro(e)}S.dc._esp=false;render()}
+async function dcEspera(){if(S.dc._esp)return;S.dc._esp=true;try{const r=await dcDireto((S.crmFonte==="diana"?"op=wconvs":"op=convs")+"&take=60&status=waiting");S.dc.esp=r.data||[]}catch(e){dcErro(e)}S.dc._esp=false;render()}
 function convItem(c){const min=Math.round((Date.now()-Date.parse(c.lastMessageDate))/60000),t=min<60?min+" min":min<1440?Math.round(min/60)+" h":Math.round(min/1440)+" d";
-  const nome=(c.grupo?"👥 ":"")+(c.contactName||c.name||fone(c.contactId)),quem=c.grupo?"Grupo do WhatsApp":c.diana?"WhatsApp 99794-8428":(c.attendants||[]).map(a=>a.name).filter(Boolean).join(", "),nl=c.grupo||!c.lastFromClient||(typeof convVisto==="function"&&convVisto(c))?0:Math.max(+((S.dc.naoLidas||{})[c.id]||0),Date.now()-Date.parse(c.lastMessageDate||0)<7*864e5?1:0); /* cliente falou por último e você ainda não abriu aqui = bolinha verde (mesmo se o DataCrazy já marcou como lida) */
+  const nome=(c.grupo?"👥 ":"")+(c.contactName||c.name||fone(c.contactId)),quem=c.grupo?"Grupo do WhatsApp":(c.attendants||[]).map(a=>a.name).filter(Boolean).join(", "),nl=c.grupo||!c.lastFromClient||(typeof convVisto==="function"&&convVisto(c))?0:Math.max(+((S.dc.naoLidas||{})[c.id]||0),Date.now()-Date.parse(c.lastMessageDate||0)<7*864e5?1:0); /* cliente falou por último e você ainda não abriu aqui = bolinha verde (mesmo se o DataCrazy já marcou como lida) */
   return`<button class="convitem" data-chat="${esc(c.id)}" data-lead="${esc(c.leadId||"")}" data-tel="${esc(c.contactId||"")}" data-nome="${esc(nome)}" data-quem="${esc(quem)}" data-foto="${esc(c.foto||"")}">${avatar(nome,c.foto,"sm")}
    <span class="convtx"><span class="convl1"><b>${esc(nome)}</b><small class="${nl?"c-good":"muted"}">${horaCurta(c.lastMessageDate)}</small></span>
    <span class="convl2"><span class="crmprev">${c.lastFromClient?"":"✓ "}${esc(String(c.lastMessageBody||"🎤 áudio / anexo").slice(0,90))}</span>${nl?`<span class="wabadge">${nl}</span>`:""}</span>
@@ -333,12 +333,12 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     const mudou=Object.keys(novo).filter(id=>ant[id]!==novo[id]);if(!mudou.length)return;
     // tela de 3 colunas: com a conversa aberta, a lista da esquerda também atualiza (no máximo a cada 10 s; troca só a lista)
     // AO VIVO: aplica na lista as conversas que mudaram (vêm prontas no pulso); só busca a lista de novo para as do WhatsApp próprio (w:)
-    const CV=S.dc.conv,semFiltro=CV&&S.crmConvF!=="esperando"&&!S.crmConvQ.trim()&&S.crmFonte!=="diana";let aplicou=false;
+    const CV=S.dc.conv,semFiltro=CV&&S.crmConvF!=="esperando"&&!S.crmConvQ.trim();let aplicou=false;
     if(semFiltro){const P=(j.l||[]).filter(x=>x.d&&mudou.includes(x.id));for(const x of P){const i=CV.lista.findIndex(c=>c.id===x.id),ant=i>=0?CV.lista[i]:null,nv=Object.assign({},ant||{},x.d);if(i>=0)CV.lista[i]=nv;else CV.lista.unshift(nv);aplicou=true}
       if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el)convListaRepinta(el);else render()}}}
     const soW=mudou.filter(id=>!(j.l||[]).some(x=>x.id===id&&x.d));
     if(S.crmChat&&c3Ativo()&&S.crmSub==="conversas"&&(soW.some(id=>id!==S.crmChat.id)||!semFiltro&&mudou.some(id=>id!==S.crmChat.id))&&Date.now()-(S._listaViva||0)>10000){S._listaViva=Date.now();dcConv(true)}
-    if(S.crmChat&&(mudou.includes(S.crmChat.id)||String(S.crmChat.id).startsWith("w:")))dcChat(true);
+    if(S.crmChat&&mudou.includes(S.crmChat.id))dcChat(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas"&&(!aplicou||soW.length))dcConv(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
   catch(_){}finally{S._pulso=false}}

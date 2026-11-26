@@ -12,6 +12,15 @@ function cfgWa(cfg) {
 }
 
 // telefone -> chatId do WhatsApp (55 + DDD + número, só dígitos, @c.us)
+// 26/11 (migração do DataCrazy): cliente antigo que só existia no DataCrazy vem como "55DDD9XXXXXXXX@c.us", mas no WhatsApp
+// muita conta antiga é sem o 9 (ou é @lid). Pergunta ao WAHA qual é a conversa certa antes de mandar (guarda 1 dia).
+const _chatOk = new Map();
+async function confirmaChat(w, cid) {
+  if (!cid || !/@c\.us$/.test(cid)) return cid;
+  const c = _chatOk.get(cid); if (c && Date.now() - c.em < 864e5) return c.id;
+  try { const r = await fetch(`${w.url}/api/contacts/check-exists?phone=${cid.replace(/\D/g, "")}&session=${encodeURIComponent(w.sessao)}`, { headers: { "X-Api-Key": w.key }, signal: AbortSignal.timeout(8000) });
+    const j = await r.json().catch(() => ({})); const id = j && j.numberExists && j.chatId ? j.chatId : cid; _chatOk.set(cid, { id, em: Date.now() }); return id; } catch (_) { return cid; }
+}
 function chatId(fone) {
   if (/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net|g\.us)$/.test(String(fone || ""))) return String(fone);
   let d = String(fone || "").replace(/\D+/g, "");
@@ -38,7 +47,7 @@ function vars(texto, c) {
 }
 
 async function waTexto(cfg, fone, texto) {
-  const w = cfgWa(cfg), cid = chatId(fone);
+  const w = cfgWa(cfg), cid = await confirmaChat(w, chatId(fone));
   if (!cid) return { ok: false, erro: "telefone inválido" };
   const r = await fetch(`${w.url}/api/sendText`, {
     method: "POST",
@@ -74,7 +83,7 @@ async function tipoPeloServidor(url) {
   return { t: "file", mime: "" };
 }
 async function waMidia(cfg, fone, url, legenda, dica) {
-  const w = cfgWa(cfg), cid = chatId(fone);
+  const w = cfgWa(cfg), cid = await confirmaChat(w, chatId(fone));
   if (!cid) return { ok: false, erro: "telefone inválido" };
   let t = tipoMidia(url), mimeSrv = "";
   const dm = String((dica && dica.mime) || "").toLowerCase();
