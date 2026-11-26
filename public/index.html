@@ -5677,7 +5677,10 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const b=e.targ
  document.querySelectorAll(".tdpat video,.tdmid video").forEach(v=>v.pause());
  const v=document.createElement("video");v.src=a.video;v.controls=true;v.autoplay=true;v.playsInline=true;v.loop=true;v.poster=a.capa||"";v.setAttribute("referrerpolicy","no-referrer");v.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:2";
  v.onerror=()=>{window.open(a.link,"_blank","noopener")};b.remove();box.appendChild(v)},true);
-function dianaTendencias(){const T=S.tend;if(!T.d&&!T.carr&&!T.erro)tdCarrega();const D=T.d||{},L=D.itens||[],u=D.ultima;
+// 26/11 (Paulo: "tire tudo, deixe só o patrocinado"): Tendências mostra SÓ os anúncios patrocinados.
+// O radar de posts (filtros, perfis, hashtags) continua no código, sem botão na tela.
+function dianaTendencias(){tdAbasTopo();S.tend.patro=true;return dianaShell("tendencias",`<div class="dmeta"><h2 style="margin:0 0 12px;font-size:1.6rem;color:#F4F4F5;-webkit-text-fill-color:#F4F4F5">📢 Anúncios patrocinados</h2>${tdPatro()}</div>`)}
+function dianaTendenciasRadar(){const T=S.tend;if(!T.d&&!T.carr&&!T.erro)tdCarrega();const D=T.d||{},L=D.itens||[],u=D.ultima;
  const sel=(attr,opts,v)=>`<select ${attr} style="width:auto!important;max-width:260px;background:#141419;border:1px solid #303034;color:#E4E4E7;border-radius:9px;padding:7px 10px;font:inherit;font-size:.8rem">${opts.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("")}</select>`;
  const cab=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:2px 0 2px;font-size:1.6rem;color:#F4F4F5;-webkit-text-fill-color:#F4F4F5">Tendências</h2></div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="tdBusca" type="search" placeholder="Buscar na legenda…" value="${esc(T.q)}" style="width:200px!important;background:#141419;border:1px solid #303034;color:#E4E4E7;border-radius:9px;padding:7px 10px;font:inherit;font-size:.8rem;width:200px">
