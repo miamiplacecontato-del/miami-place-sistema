@@ -98,6 +98,39 @@ module.exports = async (req, res) => {
     }
     // grupos do WhatsApp (o DataCrazy não traz): vêm do nosso banco de mensagens (WAHA), no mesmo formato das conversas
     // ----- Conversas 100% DIANA (fase 1): lidas do banco da DIANA e enviadas pelo WhatsApp dela -----
+    // QUADRO DO FUNIL no WhatsApp próprio (26/11, saída do DataCrazy): a IA põe cada cliente na etapa lendo a conversa
+    // (conv_analise.dados.fase); o vendedor pode mudar (conv_etapa) — a mudança vale até o cliente mandar mensagem nova.
+    if (q.get("op") === "wfunil" || q.get("op") === "wfunil_move") {
+      const ETAPAS = [["novo", "Novo / sem resposta"], ["atendimento", "Em atendimento"], ["orcamento", "Orçamento passado"], ["negociacao", "Negociação"], ["visita", "Visita / compra combinada"], ["comprou", "Comprou"], ["perdido", "Perdido"]];
+      const FASE = { inicio_sem_resposta: "novo", atendimento: "atendimento", orcamento: "orcamento", negociacao: "negociacao", visita: "visita", compra_futura: "visita", comprou: "comprou", pos_venda: "comprou", perdido: "perdido", nao_era_venda: "fora" };
+      const k = await require("./_mensagens").conecta();
+      try {
+        await k.query("create table if not exists public.conv_etapa (chat text primary key, etapa text not null, por text, em timestamptz not null default now()); alter table public.conv_etapa enable row level security;");
+        if (q.get("op") === "wfunil_move") {
+          if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+          const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, ""), et = String(b.etapa || "");
+          if (!ETAPAS.some(e => e[0] === et) || !/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "etapa", message: "Etapa ou conversa inválida" } });
+          const quem = await require("./_lib").nomeAssinatura(req).catch(() => null);
+          await k.query("insert into public.conv_etapa (chat, etapa, por) values ($1,$2,$3) on conflict (chat) do update set etapa=excluded.etapa, por=excluded.por, em=now()", [chat, et, quem]);
+          return send(res, 200, { ok: true });
+        }
+        const dias = Math.min(120, Math.max(7, +q.get("dias") || 45));
+        const R = (await k.query(`with u as (select distinct on (chat) chat, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em > now() - ($1 || ' days')::interval order by chat, criado_em desc),
+          n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' and chat in (select chat from u) order by chat, criado_em desc),
+          t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' and chat in (select chat from u) order by chat, criado_em desc),
+          a as (select distinct on (right(tel,8)) right(tel,8) f, dados from public.conv_analise where dados is not null and coalesce(tel,'') <> '' and ultima_msg > now() - ($1 || ' days')::interval - interval '30 days' order by right(tel,8), ultima_msg desc)
+          select u.chat, u.de_mim, u.criado_em, n.contato, t.telefone, v.vendedor, a.dados->>'fase' fase, a.dados->>'temperatura' temp, a.dados->>'chance_fechar' chance,
+            coalesce(nullif(a.dados->>'iphone_procurado',''), nullif(a.dados->>'produto','')) modelo, a.dados->>'valor_citado' valor, e.etapa manual, e.em manual_em
+          from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join a on a.f = right(t.telefone, 8) left join public.conv_etapa e using (chat)
+          order by u.criado_em desc limit 800`, [String(dias)])).rows;
+        const cards = [];
+        for (const r of R) { const auto = FASE[r.fase] || "novo", man = r.manual && r.manual_em && +new Date(r.manual_em) >= +new Date(r.criado_em) ? r.manual : null, et = man || auto;
+          if (et === "fora") continue;
+          const nome = r.contato || (r.telefone ? "+" + r.telefone : "Cliente");
+          cards.push({ id: "w:" + r.chat, nome, tel: r.telefone || "", vendedor: r.vendedor || "", etapa: et, manual: !!man, temp: r.temp || "", chance: r.chance != null && r.chance !== "" ? +r.chance : null, modelo: r.modelo || "", valor: r.valor || "", ult: new Date(r.criado_em).toISOString(), esperando: !r.de_mim }); }
+        return send(res, 200, { etapas: ETAPAS, cards, dias });
+      } finally { await k.end().catch(() => {}); }
+    }
     if (q.get("op") === "wconvs" || q.get("op") === "wmsgs" || q.get("op") === "wsend") {
       const M = require("./_mensagens"), k = await M.conecta();
       try {

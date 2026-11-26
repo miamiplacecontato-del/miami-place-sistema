@@ -3267,7 +3267,36 @@ function qdCard(n){const d=qdDias(n.movido),cor=d>=7?"c-bad":d>=3?"c-warn":"c-go
    ${n.lead.tags.length?`<div class="qtags">${n.lead.tags.slice(0,3).map(t=>`<span style="--c:${esc(t.cor||"#7c5cff")}">${esc(t.nome)}</span>`).join("")}</div>`:""}
    ${n.lead.origem?`<div class="small qorig">📣 ${esc(n.lead.origem)}</div>`:""}
    <div class="row sp qrod"><span class="small ${cor}">⏱ ${d?d+" dia"+(d===1?"":"s"):"hoje"} na etapa</span>${n.total?`<b class="small">${brl(n.total)}</b>`:""}</div></div>`}
-function crmQuadro(){qdFunis();const F=S.qd.funis;if(!F)return S.qd.erro?srcErr(S.qd.erro):loadingCard("Abrindo os funis do DataCrazy…");
+// ===== QUADRO DO FUNIL no WhatsApp próprio (26/11 — saída do DataCrazy) =====
+// A IA põe cada cliente na etapa lendo a conversa; ⇄ muda a etapa na mão (vale até o cliente mandar mensagem nova). Servidor: api/dc.js op=wfunil.
+const WQ_COR={novo:"#94a3b8",atendimento:"#3B82F6",orcamento:"#A855F7",negociacao:"#F59E0B",visita:"#22C55E",comprou:"#E5B94F",perdido:"#EF4444"};
+function wqCarrega(forca){const Q=S.wq=S.wq||{};if(Q.carr||(!forca&&Q.d&&Date.now()-Q.em<30000))return;Q.carr=true;
+  dcDireto("op=wfunil").then(j=>{Q.d=j;Q.em=Date.now();Q.erro=""}).catch(e=>{Q.erro=e.message}).finally(()=>{Q.carr=false;if(S.tab==="crm"&&S.crmSub==="funil"&&!S.crmChat)render()})}
+function wqCard(c){const Q=S.wq,d=Math.floor((Date.now()-Date.parse(c.ult))/864e5),cor=d>=7?"c-bad":d>=3?"c-warn":"c-good",tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"}[c.temp];
+  return`<div class="qcard" data-wqabre="${esc(c.id)}" style="cursor:pointer;background:#1f1d27!important;border:1px solid #2e2b3a!important;color:#ECEAF2"><div class="row sp" style="flex-wrap:nowrap;gap:8px">${avatar(c.nome,"","sm")}<div class="qinfo"><b>${esc(c.nome)}</b><small>${esc(fone(c.tel))}${c.vendedor?" · "+esc(c.vendedor):""}</small></div><button type="button" class="qmove" data-wqmove="${esc(c.id)}" aria-label="Mudar de etapa"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button></div>
+   ${c.modelo||tc?`<div class="qtags">${c.modelo?`<span style="--c:#7c5cff">${esc(String(c.modelo).slice(0,28))}</span>`:""}${tc?`<span style="--c:${tc}">${esc(c.temp)}${c.chance!=null?" · "+c.chance+"%":""}</span>`:""}</div>`:""}
+   ${Q.mover===c.id?`<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Q.d.etapas.filter(e=>e[0]!==c.etapa).map(([k,n])=>`<button type="button" class="ghost sm" data-wqpara="${esc(k)}" data-wqchat="${esc(c.id)}" style="font-size:.72rem!important;padding:4px 8px!important">${esc(n)}</button>`).join("")}</div>`:""}
+   <div class="row sp qrod"><span class="small ${cor}">⏱ ${d?d+" dia"+(d===1?"":"s"):"hoje"}${c.esperando?" · <b>esperando resposta</b>":""}</span><span class="small muted">${c.manual?"✋ mudado":"🤖 IA"}</span></div></div>`}
+function wQuadro(){wqCarrega();const Q=S.wq;if(!Q.d)return Q.erro?srcErr(Q.erro):loadingCard("Montando o funil pelo WhatsApp da loja…");
+  const vend=Q.v||"",b=semAcento(Q.q||""),dig=(Q.q||"").replace(/\D/g,"");
+  const C=Q.d.cards.filter(c=>(!vend||String(c.vendedor).split(/,\s*/).includes(vend))&&(!b||semAcento(c.nome).includes(b)||(dig.length>=4&&String(c.tel).includes(dig))));
+  const VS=[...new Set(Q.d.cards.flatMap(c=>String(c.vendedor||"").split(/,\s*/)).filter(Boolean))].sort();
+  const and=C.filter(c=>!["comprou","perdido"].includes(c.etapa)).length;
+  return`<div class="row" style="gap:8px;margin:2px 0 8px"><input id="wqBusca" placeholder="Buscar cliente ou telefone" value="${esc(Q.q||"")}" style="flex:1"></div>
+   ${VS.length?`<div class="estcats">${[["","Todos"],...VS.map(v=>[v,v])].map(([k,n])=>`<button type="button" data-wqv="${esc(k)}" aria-pressed="${vend===k}">${esc(n)}</button>`).join("")}</div>`:""}
+   <div class="small muted" style="margin:0 4px 8px">${and} em andamento · últimos ${Q.d.dias} dias · 🤖 a IA coloca cada cliente na etapa lendo a conversa · ⇄ muda na mão (vale até o cliente mandar mensagem nova)</div>
+   <div class="qboard">${Q.d.etapas.map(([k,n])=>{const L=C.filter(c=>c.etapa===k);
+     return`<section class="qcol"><header style="--c:${WQ_COR[k]||"#7c5cff"}"><b>${esc(n)}</b><span>${L.length}</span></header><div class="qlista">${L.slice(0,Q.mais===k?400:60).map(wqCard).join("")||'<div class="qvazio">Ninguém nesta etapa</div>'}${L.length>60&&Q.mais!==k?`<button type="button" class="ghost sm" data-wqmais="${esc(k)}" style="width:100%">Ver todos (${L.length})</button>`:""}</div></section>`}).join("")}</div>`}
+document.addEventListener("click",async e=>{if(!e.target.closest||S.tab!=="crm")return;const t=e.target.closest("[data-wqv],[data-wqmove],[data-wqpara],[data-wqabre],[data-wqmais]");if(!t||!S.wq||!S.wq.d)return;e.preventDefault();e.stopPropagation();const Q=S.wq;
+  if(t.hasAttribute("data-wqv")){Q.v=t.dataset.wqv;return render()}
+  if(t.hasAttribute("data-wqmais")){Q.mais=t.dataset.wqmais;return render()}
+  if(t.hasAttribute("data-wqmove")){Q.mover=Q.mover===t.dataset.wqmove?null:t.dataset.wqmove;return render()}
+  if(t.hasAttribute("data-wqpara")){const id=t.dataset.wqchat,et=t.dataset.wqpara,c=Q.d.cards.find(x=>x.id===id);if(!c)return;const ant=[c.etapa,c.manual];c.etapa=et;c.manual=true;Q.mover=null;render();
+    try{const r=await fetch("/api/dc?op=wfunil_move",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:id,etapa:et})});if(!r.ok)throw new Error("HTTP "+r.status);toast("✓ "+c.nome+" → "+(Q.d.etapas.find(x=>x[0]===et)||[,""])[1])}
+    catch(er){c.etapa=ant[0];c.manual=ant[1];render();toast("Não mudou: "+er.message)}return}
+  const c=Q.d.cards.find(x=>x.id===t.dataset.wqabre);if(c)abreChat({id:c.id,tel:c.tel,nome:c.nome,quem:c.vendedor||"",foto:""})},true);
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="wqBusca"&&S.wq){S.wq.q=e.target.value;clearTimeout(S.wq._t);S.wq._t=setTimeout(()=>{const p=e.target.selectionStart;render();const x=document.getElementById("wqBusca");if(x){x.focus();try{x.setSelectionRange(p,p)}catch(_){}}},350)}});
+function crmQuadro(){if(S.crmFonte==="diana")return wQuadro();qdFunis();const F=S.qd.funis;if(!F)return S.qd.erro?srcErr(S.qd.erro):loadingCard("Abrindo os funis do DataCrazy…");
   if(!S.qd.pipe){const p=F.find(f=>/^PAULO$/i.test(f.nome))||F[0];S.qd.pipe=p&&p.id}
   const D=S.qd.dados[S.qd.pipe];qdCarrega(S.qd.pipe);
   const topo=`<div class="estcats">${F.map(f=>`<button type="button" data-qpipe="${esc(f.id)}" aria-pressed="${f.id===S.qd.pipe}">${esc(f.nome)}</button>`).join("")}${mpEhGerente()?`<button type="button" data-qnovo style="border-style:dashed!important">+ Quadro</button>`:""}</div>`+(S.qd.novo?`<div class="card" style="margin:0 0 10px"><div class="row sp"><h3>Novo quadro</h3><button class="ghost sm" data-qnovofecha>Cancelar</button></div>
