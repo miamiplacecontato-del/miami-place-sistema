@@ -17,6 +17,27 @@ const DCAT_SEED={tags:["Lead quente","Cliente","Interessado iPhone","Pós-venda"
  valores:["{link_pagamento}","{produto}","{valor}","{rastreio}","{catalogo}","{boleto}"]};
 const DCAT_LBL={tags:"etiqueta",listas:"lista",etapas:"etapa",negocios:"negócio",campos:"campo",datas:"campo de data",vendedores:"vendedor",motivos:"motivo",agendas:"agenda",links:"link",valores:"campo"};
 function dCat(){try{if(!S.dianaCat){const r=localStorage.getItem("diana:cat");S.dianaCat=r?JSON.parse(r):JSON.parse(JSON.stringify(DCAT_SEED))}}catch(_){S.dianaCat=JSON.parse(JSON.stringify(DCAT_SEED))}for(const k in DCAT_SEED)if(!Array.isArray(S.dianaCat[k]))S.dianaCat[k]=JSON.parse(JSON.stringify(DCAT_SEED[k]));return S.dianaCat}
+// Regras de envio de TODAS as automações (Fase 1): horário permitido e limite de envios por cliente por dia
+function dRegrasBox(){
+ if(S.dRegras===undefined){S.dRegras=null;dPost({acao:"regras_ver"}).then(j=>{S.dRegras=j.regras||null;mpVai(false)}).catch(()=>{S.dRegras=false})}
+ const r=S.dRegras,ab=!!S.dRegrasAberto,inp="background:#0f0f15;border:1px solid #29292D;color:#fff;border-radius:9px;padding:8px;box-sizing:border-box";
+ const res=r?(r.ligado?("🕘 "+r.ini+" às "+r.fim+" · até "+(r.maxDia||"∞")+" envios por cliente/dia"):"desligadas (envia a qualquer hora)"):"carregando…";
+ return '<div style="margin:14px 0 4px;border:1px solid #29292D;border-radius:12px;padding:10px 12px;background:#121218">'
+  +'<button type="button" data-dregab style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%"><i class="fa-solid fa-shield-halved" style="color:#E5B94F"></i><b style="color:#fff">Regras de envio</b><span style="color:#A1A1AA;font-size:.8rem">'+esc(res)+'</span><span style="margin-left:auto;color:#A1A1AA">'+(ab?"▾":"▸")+'</span></button>'
+  +(ab&&r?('<div style="color:#A1A1AA;font-size:.8rem;margin:8px 0">Valem para todas as automações. Fora do horário, a mensagem espera até o horário de começar. Passou do limite do dia, fica para amanhã. Respostas a quem acabou de mandar mensagem e testes não entram na regra.</div>'
+   +'<label style="display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;width:auto;color:#D4D4D8;font-size:.85rem;margin:6px 0 10px;cursor:pointer"><input type="checkbox" data-dreg="ligado"'+(r.ligado?" checked":"")+' style="width:18px;height:18px;flex:0 0 auto;margin:0;accent-color:#E5B94F"><span>Usar as regras</span></label>'
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">'
+   +'<label style="color:#A1A1AA;font-size:.78rem">Começa às<br><input type="time" data-dreg="ini" value="'+esc(r.ini)+'" style="'+inp+'"></label>'
+   +'<label style="color:#A1A1AA;font-size:.78rem">Para às<br><input type="time" data-dreg="fim" value="'+esc(r.fim)+'" style="'+inp+'"></label>'
+   +'<label style="color:#A1A1AA;font-size:.78rem">Máx. de envios por cliente/dia<br><select data-dreg="maxDia" style="'+inp+'">'+[0,1,2,3,4,5,6,8,10].map(n=>'<option value="'+n+'"'+(+r.maxDia===n?" selected":"")+'>'+(n?n:"sem limite")+'</option>').join("")+'</select></label>'
+   +'<button type="button" data-dregsalva style="background:linear-gradient(100deg,#FFD978,#E5B94F);color:#141006;border:0;border-radius:9px;padding:9px 16px;cursor:pointer;font-weight:800">Salvar</button></div>'):"")
+  +'</div>'}
+document.addEventListener("click",e=>{if(!e.target.closest)return;
+ if(e.target.closest("[data-dregab]")){e.preventDefault();S.dRegrasAberto=!S.dRegrasAberto;mpVai(false);return}
+ if(e.target.closest("[data-dregsalva]")){e.preventDefault();const v=q=>document.querySelector('[data-dreg="'+q+'"]');
+  const novo={ligado:v("ligado").checked,ini:v("ini").value,fim:v("fim").value,maxDia:+v("maxDia").value};
+  dPost({acao:"regras_salva",regras:novo}).then(j=>{if(j&&j.regras){S.dRegras=j.regras;toast("✓ Regras de envio salvas");mpVai(false)}else toast((j&&j.error&&j.error.message)||"Não salvou")}).catch(er=>toast("Não salvou: "+er.message))}
+},true);
 function dCatLista(c){return dCat()[c]||[]}
 function dCatSalva(){try{localStorage.setItem("diana:cat",JSON.stringify(dCat()))}catch(_){}}
 function dCatAdd(c,nome){nome=String(nome||"").trim();if(!nome)return"";const L=dCatLista(c);if(!L.some(x=>String(x).toLowerCase()===nome.toLowerCase()))L.push(nome);dCatSalva();return nome}
@@ -45,7 +66,7 @@ function dianaLista(){
  const eco=[["WhatsApp","#25D366"],["DataCrazy","#4be0e0"],["Meta Ads","#A855F7"],["Banco Miami","#ff5cc8"]];
  return dianaWrap(`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:13px"><div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#e24bd6,#7E22CE);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(140,43,255,.45)"><i class="fa-solid fa-robot" style="font-size:22px;color:#fff"></i></div><div><div style="font-size:1.7rem;font-weight:900;letter-spacing:.12em;background:linear-gradient(90deg,#ff7ae0,#A855F7,#4be0e0);-webkit-background-clip:text;background-clip:text;color:transparent">DIANA</div><div style="color:#A1A1AA;font-size:.82rem">Fluxos de Automação</div></div></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button type="button" data-dconexoes style="background:#0F1B33;border:1px solid #3B82F6;color:#93C5FD;border-radius:10px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:.82rem"><i class="fa-solid fa-plug"></i> Conexões</button><button type="button" data-dcimport style="background:#202024;border:1px solid #303034;color:#D4D4D8;border-radius:10px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:.82rem"><i class="fa-solid fa-file-import"></i> Importar</button><input type="file" id="dcfileinput" accept="application/json,.json" multiple style="display:none"><button type="button" data-dmodulos style="background:#202024;border:1px solid #303034;color:#D4D4D8;border-radius:10px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:.82rem"><i class="fa-solid fa-circle-nodes"></i> Visão geral</button></div></div>
   
-  ${criar}${autos.length?porCat:`<div style="color:#A1A1AA;text-align:center;padding:26px">Nenhuma automação ainda. Crie a primeira acima 👆</div>`}`);
+  ${dRegrasBox()}${criar}${autos.length?porCat:`<div style="color:#A1A1AA;text-align:center;padding:26px">Nenhuma automação ainda. Crie a primeira acima 👆</div>`}`);
 }
 function dflowEditor(n){const meta=DNODE[n.tipo],cfg=n.cfg||(n.cfg={});
  const inp="width:100%;max-width:440px;background:#0f0f15;border:1px solid #29292D;color:#fff;border-radius:9px;padding:9px;box-sizing:border-box";

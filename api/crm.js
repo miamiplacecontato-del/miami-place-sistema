@@ -449,7 +449,7 @@ module.exports = async (req, res) => {
       if (acao === "remover") { await db.hdel("diana:autos", String(b.id || "")); await db.hdel("diana:disparos", String(b.id || "")); return send(res, 200, { ok: true }); }
       if (acao === "log") { const raw = await db.hget("diana:disparos", String(b.id || "")); return send(res, 200, raw ? JSON.parse(raw) : { n: 0, ultimo: null, itens: [] }); }
       // motor novo (blocos do DataCrazy): fila de execuções no banco
-      if (/^(tick|exec_manual|execs|exec_parar|etiqueta|contato_ver|gancho_url|sellflux_url)$/.test(acao)) {
+      if (/^(tick|exec_manual|execs|exec_parar|etiqueta|contato_ver|gancho_url|sellflux_url|regras_ver|regras_salva)$/.test(acao)) {
         const X = require("./_dianaexec");
         try {
           if (acao === "tick") return send(res, 200, await X.tick(+b.maxMs || 240000));
@@ -459,6 +459,8 @@ module.exports = async (req, res) => {
           if (acao === "etiqueta") return send(res, 200, await X.etiqueta(b.tel, b.nome, String(b.tag || "").trim(), !!b.remover));
           if (acao === "gancho_url") return send(res, 200, { url: "https://" + (req.headers.host || "diana.miamiplace.com.br") + "/api/dc?op=gancho&a=" + encodeURIComponent(b.id) + "&k=" + X.chaveGancho(b.id) });
           if (acao === "contato_ver") return send(res, 200, { contato: await X.contatoVer(b.tel) });
+          if (acao === "regras_ver") return send(res, 200, { regras: await X.regrasEnvio(db) });
+          if (acao === "regras_salva") return send(res, 200, { regras: await X.regrasSalva(db, b.regras || {}) });
           if (acao === "sellflux_url") return send(res, 200, { url: "https://" + (req.headers.host || "diana.miamiplace.com.br") + "/api/dc?op=sellflux&k=" + X.chaveSellflux() });
         } catch (e) { return send(res, 400, { error: { code: "diana", message: String(e.message || e).slice(0, 300) } }); }
       }

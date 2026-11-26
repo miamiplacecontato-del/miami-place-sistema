@@ -194,6 +194,20 @@ async function anda(k, db, e, a, cfgW, ate) {
       const o = b.options || {};
       if (b.type === "trigger") { id = o.nextBlockId; continue; }
       if (b.type === "chat") {
+        // regras de envio (Fase 1): só no horário permitido e no máximo N blocos de mensagem por cliente por dia.
+        // Não vale para resposta a mensagem do cliente (origem "msg") nem para teste.
+        if (!teste && e.origem !== "msg" && db) {
+          const rg = await regrasEnvio(db);
+          if (rg.ligado) {
+            const ag = brtAgora();
+            if (ag.min < hmMin(rg.ini) || ag.min >= hmMin(rg.fim)) { L("espera", "fora do horário permitido (" + rg.ini + " às " + rg.fim + "), volta às " + rg.ini); return await fecha("pronto", { bloco: id, acordar: new Date(proximaAbertura(rg.ini)) }); }
+            if (rg.maxDia > 0) {
+              const raw = String((await db.hget("diana:envios", e.tel).catch(() => "")) || ""), [dd, nn] = raw.split(":"), n = dd === ag.dia ? (+nn || 0) : 0;
+              if (n >= rg.maxDia) { L("espera", "limite de " + rg.maxDia + " envios por dia para esse cliente, volta amanhã às " + rg.ini); return await fecha("pronto", { bloco: id, acordar: new Date(proximaAbertura(rg.ini)) }); }
+              await db.hset("diana:envios", e.tel, ag.dia + ":" + (n + 1));
+            }
+          }
+        }
         let botoes = null, falhou = null;
         for (const m of o.messages || []) {
           const mo = m.options || {};
@@ -360,6 +374,25 @@ async function vendasNovas(k, db) {
   }
   if (!ini) await db.hset("diana:vendas", "_ini", String(Date.now()));
 }
+// ---------- regras de envio (horário permitido e limite por cliente) ----------
+const REGRAS_PADRAO = { ligado: true, ini: "08:00", fim: "21:00", maxDia: 4 };
+async function regrasEnvio(db) { try { return Object.assign({}, REGRAS_PADRAO, JSON.parse((await db.hget("diana:regras", "v")) || "{}")); } catch { return { ...REGRAS_PADRAO }; } }
+async function regrasSalva(db, r) {
+  const ok = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || ""));
+  const v = { ligado: r.ligado !== false, ini: ok(r.ini) ? r.ini : REGRAS_PADRAO.ini, fim: ok(r.fim) ? r.fim : REGRAS_PADRAO.fim, maxDia: Math.max(0, Math.min(20, Math.round(+r.maxDia || 0))) };
+  if (hmMin(v.fim) <= hmMin(v.ini)) throw new Error("O fim do horário tem que ser depois do começo.");
+  await db.hset("diana:regras", "v", JSON.stringify(v)); return v;
+}
+function hmMin(s) { const p = String(s || "0:0").split(":"); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+function brtAgora() { const d = new Date(Date.now() - 3 * 3600e3); return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), dia: d.toISOString().slice(0, 10) }; }
+// próximo "ini" (horário de Brasília) + até 10 min de folga aleatória, para não sair tudo no mesmo segundo
+function proximaAbertura(ini) {
+  const d = new Date(Date.now() - 3 * 3600e3), m = hmMin(ini);
+  let alvo = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), Math.floor(m / 60), m % 60) + 3 * 3600e3;
+  if (alvo <= Date.now()) alvo += 864e5;
+  return alvo + Math.floor(Math.random() * 10 * 6e4);
+}
+
 // Fase 1: cada venda concluída põe etiquetas no cliente e dispara as automações dessas etiquetas
 function tagsDaVenda(itens, troca) {
   // item por item: "IPHONE 17 PRO MAX…" é aparelho; "CAPA MAGSAFE IPHONE 17 PRO" é acessório
@@ -478,4 +511,4 @@ async function sellflux(chave, corpo, teste) {
   });
 }
 
-module.exports = { tagsDaVenda, etiquetasDaVenda, sellflux, chaveSellflux, pararPorTag, gancho, chaveGancho, tick, recebida, manual, etiqueta, execs, parar, contatoVer, dispara, vars, cutuca, msDelay, proximoHorario };
+module.exports = { regrasEnvio, regrasSalva, proximaAbertura, brtAgora, tagsDaVenda, etiquetasDaVenda, sellflux, chaveSellflux, pararPorTag, gancho, chaveGancho, tick, recebida, manual, etiqueta, execs, parar, contatoVer, dispara, vars, cutuca, msDelay, proximoHorario };
