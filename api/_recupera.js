@@ -79,11 +79,18 @@ async function lista(db, o = {}) {
 // manda a mensagem na conversa do DataCrazy (com o nome de quem mandou em cima, como no chat do app)
 async function envia(db, { id, texto, assina }) {
   id = String(id || ""); texto = String(texto || "").trim();
-  if (!/^[\w-]{6,80}$/.test(id)) throw Object.assign(new Error("Conversa inválida"), { code: "valor" });
+  if (!/^([\w-]{6,80}|w:[\w.-]+@(c\.us|lid|s\.whatsapp\.net))$/.test(id)) throw Object.assign(new Error("Conversa inválida"), { code: "valor" });
   if (!texto) throw Object.assign(new Error("Mensagem vazia"), { code: "valor" });
   if (temLacuna(texto)) throw Object.assign(new Error("Complete a mensagem antes de mandar (tem um espaço para preencher, como R$ X)."), { code: "valor" });
   const L = require("./_lib"), corpo = L.assina(assina || null, texto);
-  await require("./_dc").dcGet("/conversations/" + encodeURIComponent(id) + "/messages", { body: corpo });
+  if (process.env.CRM_FONTE === "datacrazy" && !id.startsWith("w:")) await require("./_dc").dcGet("/conversations/" + encodeURIComponent(id) + "/messages", { body: corpo });
+  else { // 26/11: sai pelo WhatsApp próprio (WAHA). Conversa antiga do DataCrazy: acha o telefone na análise
+    let alvo = id.startsWith("w:") ? id.slice(2) : null;
+    if (!alvo) { const k = await A._int.pg(); try { alvo = ((await k.query("select tel from public.conv_analise where conv_id=$1", [id])).rows[0] || {}).tel || null; } finally { await k.end().catch(() => {}); } }
+    if (!alvo) throw Object.assign(new Error("Não achei o telefone dessa conversa"), { code: "valor" });
+    const cfg = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+    const r = await require("./_dianamotor").waTexto(cfg, alvo, corpo); if (!r.ok) throw new Error("WhatsApp não enviou: " + r.erro);
+  }
   await db.hset("recup:feito", id, JSON.stringify({ em: Date.now(), por: assina || "", como: "enviado", texto: corpo.slice(0, 500) }));
   return { ok: true };
 }

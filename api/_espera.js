@@ -20,9 +20,21 @@ async function manda(db, alvos, msg) {
   return ok;
 }
 
+// conversas em que o cliente falou por último nas últimas 24 h (mesmo formato do DataCrazy: id, contactName, attendants…)
+async function esperandoWaha() {
+  const k = await require("./_mensagens").conecta();
+  try {
+    const R = (await k.query(`with u as (select distinct on (chat) chat, de_mim, tipo, texto, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em > now() - interval '24 hours' order by chat, criado_em desc)
+      select u.*, (select contato from public.wa_mensagens n where n.chat = u.chat and not n.de_mim and coalesce(n.contato,'') <> '' order by criado_em desc limit 1) contato, v.vendedor
+      from u left join public.conv_vendedor v using (chat) where not u.de_mim order by u.criado_em desc limit 60`)).rows;
+    return { data: R.map(r => ({ id: "w:" + r.chat, name: r.contato || "Cliente", contactName: r.contato || "Cliente", isGroup: false, lastFromClient: true, lastMessageDate: new Date(r.criado_em).toISOString(),
+      lastMessageBody: r.texto || (r.tipo && r.tipo !== "texto" ? "📎 " + r.tipo : ""), attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [] })) };
+  } finally { await k.end().catch(() => {}); }
+}
 async function tick(db, agora = Date.now()) {
   const h = horaBR(); if (h < 10 || h >= 22) return { fora: true };
-  const r = await require("./_dc").conversas({ status: "waiting", take: 60 });
+  // 26/11: lê do WhatsApp próprio (WAHA → Supabase); o DataCrazy só se CRM_FONTE=datacrazy
+  const r = process.env.CRM_FONTE === "datacrazy" ? await require("./_dc").conversas({ status: "waiting", take: 60 }) : await esperandoWaha();
   const esperando = r.data.filter(c => !c.isGroup && c.lastFromClient && c.lastMessageDate).map(c => ({ ...c, ha: agora - Date.parse(c.lastMessageDate) })).filter(c => c.ha >= N1 && c.ha <= MAX);
   if (!esperando.length) return { esperando: 0 };
   const ja = (await db.hgetall("espera:avisado").catch(() => ({}))) || {}, subs = await inscritos(db), out = { esperando: esperando.length, avisos: 0 };
@@ -43,4 +55,4 @@ async function tick(db, agora = Date.now()) {
   return out;
 }
 
-module.exports = { tick, inscritos };
+module.exports = { esperandoWaha, tick, inscritos };

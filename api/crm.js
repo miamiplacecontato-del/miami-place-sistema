@@ -403,7 +403,7 @@ module.exports = async (req, res) => {
           return send(res, 200, r); }
         // 1x por dia: vendas novas do Mercado Fone vão para o Pixel do Meta (1 execução do n8n)
         if (!(await db.hget("capi:dia", hoje()))) { await db.hset("capi:dia", hoje(), "1"); await capiRodar(db).catch(async e => { await db.hset("capi:cfg", "erro", e.message); await require("./push").alerta(db, "⚠️ Meta não recebeu as vendas", String(e.message).slice(0, 200)).catch(() => {}); }); }
-        await auto.autoLeads(db, { max: 8 }).catch(() => {});
+        if (process.env.CRM_FONTE === "datacrazy") await auto.autoLeads(db, { max: 8 }).catch(() => {}); // 26/11: leads no DataCrazy desligados (tudo no WAHA)
         // já terminou hoje e o plano está salvo: não gasta execução do n8n
         const raw = await db.hget("crm:dias", hoje()), d = raw ? JSON.parse(raw) : null;
         if (d && d.montado && !d.fila.length && await db.hget("c:plano", hoje())) return send(res, 200, { dia: d.dia, pronto: true, feitos: d.feitos.length });
