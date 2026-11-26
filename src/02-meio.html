@@ -176,7 +176,7 @@ function temaRecolore(css,alvo){
   return css.replace(/rgba\((\d+),\s*(\d+),\s*(\d+),/g,function(m,r,g,b){var n=temaGira(+r,+g,+b,alvo);return n?"rgba("+n.join(",")+",":m})}
 function temaLe(){try{return JSON.parse(localStorage.getItem("gs-tema")||"{}")}catch(_){return{}}}
 var TEMA_ORIG=null;
-function aplicaTema(){var t=temaLe();if(t.modo==="miami"&&!t.m2){t.modo="dourado";t.m2=1;try{localStorage.setItem("gs-tema",JSON.stringify(t))}catch(_){}}var modo=t.modo||"escuro",cor=TEMA_CORES[t.cor]?t.cor:"roxo",st=document.querySelector("style");if(!st)return;
+function aplicaTema(){var t=temaLe();if(t.modo==="miami"&&!t.m2){t.modo="dourado";t.m2=1;try{localStorage.setItem("gs-tema",JSON.stringify(t))}catch(_){}}var modo=t.modo||"escuro";if(/^diana./.test(location.hostname)&&modo!=="dourado")modo="escuro"; /* DIANA é sempre escura: o tema claro deixava títulos azul-escuro ilegíveis */var cor=TEMA_CORES[t.cor]?t.cor:"roxo",st=document.querySelector("style");if(!st)return;
   if(TEMA_ORIG===null)TEMA_ORIG=st.textContent;
   // estilo Miami (cores da marca): base do claro + camada Miami, roxos viram cinza metálico
   var dour=modo==="dourado";if(dour){st.textContent=temaRecolore(TEMA_ORIG+TEMA_DOURADO,"grafite")+GL_DOU+GL_FIM.dou+TEMA_GLASS+temaPal(t.pal)+temaFundo(t.fundo,false,true);document.documentElement.dataset.tema="dourado";document.documentElement.dataset.cor="roxo";var md=document.querySelector('meta[name="theme-color"]');if(md)md.content="#1e1f24";return}

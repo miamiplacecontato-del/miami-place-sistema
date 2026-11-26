@@ -384,8 +384,8 @@ VIEWS.crm=()=>{if(!S.mcp)return loadingCard("Conexões indisponíveis aqui.");
   if(S.crmChat)return crmChatView();
   if(S.crmLead)return crmFicha();
   if(mpEhVendApp()&&(S.crmSub==="equipe"||S.crmSub==="painel"))S.crmSub="hoje";const sub=S.crmSub;
-  return`<div class="vh"><div><div class="eyebrow">${MP_DIANA?"Atendimento":"CRM ao vivo"}</div><h2>${sub==="hoje"?"Conversas de hoje":sub==="funil"?"Funil de vendas":sub==="conversas"?"Conversas":sub==="equipe"?"Equipe ao vivo":"Painel do CRM"}</h2></div></div>
-  ${lseg("crmsub",[...(MP_DIANA?[]:[["hoje","Hoje"]]),["conversas","Conversas"],["funil","Quadro"],["equipe","Equipe"],["painel","Painel"]].filter(([k])=>!mpEhVendApp()||!["equipe","painel"].includes(k)),sub,"data-crmsub")}
+  return`${MP_DIANA?"":`<div class="vh"><div><div class="eyebrow">CRM ao vivo</div><h2>${sub==="hoje"?"Conversas de hoje":sub==="funil"?"Funil de vendas":sub==="conversas"?"Conversas":sub==="equipe"?"Equipe ao vivo":"Painel do CRM"}</h2></div></div>`}
+  ${MP_DIANA?"":lseg("crmsub",[...(MP_DIANA?[]:[["hoje","Hoje"]]),["conversas","Conversas"],["funil","Quadro"],["equipe","Equipe"],["painel","Painel"]].filter(([k])=>!mpEhVendApp()||!["equipe","painel"].includes(k)),sub,"data-crmsub")}
   ${sub==="hoje"?crmHoje():sub==="funil"?crmQuadro():sub==="conversas"?crmConversas():sub==="equipe"?crmEquipe():crmPainel()}`};
 // SITE: CRM dentro do mesmo sistema. O botão Gestão | CRM no topo troca na hora; "#crm" no endereço guarda a escolha ao recarregar.
 // O CRM é o mesmo do app (DataCrazy ao vivo: conversas de hoje, conversas, quadro do funil, equipe, painel), dentro do menu do site.
@@ -414,7 +414,7 @@ function siteLeHash(){const h=decodeURIComponent(location.hash||"");
 function siteModoSeg(k){return`<div class="seg mpmodo" role="group" aria-label="Trocar entre Gestão e CRM"><button type="button" data-sitemodo="mp" aria-pressed="${k==="mp"}"><i class="fa-solid fa-store"></i> Gestão</button><button type="button" data-sitemodo="crm" aria-pressed="${k==="crm"}"><i class="fa-solid fa-comments"></i> CRM</button></div>`}
 const SITE_CRM_MENU=[...(MP_DIANA?[]:[["hoje","Conversas de hoje","sun"]]),["conversas","Conversas","comments"],["funil","Quadro (funil)","table-columns"],["equipe","Equipe ao vivo","users"],["painel","Painel do CRM","chart-line"]];
 if(MP_SITE){const _crm=VIEWS.crm,_mp=VIEWS.mp;VIEWS.mp=()=>{const h=_mp();siteHashSync();return h};
-  VIEWS.crm=()=>{siteHashSync();if(MP_DIANA)return dianaShell("atendimento",`<div class="dcrm"><div class="sitecrm">${_crm()}</div></div>`);const m=mpS(),sub=S.crmSub||"hoje",nome=(SITE_CRM_MENU.find(x=>x[0]===sub)||[0,"CRM"])[1],dentro=S.crmChat?"Conversa":S.crmLead?"Ficha do cliente":"";
+  VIEWS.crm=()=>{siteHashSync();if(MP_DIANA)return dianaShell(!S.crmChat&&!S.crmLead&&S.crmSub==="funil"?"crmfunil":!S.crmChat&&!S.crmLead&&S.crmSub==="equipe"?"crmequipe":"atendimento",`<div class="dcrm"><div class="sitecrm">${_crm()}</div></div>`);const m=mpS(),sub=S.crmSub||"hoje",nome=(SITE_CRM_MENU.find(x=>x[0]===sub)||[0,"CRM"])[1],dentro=S.crmChat?"Conversa":S.crmLead?"Ficha do cliente":"";
     return`<div class="mpshell mpcrm${m.menu?" menu-aberto":""}"><aside class="mpside"><div class="mpmarca"><b>Miami Phone</b><span>CRM</span></div>${SITE_CRM_MENU.map(([k,n,ic])=>`<div class="mpmi mpsu${sub===k&&!dentro?" on":""}" role="button" tabindex="0" data-crmsite="${k}"><i class="fa-solid fa-${ic} mpico"></i>${n}</div>`).join("")}<div class="mpmi mpsu" role="button" tabindex="0" data-sitemodo="mp" style="margin-top:14px"><i class="fa-solid fa-store mpico"></i>Ir para a Gestão</div></aside><div class="mpmain"><div class="mpbarra-topo"><button type="button" class="ghost sm mphamb" data-crmmenu aria-label="Menu">☰</button><div class="small mptrilha"><i class="fa-solid fa-comments"></i> CRM › ${esc(nome)}${dentro?" › "+dentro:""}</div>${siteModoSeg("crm")}<button type="button" class="ghost sm" data-crmsair>Sair</button></div><div class="mp sitecrm">${_crm()}</div></div></div>`}}
 document.addEventListener("click",e=>{if(!MP_SITE||!e.target.closest)return;const a=e.target.closest("[data-sitemodo],[data-crmsite],[data-crmmenu],[data-crmsair]");if(!a)return;e.preventDefault();e.stopPropagation();const m=mpS();
   if(a.hasAttribute("data-crmsair")){fetch("/api/auth",{method:"DELETE",credentials:"same-origin"}).finally(()=>location.reload());return}
@@ -671,7 +671,7 @@ header:has(.dbusca) .dbusca{max-width:380px!important}header:has(.dbusca) .dbusc
 function c3HTML(){S._c3=true;c3BuscaFases();const C=S.crmChat;let meio;
  try{meio=C?crmChatView():`<div class="c3vazio">💬<br>Escolha uma conversa à esquerda.</div>`}finally{}
  const lista=crmConversas().replace(/<div class="convbusca">/,'<div class="convbusca">');
- const abas=`<div class="c3abas">${SITE_CRM_MENU.map(x=>`<button type="button" class="ghost sm${x[0]===(S.crmSub||"conversas")?" on":""}" data-crmsite="${esc(x[0])}">${esc(x[1])}</button>`).join("")}</div>`;
+ const abas=MP_DIANA?"":`<div class="c3abas">${SITE_CRM_MENU.map(x=>`<button type="button" class="ghost sm${x[0]===(S.crmSub||"conversas")?" on":""}" data-crmsite="${esc(x[0])}">${esc(x[1])}</button>`).join("")}</div>`;
  const h=`${C3_CSS}${abas}<div class="c3"><section class="c3l"><div class="c3top"><h3>Conversas</h3>${c3StatsHTML()}</div>${lista}</section><section class="c3m">${meio}</section><section class="c3r">${c3Detalhes(C)}</section></div>`;
  S._c3=false;return h}
 {const _v=VIEWS.crm;VIEWS.crm=()=>{if(c3Ativo()){siteHashSync();return dianaShell("atendimento",c3HTML())}return _v()}}

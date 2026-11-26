@@ -5,7 +5,7 @@ const IGB="background:#171719;border:1px solid #29292D;border-radius:16px;paddin
 const igN=x=>(Math.round(+x||0)).toLocaleString("pt-BR");
 const igK=x=>{x=+x||0;return x>=1e6?(Math.round(x/1e5)/10).toLocaleString("pt-BR")+" mi":x>=1e4?(Math.round(x/100)/10).toLocaleString("pt-BR")+" mil":igN(x)};
 const igBtn=(attr,txt,on)=>`<button type="button" ${attr} style="border:1px solid ${on?"#E5B94F":"#303034"}!important;background:${on?"#2a2410":"#202024"}!important;color:${on?"#FFD978":"#D4D4D8"}!important;-webkit-text-fill-color:${on?"#FFD978":"#D4D4D8"}!important;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:.8rem">${txt}</button>`;
-function igAbas(at){return`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">${[["analise","📊 Análise"],["agenda","🗓 Agenda de posts"],["auto","⚡ Automações"]].map(([k,n])=>igBtn(`data-igaba="${k}"`,n,at===k)).join("")}</div>`}
+function igAbas(at){S._subAbas=[["analise","📊 Análise"],["agenda","🗓 Agenda de posts"],["auto","⚡ Automações"]].map(([k,n])=>igBtn(`data-igaba="${k}"`,n,at===k)).join("");return""}
 function igOutraAba(){const aba=S.ig.aba;return dianaShell("instagram",`<div class="dmeta">${igAbas(aba)}${aba==="auto"?igAuto():igAnalise()}</div>`)}
 const igPega=(url)=>fetch(url,{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j});
 
@@ -29,6 +29,23 @@ const igDec=x=>x==null?"—":String(x).replace(".",",");
 function igKpiDec(nome,a,b,dica,ic){return`<div style="background:#202024;border:1px solid #29292D;border-radius:14px;padding:13px 14px;min-width:0"><div style="color:#929299;font-size:.74rem;font-weight:700;display:flex;gap:6px;align-items:center"><i class="fa-solid fa-${ic}" style="color:#ff8ad8"></i>${nome}</div><div style="font-size:1.55rem;font-weight:900;margin-top:4px">${igDec(a)}</div><div style="font-size:.74rem;margin-top:2px">${b==null?'<span style="color:#929299">começou a contar agora</span>':igDelta(a,b)+' <span style="color:#929299">antes: '+igDec(b)+"</span>"}</div><div style="color:#6B6B73;font-size:.7rem;margin-top:4px">${dica}</div></div>`}
 const IG_TIPO2={reels:["Reels","film"],carrossel:["Carrossel","images"],foto:["Foto","image"],video:["Vídeo","video"],story:["Story","circle-play"]};
 
+// 📸 NOSSO PERFIL: todas as fotos e vídeos do Instagram da loja (vídeo toca no próprio cartão)
+function igPfCarrega(){const P=S.ig.pf=S.ig.pf||{};if(P.d||P.carr||P.erro)return;P.carr=true;igPega("/api/ads?op=ig_perfil").then(j=>{P.d=j}).catch(e=>{P.erro=e.message}).finally(()=>{P.carr=false;if(S.dianaSub==="instagram")mpVai(false)})}
+function igPerfil(){igPfCarrega();const P=S.ig.pf,f=P.f||"todos";
+ if(!P.d)return`<div style="${IGB};color:#A1A1AA">${P.erro?"Não carregou os posts do perfil: "+esc(P.erro):'<i class="fa-solid fa-spinner fa-spin"></i> Carregando as fotos e vídeos do perfil…'}</div>`;
+ const T=P.d.itens,nv=T.filter(p=>p.tipo==="VIDEO").length,L=T.filter(p=>f==="todos"||(f==="video"?p.tipo==="VIDEO":p.tipo!=="VIDEO"));
+ return`<div style="${IGB}"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><b>📸 Nosso perfil · ${T.length} posts</b><div style="display:flex;gap:5px;flex-wrap:wrap">${[["todos","Todos"],["video","🎬 Vídeos ("+nv+")"],["foto","🖼 Fotos ("+(T.length-nv)+")"]].map(([k,n])=>igBtn(`data-igpf="${k}"`,n,f===k)).join("")}</div></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${L.slice(0,P.mais?500:24).map(p=>`<div class="igpfc" data-k="${esc(p.id)}" style="position:relative;aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:#0c0c10">${p.midia?`<img src="${esc(p.midia)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">`:""}
+  ${p.tipo==="VIDEO"?`<button type="button" data-igplay="${esc(p.id)}" aria-label="Assistir o vídeo" style="position:absolute;inset:0;margin:auto;width:50px;height:50px;border-radius:50%!important;border:0!important;background:#000a!important;color:#fff!important;font-size:1.2rem;cursor:pointer;padding:0 0 0 4px;z-index:1">▶</button>`:p.tipo==="CAROUSEL_ALBUM"?`<span style="position:absolute;top:8px;right:8px;background:#000b;border-radius:6px;padding:2px 6px;font-size:.7rem;color:#fff">▦ carrossel</span>`:""}
+  <a href="${esc(p.link)}" target="_blank" rel="noopener" style="position:absolute;left:0;right:0;bottom:0;padding:22px 9px 7px;background:linear-gradient(transparent,#000e);color:#fff;-webkit-text-fill-color:#fff;font-size:.74rem;text-decoration:none;display:flex;gap:8px;z-index:3">♡ ${igN(p.likes)} · 💬 ${igN(p.comments)}<span style="margin-left:auto;color:#C4C4CC;-webkit-text-fill-color:#C4C4CC">${new Date(p.ts).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"})}</span></a></div>`).join("")}</div>
+ ${L.length>24&&!P.mais?`<div style="text-align:center;margin-top:12px">${igBtn("data-igpfmais","Ver todos ("+L.length+")")}</div>`:""}</div>`}
+document.addEventListener("click",e=>{if(!e.target.closest||S.dianaSub!=="instagram")return;const t=e.target.closest("[data-igpf],[data-igpfmais],[data-igplay]");if(!t)return;e.preventDefault();e.stopPropagation();const P=S.ig.pf||{};
+ if(t.hasAttribute("data-igpf")){P.f=t.dataset.igpf;P.mais=false;return mpVai(false)}
+ if(t.hasAttribute("data-igpfmais")){P.mais=true;return mpVai(false)}
+ const p=((P.d||{}).itens||[]).find(x=>x.id===t.dataset.igplay),box=t.closest(".igpfc");if(!p||!box)return;
+ document.querySelectorAll(".igpfc video").forEach(v=>v.pause());
+ const v=document.createElement("video");v.src=p.video;v.controls=true;v.autoplay=true;v.playsInline=true;v.loop=true;v.poster=p.midia||"";v.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:2";
+ v.onerror=()=>{window.open(p.link,"_blank","noopener")};t.remove();box.appendChild(v)},true);
 function igAnalise(){const A=S.ig.an,R=A.d[A.dias];if(!R&&!A.carr&&!A.erro)igAnCarrega();
  const per=[7,14,30].map(k=>igBtn(`data-iadias="${k}"`,k===7?"Esta semana":k+" dias",A.dias===k)).join("");
  const cab=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px"><div><div style="color:#ff8ad8;font-size:.75rem;font-weight:700;letter-spacing:.08em"><i class="fa-solid fa-camera-retro"></i> INSTAGRAM</div><h2 style="margin:4px 0 0;font-size:1.6rem;font-weight:900">Como está o Instagram</h2><div style="color:#929299;font-size:.82rem;margin-top:3px">${A.dias===7?"Últimos 7 dias comparados com a semana anterior.":"Últimos "+A.dias+" dias comparados com os "+A.dias+" dias anteriores."}${R?" Atualizado "+new Date(R.em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+".":""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">${per}${igBtn("data-iaatu","↻ Atualizar")}</div></div>`;
@@ -75,7 +92,7 @@ function igAnalise(){const A=S.ig.an,R=A.d[A.dias];if(!R&&!A.carr&&!A.erro)igAnC
  const dic=`<div style="${IGB}"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b>💡 O que os números dizem</b>${igBtn("data-iaia",A.iaCarr?"✨ Pensando…":"✨ Análise completa da IA",false)}</div><div style="margin-top:8px">${(R.dicas||[]).map(t=>`<div style="padding:7px 0;border-bottom:1px solid #1E1E22;font-size:.86rem;line-height:1.45">${esc(t)}</div>`).join("")}</div>
   ${A.ia&&A.ia[A.dias]?`<div style="margin-top:12px;background:#13182a;border:1px solid #2a3560;border-radius:12px;padding:14px;white-space:pre-wrap;font-size:.86rem;line-height:1.55">${esc(A.ia[A.dias].texto)}</div>`:""}${A.iaErro?`<div style="color:#F87171;font-size:.8rem;margin-top:6px">${esc(A.iaErro)}</div>`:""}</div>`;
  const av=(R.avisos||[]).length?`<details style="color:#6B6B73;font-size:.72rem;margin-bottom:16px"><summary>Alguns números a Meta não mandou (${R.avisos.length})</summary>${R.avisos.map(x=>"• "+esc(x)).join("<br>")}</details>`:"";
- return cab+conta+resumo+kpis+graf+stBox+novos+hist+inter+dic+postsBox+form+quando+pub+autoBox+av}
+ return cab+conta+resumo+kpis+igPerfil()+stBox+novos+hist+inter+dic+postsBox+form+quando+pub+autoBox+av}
 
 /* ============ AUTOMAÇÕES ============ */
 const IG_MOD=[

@@ -38,7 +38,8 @@ const PAIS_PADRAO = { apple: "us", mkbhd: "us", ijustine: "us", appleinsider: "u
 const cfgDe = async db => { try { return JSON.parse((await db.hget("tend:cfg", "v")) || "null") || {}; } catch (_) { return {}; } };
 const paisDe = (cfg, u) => (cfg.paises || {})[u] || PAIS_PADRAO[u] || "br";
 // NICHO: só fica post que fala de iPhone / Apple / celular (o resto é descartado)
-const NICHO = /iphone|apple|\bios\s?\d|\bios\b|airpods|apple ?watch|macbook|\bipad|\bmac\b|siri|face ?id|seminovo|lacrado|smartphone|celular|magsafe|airtag|vision pro/i;
+// (26/11, pedido do Paulo: só o que dá criativo para LOJA DE iPHONE — saiu "apple/mac/celular" sozinho, que trazia notícia aleatória)
+const NICHO = /iphone|\bios\s?\d{2}|airpods|apple ?watch|seminovo|lacrado|magsafe|airtag/i;
 const perfisDe = async db => { try { const c = JSON.parse((await db.hget("tend:cfg", "v")) || "null"); if (c && Array.isArray(c.perfis) && c.perfis.length) return c.perfis.slice(0, 40); } catch (_) {} return PERFIS_PADRAO; };
 const tagsDe = async db => { try { const c = JSON.parse((await db.hget("tend:cfg", "v")) || "null"); if (c && Array.isArray(c.tags) && c.tags.length) return c.tags.slice(0, 25); } catch (_) {} return TAGS_PADRAO; };
 async function hashtagId(db, igId, tag) {
@@ -167,7 +168,7 @@ async function lista(db, q = {}) {
     const R = (await k.query(`select id, plataforma, tag, permalink, legenda, tipo, midia, video, pais, likes, comments, views, publicado, score, salvo, analisado_em, analise
       from public.trend_items where publicado > now() - interval '30 days' and ($1 = '' or legenda ilike '%' || $1 || '%') and ($2 = '' or tag = $2) and ($3::boolean is false or salvo)
       and ($4 = '' or ($4 = 'br' and coalesce(pais,'br') = 'br') or ($4 = 'fora' and coalesce(pais,'br') <> 'br')) and ($5::boolean is false or coalesce((analise->>'pessoa_falando')::boolean, false))
-      order by (case when coalesce(pais,'br')='br' then 0 else 1 end), ${ord} limit 120`, [busca, tag, q.salvos === "1", ["br", "fora"].includes(q.pais) ? q.pais : "", q.pessoa === "1"])).rows;
+      order by ${ord} limit 120`, [busca, tag, q.salvos === "1", ["br", "fora"].includes(q.pais) ? q.pais : "", q.pessoa === "1"])).rows;
     const tags = (await k.query("select tag, count(*) n from public.trend_items where publicado > now() - interval '30 days' group by tag order by n desc")).rows;
     const cont = (await k.query("select count(*) filter (where coalesce(pais,'br')='br') br, count(*) filter (where coalesce(pais,'br')<>'br') fora, count(*) filter (where analise is not null) roteiros, count(*) filter (where coalesce((analise->>'pessoa_falando')::boolean,false)) pessoa, count(*) total from public.trend_items where publicado > now() - interval '30 days'")).rows[0];
     const ult = JSON.parse((await db.hget("tend:ult", "v").catch(() => null)) || "null"), tm = JSON.parse((await db.hget("tend:temas", "v").catch(() => null)) || "null");

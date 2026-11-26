@@ -1293,3 +1293,8 @@ html.mpsite select option,html.mpsite select optgroup,.dcdet select option,.dcde
  #printRoot h1,#printRoot h2,#printRoot h3{break-after:avoid}
  #btnImprime,.accdesf,#toast{display:none!important}
 }
+/* DIANA · quadros do funil: abas retas e discretas no lugar das "bolinhas" (pedido do Paulo 26/11) */
+html.mpsite body #main .dcrm .estcats{gap:2px;border-bottom:1px solid #26262c;padding:0;margin:0 0 12px}
+html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3){border-radius:0!important;background:transparent!important;background-image:none!important;border:0!important;border-bottom:2px solid transparent!important;color:#A1A1AA!important;-webkit-text-fill-color:#A1A1AA!important;padding:9px 12px!important;font-weight:600!important;font-size:.8rem!important;box-shadow:none!important}
+html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3):hover{color:#E4E4E7!important;-webkit-text-fill-color:#E4E4E7!important}
+html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3)[aria-pressed="true"]{border-bottom-color:#E5B94F!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important}

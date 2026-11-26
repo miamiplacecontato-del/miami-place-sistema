@@ -806,6 +806,22 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ig_analise") return send(res, 200, await require("./_instaanalise").analise(db, { dias: q.get("dias"), fresca: q.get("fresca") === "1" }));
     if (q.get("op") === "ig_auto") return send(res, 200, await require("./_instaauto").painel(db));
     if (q.get("op") === "ig_midias") return send(res, 200, await require("./_instaauto").midias(db));
+    // perfil da loja: todas as fotos e vídeos (guarda 20 min)
+    if (q.get("op") === "ig_perfil") { const I = require("./_insta"); const raw = q.get("fresca") === "1" ? null : await db.hget("ig:perfil", "v").catch(() => null), cc = raw ? JSON.parse(raw) : null;
+      if (cc && Date.now() - cc.em < 20 * 60000) return send(res, 200, cc);
+      const c = await I.conta(db); if (!c.igId) throw new Error((c.problemas || []).join("; ") || "Instagram da loja não está ligado");
+      const F = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count", P = [];
+      let j = await I.g(c.igId + "/media", { fields: F, limit: "100" });
+      for (let i = 0; i < 5; i++) { P.push(...(j.data || [])); const nx = j.paging && j.paging.next && j.paging.cursors && j.paging.cursors.after; if (!nx) break; j = await I.g(c.igId + "/media", { fields: F, limit: "100", after: nx }); }
+      const out = { em: Date.now(), conta: { usuario: c.usuario, foto: c.foto, seguidores: c.seguidores, posts: c.posts }, itens: P.map(p => ({ id: p.id, tipo: p.media_type, legenda: String(p.caption || "").slice(0, 300), midia: p.media_type === "VIDEO" ? (p.thumbnail_url || "") : (p.media_url || ""), video: p.media_type === "VIDEO" ? (p.media_url || "") : "", link: p.permalink, ts: p.timestamp, likes: p.like_count || 0, comments: p.comments_count || 0 })) };
+      await db.hset("ig:perfil", "v", JSON.stringify(out)).catch(() => {}); return send(res, 200, out); }
+    // anúncios patrocinados em vídeo rodando no Brasil (Biblioteca de Anúncios da Meta; guarda 1 h por termo)
+    if (q.get("op") === "tend_anuncios") { const termo = String(q.get("q") || "iphone").replace(/[^\wÀ-ú ]/g, "").slice(0, 60) || "iphone", ck = await db.hget("tend:ads", termo).catch(() => null), cc = ck ? JSON.parse(ck) : null;
+      if (cc && Date.now() - cc.em < 36e5) return send(res, 200, cc);
+      let out; try { const j = await require("./_insta").g("ads_archive", { search_terms: termo, ad_reached_countries: '["BR"]', ad_type: "ALL", ad_active_status: "ACTIVE", media_type: "VIDEO", fields: "id,page_name,ad_creative_bodies,ad_creative_link_titles,ad_delivery_start_time,publisher_platforms", limit: "40" });
+        out = { em: Date.now(), itens: (j.data || []).map(a => ({ id: a.id, pagina: a.page_name || "", texto: String((a.ad_creative_bodies || [])[0] || "").slice(0, 400), titulo: (a.ad_creative_link_titles || [])[0] || "", desde: a.ad_delivery_start_time || "", onde: a.publisher_platforms || [] })) };
+      } catch (e) { out = { em: Date.now(), itens: [], erro: String(e.message || e).slice(0, 200) }; }
+      await db.hset("tend:ads", termo, JSON.stringify(out)).catch(() => {}); return send(res, 200, out); }
     if (q.get("op") === "ig") { const I = require("./_insta"); const [conta, posts] = await Promise.all([I.conta(db, q.get("fresca") === "1"), I.lista(db)]); const rel = JSON.parse((await db.hget("relogio", "ultimo").catch(() => null)) || "null"); return send(res, 200, { conta, posts, relogio: rel && rel.em }); }
     if (q.get("op") === "ana_fav") { const H = (await db.hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
