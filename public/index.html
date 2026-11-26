@@ -4331,8 +4331,8 @@ const DIANA_MODS=[
 ];
 function dianaChip(s){const c=s==="Ativo"?"#16803C":s==="Parcial"?"#b07d1a":"#5b3fa6";return `<span style="font-size:.62rem;font-weight:800;letter-spacing:.05em;padding:3px 9px;border-radius:99px;background:${c};color:#fff">${s.toUpperCase()}</span>`}
 // grupos do menu: cada tela de um grupo mostra as abas do grupo no topo
-const DGRUPO={tendencias:"instagram",negocios:"analise",crmfunil:"analise",crmequipe:"analise",atendimento:"analise",recupera:"fluxos",funis:"fluxos"};
-const DABAS={analise:[["analise","📊 Painel"],["atendimento","💬 Conversas"],["crmfunil","📋 CRM"],["crmequipe","👥 Equipe"]],instagram:[["instagram","📸 Instagram"],["tendencias","🔥 Tendências"]],fluxos:[["fluxos","⚡ Fluxos"],["recupera","↩ Recuperar vendas"],["funis","🧩 Modelos prontos"]]};
+const DGRUPO={tendencias:"instagram",negocios:"analise",crmfunil:"analise",crmequipe:"analise",followup:"analise",atendimento:"analise",recupera:"fluxos",funis:"fluxos"};
+const DABAS={analise:[["analise","📊 Painel"],["atendimento","💬 Conversas"],["crmfunil","📋 CRM"],["followup","🔁 Follow-up"],["crmequipe","👥 Equipe"]],instagram:[["instagram","📸 Instagram"],["tendencias","🔥 Tendências"]],fluxos:[["fluxos","⚡ Fluxos"],["recupera","↩ Recuperar vendas"],["funis","🧩 Modelos prontos"]]};
 function dAbasGrupo(active,extra){const g=DGRUPO[active]||active,L=DABAS[g];if(!L)return extra?`<div data-noprint style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px">${extra}</div>`:"";if(g==="fluxos"&&(S.dianaAutoId||!["fluxos","recupera","funis"].includes(S.dianaSub||"")))return"";
  return`<div data-noprint class="dabasg" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px">${L.map(([k,n])=>{const on=k===active;return`<div role="button" tabindex="0" data-ddnav="${k}" style="border:1px solid ${on?"#E5B94F":"#303034"};background:${on?"#2a2410":"#202024"};color:${on?"#FFD978":"#D4D4D8"};border-radius:10px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:.82rem">${n}</div>`}).join("")}${extra?`<span style="width:1px;height:22px;background:#303034;margin:0 6px"></span>${extra}`:""}</div>`}
 function dianaWrap(inner){let active="fluxos";if(S.dianaSub==="conexoes")active="integracoes";return dianaShell(active,inner);}
@@ -4894,6 +4894,7 @@ function mpDiana(){
  if(sub==="funis")return dianaFunis();
  if(sub==="campanhas")return dianaCampanhas();
  if(sub==="atendimento")return dianaAtendimento();
+ if(sub==="followup")return dianaFollow();
  if(sub==="relatorios")return dianaRelatorios();
  if(sub==="analise")return dianaAnalise();
  if(sub==="recupera")return dianaRecupera();
@@ -5621,6 +5622,44 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.targ
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="dMsg"){const b=document.getElementById("dCop");e.target.dataset.pre="";S.danTxt={id:b?b.dataset.dcopid:"",t:e.target.value}}});
 // depois de mandar, a caixa fica vazia e a IA relê a conversa (nova sugestão em ~15 s)
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-dtxt]");if(!t)return;const id=t.dataset.dtxt;setTimeout(()=>{const ta=document.getElementById("dMsg");if(ta&&!ta.value){S.danTxt=null;setTimeout(()=>danCopNova(id),12000)}},1500)});
+
+// ===== 🔁 FOLLOW-UP (26/11) — servidor: api/_followup.js (op=wfollow*) =====
+// Quem parou de responder aparece aqui na hora certa (mesmo dia, 1, 3, 7, 15 dias). O vendedor revisa a mensagem e aperta Enviar.
+S.fu=S.fu||{d:null,carr:false,erro:"",passo:"",vend:"",mais:false,env:{}};
+function fuCarrega(forca){const F=S.fu;if(F.carr||(!forca&&F.d&&Date.now()-F.em<60000))return;F.carr=true;F.erro="";
+ fetch("/api/dc?op=wfollow",{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);F.d=j;F.em=Date.now()}).catch(e=>{F.erro=e.message}).finally(()=>{F.carr=false;if(S.dianaSub==="followup")mpVai(false)})}
+function fuTempo(h){return h<24?h+" h":Math.round(h/24)+" dia"+(Math.round(h/24)===1?"":"s")}
+function dianaFollow(){const F=S.fu;fuCarrega();const B="background:#171719;border:1px solid #29292D;border-radius:14px";
+ const bt=(attr,txt,on)=>`<button type="button" ${attr} style="border:1px solid ${on?"#E5B94F":"#303034"}!important;background:${on?"#2a2410":"#202024"}!important;color:${on?"#FFD978":"#D4D4D8"}!important;-webkit-text-fill-color:${on?"#FFD978":"#D4D4D8"}!important;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:.8rem">${txt}</button>`;
+ const cab=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div><h2 style="margin:0;font-size:1.6rem;color:#F4F4F5;-webkit-text-fill-color:#F4F4F5">🔁 Follow-up</h2><div style="color:#A1A1AA;font-size:.82rem;margin-top:3px">Clientes que pararam de responder. Revise a mensagem e aperte <b style="color:#FFD978">Enviar</b>: sai pelo WhatsApp da loja com o seu nome. Se o cliente responder, a sequência para sozinha.</div></div>${bt("data-fuatu",F.carr?"Atualizando…":"↻ Atualizar")}</div>`;
+ if(!F.d)return dianaShell("followup",`<div class="dmeta">${cab}<div style="${B};padding:20px;color:#A1A1AA">${F.erro?"Não carregou: "+esc(F.erro):'<i class="fa-solid fa-spinner fa-spin"></i> Procurando quem sumiu…'}</div></div>`);
+ const T=F.d.itens.filter(x=>!F.env[x.id]),P=F.d.passos||[],VS=[...new Set(T.flatMap(x=>String(x.vendedor||"").split(/,\s*/)).filter(Boolean))].sort();
+ const L=T.filter(x=>(F.passo===""||x.passo===+F.passo)&&(!F.vend||String(x.vendedor).split(/,\s*/).includes(F.vend)));
+ const fil=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${bt('data-fupasso=""',"Todos ("+T.length+")",F.passo==="")}${P.map(([h,n],i)=>bt(`data-fupasso="${i}"`,n+" ("+T.filter(x=>x.passo===i).length+")",F.passo===String(i))).join("")}</div>
+  ${VS.length>1?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${bt('data-fuvend=""',"Todos os vendedores",!F.vend)}${VS.map(v=>bt(`data-fuvend="${esc(v)}"`,esc(v),F.vend===v)).join("")}</div>`:""}`;
+ const tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"};
+ const card=x=>`<div style="${B};padding:14px;display:flex;flex-direction:column;gap:8px">
+  <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="color:#F4F4F5;font-size:.95rem">${esc(x.nome)}</b><div style="color:#A1A1AA;font-size:.74rem">${esc(fone(x.tel))}${x.vendedor?" · "+esc(x.vendedor):""} · sem responder há <b style="color:#E4E4E7">${fuTempo(x.parado)}</b></div></div>
+   <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><span style="border:1px solid #E5B94F66;color:#FFD978;border-radius:6px;padding:1px 7px;font-size:.7rem;white-space:nowrap">${esc(x.passoNome)}</span>${x.temp?`<span style="border:1px solid ${tc[x.temp]||"#555"}88;color:${tc[x.temp]||"#ccc"};border-radius:6px;padding:1px 7px;font-size:.7rem">${esc(x.temp)}</span>`:""}</div></div>
+  ${x.modelo||x.resumo?`<div style="color:#A1A1AA;font-size:.76rem;line-height:1.4">${x.modelo?`📱 <b style="color:#D4D4D8">${esc(x.modelo)}</b> · `:""}${esc(x.resumo)}</div>`:""}
+  <textarea data-futxt="${esc(x.id)}" rows="3" style="width:100%;box-sizing:border-box;background:#101014;border:1px solid #303034;color:#ECEAF2;border-radius:10px;padding:9px 10px;font:inherit;font-size:.84rem;resize:vertical">${esc((F.edit||{})[x.id]??x.texto)}</textarea>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${F.roda===x.id?`<span style="color:#A1A1AA;font-size:.8rem">Enviando…</span>`:`<button type="button" class="dbtn dpri sm" data-fuenvia="${esc(x.id)}">Enviar</button>${bt(`data-fupula="${esc(x.id)}"`,"Pular")}${bt(`data-fuabre="${esc(x.id)}"`,"Abrir conversa")}`}</div></div>`;
+ const grade=L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px">${L.slice(0,F.mais?400:30).map(card).join("")}</div>${L.length>30&&!F.mais?`<div style="text-align:center;margin-top:12px">${bt("data-fumais","Ver todos ("+L.length+")")}</div>`:""}`
+  :`<div style="${B};padding:20px;color:#A1A1AA;text-align:center">Ninguém para chamar agora 👏</div>`;
+ return dianaShell("followup",`<div class="dmeta">${cab}${fil}${grade}</div>`)}
+document.addEventListener("input",e=>{if(e.target&&e.target.matches&&e.target.matches("[data-futxt]")){S.fu.edit=S.fu.edit||{};S.fu.edit[e.target.dataset.futxt]=e.target.value}});
+document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="followup")return;const t=e.target.closest("[data-fuatu],[data-fupasso],[data-fuvend],[data-fumais],[data-fuenvia],[data-fupula],[data-fuabre]");if(!t)return;e.preventDefault();e.stopPropagation();const F=S.fu;
+ if(t.hasAttribute("data-fuatu")){fuCarrega(true);return mpVai(false)}
+ if(t.hasAttribute("data-fupasso")){F.passo=t.dataset.fupasso;return mpVai(false)}
+ if(t.hasAttribute("data-fuvend")){F.vend=t.dataset.fuvend;return mpVai(false)}
+ if(t.hasAttribute("data-fumais")){F.mais=true;return mpVai(false)}
+ const id=t.dataset.fuenvia||t.dataset.fupula||t.dataset.fuabre,x=((F.d||{}).itens||[]).find(y=>y.id===id);if(!x)return;
+ if(t.hasAttribute("data-fuabre")){S.crmSub="conversas";history.pushState({},"","#crm/conversas");S.tab="crm";route();abreChat({id:x.id,tel:x.tel,nome:x.nome,quem:x.vendedor||"",foto:""});return}
+ const pula=t.hasAttribute("data-fupula"),txt=((F.edit||{})[id]??x.texto).trim();if(!pula&&!txt)return toast("Mensagem vazia");
+ F.roda=id;mpVai(false);
+ try{const r=await fetch("/api/dc?op="+(pula?"wfollow_pula":"wfollow_envia"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:id,passo:x.passo,texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
+  F.env[id]=1;toast(pula?"Pulado: "+x.nome+" volta no próximo passo":"✓ Enviado para "+x.nome)}catch(er){toast("Não deu: "+er.message)}
+ F.roda=null;mpVai(false)},true);
 
 // ---------- TENDÊNCIAS (Trend Intelligence) — servidor: api/_tendencias.js (GET /api/ads?op=tend · POST op=tend_*) ----------
 // Temas do momento (Pesquisa Google, com fontes) + posts em alta no Instagram por hashtag, com nota de viralidade, e embaixo de

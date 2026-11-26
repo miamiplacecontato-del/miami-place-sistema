@@ -98,6 +98,25 @@ module.exports = async (req, res) => {
     }
     // grupos do WhatsApp (o DataCrazy não traz): vêm do nosso banco de mensagens (WAHA), no mesmo formato das conversas
     // ----- Conversas 100% DIANA (fase 1): lidas do banco da DIANA e enviadas pelo WhatsApp dela -----
+    // 🔁 FOLLOW-UP (api/_followup.js): lista quem sumiu; o vendedor revisa e envia (ou pula) cada mensagem
+    if (q.get("op") === "wfollow" || q.get("op") === "wfollow_envia" || q.get("op") === "wfollow_pula") {
+      const F = require("./_followup"), k = await require("./_mensagens").conecta();
+      try {
+        if (q.get("op") === "wfollow") return send(res, 200, { itens: await F.lista(k), passos: F.PASSOS });
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, ""), passo = Math.max(0, Math.min(9, +b.passo || 0));
+        if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
+        const L = require("./_lib"), quem = await L.nomeAssinatura(req).catch(() => null);
+        if (q.get("op") === "wfollow_pula") { await F.marca(k, chat, passo, "pulado", quem); return send(res, 200, { ok: true }); }
+        const t = String(b.texto || "").trim(); if (!t) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });
+        const db = store(), c = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+        const r = await require("./_dianamotor").waTexto(c, chat, L.assina(quem, t));
+        if (!r.ok) return send(res, 502, { error: { code: "waha", message: "WhatsApp não enviou: " + r.erro } });
+        await F.marca(k, chat, passo, "enviado", quem);
+        if (quem) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'diana') on conflict (chat) do nothing", [chat, String(quem).slice(0, 80)]).catch(() => {});
+        return send(res, 200, { ok: true });
+      } finally { await k.end().catch(() => {}); }
+    }
     // QUADRO DO FUNIL no WhatsApp próprio (26/11, saída do DataCrazy): a IA põe cada cliente na etapa lendo a conversa
     // (conv_analise.dados.fase); o vendedor pode mudar (conv_etapa) — a mudança vale até o cliente mandar mensagem nova.
     if (q.get("op") === "wfunil" || q.get("op") === "wfunil_move") {
