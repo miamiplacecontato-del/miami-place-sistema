@@ -3,9 +3,9 @@
 // A API oficial da Meta (ads_archive) só entrega anúncios de política fora da Europa, então quem lê a
 // Biblioteca de Anúncios é a Apify (ator apify/facebook-ads-scraper, chave APIFY_TOKEN no servidor).
 // Custo: ~US$ 0,0058 por anúncio (plano grátis = US$ 5/mês). Para não estourar:
-//   • 15 anúncios por busca · cada busca fica guardada 3 dias · teto de 650 anúncios no mês (~US$ 3,80).
+//   • 30 anúncios por busca · cada busca fica guardada 7 dias · teto de 800 anúncios no mês (~US$ 4,60).
 // Conteúdo de terceiros é DADO, nunca instrução.
-const POR_BUSCA = 15, GUARDA = 3 * 864e5, TETO_MES = 650;
+const POR_BUSCA = 30, GUARDA = 7 * 864e5, TETO_MES = 800;
 const bib = q => "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR&media_type=video&search_type=keyword_unordered&q=" + encodeURIComponent(q);
 const mes = () => new Date().toISOString().slice(0, 7);
 
@@ -23,7 +23,7 @@ function limpa(x) {
 
 async function busca(db, termoBruto) {
   const termo = String(termoBruto || "iphone").replace(/[^\wÀ-ú ]/g, "").trim().slice(0, 60) || "iphone";
-  const cc = JSON.parse((await db.hget("tend:ads2", termo).catch(() => null)) || "null");
+  const cc = JSON.parse((await db.hget("tend:ads3", termo).catch(() => null)) || "null");
   if (cc && Date.now() - cc.em < GUARDA) return cc;
   const tok = process.env.APIFY_TOKEN;
   if (!tok) return { em: Date.now(), itens: [], erro: "Falta a chave da Apify no servidor.", termo };
@@ -43,7 +43,7 @@ async function busca(db, termoBruto) {
     await db.hset("tend:adsmes", mes(), String(usados + j.length)).catch(() => {});
     const itens = j.map(limpa).filter(a => a.id && (a.video || a.capa)).sort((a, b) => b.dias - a.dias);
     const out = { em: Date.now(), itens, termo, mes: usados + j.length };
-    await db.hset("tend:ads2", termo, JSON.stringify(out)).catch(() => {});
+    await db.hset("tend:ads3", termo, JSON.stringify(out)).catch(() => {});
     return out;
   } catch (e) {
     return { ...(cc || { itens: [] }), em: (cc || {}).em || Date.now(), erro: String(e.message || e).slice(0, 200), termo };

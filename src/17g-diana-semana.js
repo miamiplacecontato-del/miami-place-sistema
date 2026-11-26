@@ -4,7 +4,8 @@
 // NADA vai para o Instagram sem o Paulo tocar em "Aprovar e agendar" (aí entra na Agenda, que publica na hora marcada).
 S.sem=S.sem||{d:null,carr:false,erro:"",roda:{},abre:{}};
 function semCarrega(){const M=S.sem;if(M.carr)return;M.carr=true;M.erro="";fetch("/api/ads?op=tend_semana",{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);M.d=j.semana;const era=M.job&&M.job.status;M.job=j.job||null;if(era==="rodando"&&M.job&&M.job.status==="ok")toast("✓ Semana montada — revise e aprove cada dia");if(era==="rodando"&&M.job&&M.job.status==="erro")toast("Não deu para montar: "+M.job.erro)}).catch(e=>{M.erro=e.message}).finally(()=>{M.carr=false;if(S.dianaSub==="tendencias")mpVai(false)})}
-function tdAbasTopo(){const a=S.tend.aba||"radar";S._subAbas=tdBt('data-tdaba="radar"',"🔥 Radar",a==="radar")+tdBt('data-tdaba="semana"',"📅 Semana de conteúdo",a==="semana");return""}
+// 26/11: o Paulo não gostou da aba "Semana de conteúdo" — tirada da tela (o código da semana continua aqui, sem botão). Tendências abre só no Radar.
+function tdAbasTopo(){S.tend.aba="radar";S._subAbas="";return""}
 const SEM_ST={rascunho:["Rascunho","#929299"],video_pronto:["Vídeo pronto · falta aprovar","#F59E0B"],agendado:["✅ Agendado","#22C55E"],publicado:["📣 Publicado","#60A5FA"],erro:["⚠ Erro ao publicar","#EF4444"]};
 function semDia(d){const st=SEM_ST[d.status]||SEM_ST.rascunho,trav=d.status==="agendado"||d.status==="publicado",R=d.roteiro||{},rod=S.sem.roda[d.i],ab=S.sem.abre[d.i];
  const dt=new Date(d.data+"T12:00:00Z").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
