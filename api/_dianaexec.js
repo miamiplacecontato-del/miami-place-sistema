@@ -141,6 +141,7 @@ function casaGatilho(t, ev) {
   if (ev.tipo === "ganho") return t.name === "business-won-trigger";
   if (ev.tipo === "aniver") return t.name === "lead-birthday-trigger";
   if (ev.tipo === "webhook") return t.name === "json-http-request-trigger";
+  if (ev.tipo === "tagoff") return t.name === "lead-tag-removed-trigger" && tagsDe(o).map(norm).includes(norm(ev.tag));
   return false;
 }
 // coloca o contato nas automações ATIVAS cujo gatilho bate (não repete se ele já está rodando nela)
@@ -384,7 +385,8 @@ async function manual(autoId, tel, nome, teste, semCutuca) {
 async function etiqueta(tel, nome, tag, remover) {
   const db = store(); const t = tel55(tel); if (!t || !tag) throw new Error("Faltou o telefone ou a etiqueta.");
   return pg(async k => { const c = await contato(k, t, nome); if (remover) c.tags = (c.tags || []).filter(x => norm(x) !== norm(tag)); else if (!(c.tags || []).map(norm).includes(norm(tag))) c.tags = (c.tags || []).concat(tag); await salvaContato(k, c);
-    const d = remover ? [] : await dispara(k, db, { tipo: "tag", tag }, c); if (d.some(x => x.exec)) await cutuca(); return { tags: c.tags, disparou: d }; });
+    const parados = remover ? await pararPorTag(k, db, t, [tag]) : 0;
+    const d = await dispara(k, db, { tipo: remover ? "tagoff" : "tag", tag }, c); if (d.some(x => x.exec)) await cutuca(); return { tags: c.tags, disparou: d, parados }; });
 }
 async function execs(autoId, lim) {
   return pg(async k => (await k.query("select id, tel, nome, status, bloco, acordar_em, criado_em, atualizado_em, origem, log from public.diana_exec where ($1::text is null or auto_id=$1) order by atualizado_em desc limit $2", [autoId || null, Math.min(+lim || 60, 300)])).rows
@@ -393,4 +395,60 @@ async function execs(autoId, lim) {
 async function parar(id) { return pg(async k => (await k.query("update public.diana_exec set status='parado', log=log||'[{\"tipo\":\"fim\",\"txt\":\"parado à mão\"}]'::jsonb where id=$1 and status in ('pronto','resposta','rodando')", [+id])).rowCount); }
 async function contatoVer(tel) { return pg(async k => (await k.query("select * from public.diana_contato where tel=$1", [tel55(tel)])).rows[0] || null); }
 
-module.exports = { gancho, chaveGancho, tick, recebida, manual, etiqueta, execs, parar, contatoVer, dispara, vars, cutuca, msDelay, proximoHorario };
+// ---------- FASE 1 · ENTRADA NO PADRÃO SELLFLUX ----------
+// POST /api/dc?op=sellflux&k=<chave> com o JSON do webhook da SellFlux (name, phone, email, status, payment_method, url,
+// product_name, transaction_value, tags[], remove_tags[], tracking...). Cria/atualiza o contato, guarda os dados nos campos
+// (viram variáveis: {produto} {valor} {link_pagamento} {forma_pagamento} {rastreio}...), põe e tira etiquetas e dispara
+// as automações. O status vira etiqueta (ex.: "aguardando-pagamento"); pagou → etiqueta "pagou" e saem as de cobrança.
+const PAGO = /^(compra-realizada|pago|paga|paid|aprovad[oa]|approved|completo|complete|concluid[oa]|confirmad[oa])$/;
+const COBRANCA = ["aguardando-pagamento", "abandonou-carrinho", "pix-gerado", "gerou-pix", "boleto-gerado", "gerou-boleto", "pagamento-recusado", "cancelado"];
+function chaveSellflux() { return chaveGancho("sellflux-entrada"); }
+// para as execuções em andamento das automações que começam pela etiqueta que saiu (como a SellFlux faz)
+async function pararPorTag(k, db, tel, tiradas) {
+  const T = (tiradas || []).map(norm).filter(Boolean); if (!T.length) return 0; let n = 0;
+  for (const a of await autosAtivas(db)) {
+    const tb = a.dc.blocks.find(b => b.type === "trigger"); if (!tb) continue;
+    if (!(tb.options.triggers || []).some(g => g.name === "lead-tag-added-trigger" && tagsDe(g.options || {}).map(norm).some(z => T.includes(z)))) continue;
+    n += (await k.query("update public.diana_exec set status='parado', log=log||$3::jsonb, atualizado_em=now() where auto_id=$1 and tel=$2 and status in ('pronto','resposta','rodando')",
+      [a.id, tel, JSON.stringify([{ em: Date.now(), tipo: "fim", txt: "parou: saiu a etiqueta " + tiradas.join(", ") }])])).rowCount;
+  }
+  return n;
+}
+async function sellflux(chave, corpo, teste) {
+  const a = Buffer.from(String(chave || "")), b = Buffer.from(chaveSellflux());
+  if (a.length !== b.length || !require("crypto").timingSafeEqual(a, b)) { const e = new Error("chave inválida"); e.status = 401; throw e; }
+  corpo = corpo && typeof corpo === "object" ? corpo : {};
+  const tel = tel55(corpo.phone || corpo.telefone || corpo.whatsapp || corpo.celular);
+  if (!tel || tel.length < 12) throw new Error("Faltou o telefone (campo phone).");
+  const nome = String(corpo.name || corpo.nome || "").trim().slice(0, 120);
+  const lista = v => (Array.isArray(v) ? v : String(v || "").split(",")).map(z => String(z || "").trim().slice(0, 60)).filter(Boolean);
+  const add = lista(corpo.tags), rem = lista(corpo.remove_tags);
+  const st = norm(corpo.status).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (st) add.push(st);
+  if (PAGO.test(st)) { add.push("pagou"); rem.push(...COBRANCA); }
+  const db = store();
+  return pg(async k => {
+    const c = await contato(k, tel, nome || null); c.campos = c.campos || {};
+    const F = { email: corpo.email, produto: corpo.product_name, produto_id: corpo.product_id, valor: corpo.transaction_value, link_pagamento: corpo.url,
+      forma_pagamento: corpo.payment_method, status_pagamento: corpo.status, transacao: corpo.transaction_id, oferta: corpo.offer_id, vencimento: corpo.expiration_date,
+      data_pagamento: corpo.payment_date, rastreio: corpo.tracking, rastreio_url: corpo.tracking_url, rastreio_status: corpo.tracking_status,
+      transportadora: corpo.shipping_company, envio: corpo.shipping_method, origem_venda: corpo.gateway, endereco: corpo.add && corpo.add.address };
+    for (const [kk, v] of Object.entries(F)) if (v != null && String(v).trim() !== "") c.campos[kk] = String(v).slice(0, 500);
+    if (Array.isArray(corpo.itens) && corpo.itens.length) c.campos.itens = corpo.itens.slice(0, 20).map(i => (i && i.quantity ? i.quantity + "x " : "") + String((i && i.name) || "")).join(", ").slice(0, 500);
+    if (!c.nome && nome) c.nome = nome;
+    const remN = rem.map(norm);
+    const tiradas = (c.tags || []).filter(z => remN.includes(norm(z)));
+    c.tags = (c.tags || []).filter(z => !remN.includes(norm(z)));
+    const novas = [];
+    for (const z of add) if (!remN.includes(norm(z)) && !c.tags.map(norm).includes(norm(z))) { c.tags.push(z); novas.push(z); }
+    await salvaContato(k, c);
+    const parados = await pararPorTag(k, db, tel, tiradas);
+    const extra = { teste: !!teste, dados: { sellflux: corpo } }, disparou = [];
+    for (const z of tiradas) disparou.push(...await dispara(k, db, { tipo: "tagoff", tag: z }, c, extra));
+    for (const z of novas) disparou.push(...await dispara(k, db, { tipo: "tag", tag: z }, c, extra));
+    if (disparou.some(z => z.exec)) await cutuca();
+    return { ok: true, tel, nome: c.nome, etiquetas: c.tags, novas, tiradas, parados, disparou };
+  });
+}
+
+module.exports = { sellflux, chaveSellflux, pararPorTag, gancho, chaveGancho, tick, recebida, manual, etiqueta, execs, parar, contatoVer, dispara, vars, cutuca, msDelay, proximoHorario };

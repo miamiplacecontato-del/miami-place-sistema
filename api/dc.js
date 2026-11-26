@@ -17,6 +17,15 @@ module.exports = async (req, res) => {
     try { return send(res, 200, await require("./_dianaexec").gancho(String(q.get("a") || ""), String(q.get("k") || ""), corpo, q.get("teste") === "1")); }
     catch (e) { return send(res, e.status || 400, { error: { code: "gancho", message: String(e.message || e).slice(0, 200) } }); }
   }
+  // entrada no padrão SellFlux (Fase 1): qualquer sistema manda venda/lead e a DIANA põe/tira etiquetas e dispara automações
+  if (q.get("op") === "sellflux") {
+    if (req.method === "OPTIONS") { res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Headers", "Content-Type"); return send(res, 204, {}); }
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "Use POST com JSON." } });
+    const corpo = await readBody(req).catch(() => ({}));
+    try { return send(res, 200, await require("./_dianaexec").sellflux(String(q.get("k") || ""), corpo, q.get("teste") === "1")); }
+    catch (e) { return send(res, e.status || 400, { error: { code: "sellflux", message: String(e.message || e).slice(0, 200) } }); }
+  }
   // webhook do WAHA (sem login): a chave na URL é gerada pelo app (op=waha_cfg) e guardada no Redis
   if (q.get("op") === "waha") {
     const db = store(), chave = db ? await db.hget("waha:status", "chave").catch(() => null) : null;
