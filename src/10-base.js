@@ -93,6 +93,7 @@ function mpEhVendApp(){return S.papel==="user"&&S.vtipo==="app";}
 // abas que o vendedor vê no portal (dentro da aba Miami Phone)
 const VEND_SUBS=[["painel","Início"],["pdvrapido","Vender"],["clientes","Clientes"],["calc","Calc"],["estoque","Estoque"],["meurel","Relatório"]];
 // Papéis: gerente/equipe/api veem tudo; só "user" (acesso individual) é limitado às telas escolhidas.
+function mpEhMidias(){return S.papel==="user"&&S.vtipo==="midias";}
 function mpTelas(){return S.papel==="user"&&Array.isArray(S.telas)?S.telas:null;}
 function mpEhGerente(){return S.papel==="gerente";}
 function mpMenuVis(){const t=mpTelas(),G=t?MP_MENU.filter(g=>t.includes(g.n)):MP_MENU;return mpEhGerente()?G:G.map(g=>({...g,g:g.g.filter(([k])=>k!=="comparativo"&&k!=="artes")}));}

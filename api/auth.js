@@ -31,7 +31,7 @@ const limpaTelas = t => Array.isArray(t) ? [...new Set(t.map(String).filter(x =>
 const chaveSenha = () => crypto.createHash("sha256").update("acesso-senha-v1:" + (process.env.SESSION_SECRET || process.env.APP_PASSWORD || "")).digest();
 function cifra(t) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", chaveSenha(), iv), d = Buffer.concat([c.update(String(t), "utf8"), c.final()]); return [iv, c.getAuthTag(), d].map(b => b.toString("base64")).join("."); }
 function decifra(x) { try { const [iv, tag, d] = String(x).split(".").map(b => Buffer.from(b, "base64")), c = crypto.createDecipheriv("aes-256-gcm", chaveSenha(), iv); c.setAuthTag(tag); return Buffer.concat([c.update(d), c.final()]).toString("utf8"); } catch { return null; } }
-const publico = u => ({ temSenha: !!u.senhaCif, id: u.id, nome: u.nome, tipo: (u.tipo === "gerencia" ? "gerencia" : u.tipo === "app" ? "app" : "site"), telas: u.telas || [], meta: +u.meta || 0, metaTipo: u.metaTipo === "loja" ? "loja" : "individual", mensagem: u.mensagem || "", criado: u.criado, ultimo: u.ultimo || null, bloqueado: !!u.bloqueado });
+const publico = u => ({ temSenha: !!u.senhaCif, id: u.id, nome: u.nome, tipo: (u.tipo === "gerencia" ? "gerencia" : u.tipo === "midias" ? "midias" : u.tipo === "app" ? "app" : "site"), telas: u.telas || [], meta: +u.meta || 0, metaTipo: u.metaTipo === "loja" ? "loja" : "individual", mensagem: u.mensagem || "", criado: u.criado, ultimo: u.ultimo || null, bloqueado: !!u.bloqueado });
 async function listaUsuarios(db) {
   const h = await db.hgetall("usuarios").catch(() => ({})), out = [];
   for (const raw of Object.values(h || {})) { try { out.push(JSON.parse(raw)); } catch {} }
@@ -44,7 +44,7 @@ async function acessoCriar({ nome, tipo, telas, meta, metaTipo, mensagem } = {})
   const db = store(); if (!db) throw new Error("Banco de acessos indisponível.");
   nome = String(nome || "").trim(); if (!nome) throw new Error("Informe o nome da pessoa.");
   const senha = geraSenha(nome);
-  const u = { id: id12(), nome, tipo: tipo === "site" ? "site" : tipo === "gerencia" ? "gerencia" : "app", telas: limpaTelas(telas), meta: +meta || 0, metaTipo: metaTipo === "loja" ? "loja" : "individual", mensagem: String(mensagem || "").slice(0, 600), senhaHash: hashSenha(senha), senhaCif: cifra(senha), criado: new Date().toISOString(), ultimo: null, bloqueado: false };
+  const u = { id: id12(), nome, tipo: tipo === "site" ? "site" : tipo === "gerencia" ? "gerencia" : tipo === "midias" ? "midias" : "app", telas: limpaTelas(telas), meta: +meta || 0, metaTipo: metaTipo === "loja" ? "loja" : "individual", mensagem: String(mensagem || "").slice(0, 600), senhaHash: hashSenha(senha), senhaCif: cifra(senha), criado: new Date().toISOString(), ultimo: null, bloqueado: false };
   await db.hset("usuarios", u.id, JSON.stringify(u));
   return { usuario: publico(u), senha, link: LINK_APP };
 }
@@ -61,7 +61,7 @@ async function gerirAcessos(req, res) {
       const nome = String(b.nome || "").trim();
       if (!nome) return send(res, 400, { error: { code: "sem_nome", message: "Digite o nome da pessoa." } });
       const senha = geraSenha(nome);
-      const u = { id: id12(), nome, tipo: (b.tipo === "gerencia" ? "gerencia" : b.tipo === "app" ? "app" : "site"), telas: limpaTelas(b.telas), meta: +b.meta || 0, metaTipo: b.metaTipo === "loja" ? "loja" : "individual", mensagem: String(b.mensagem || "").slice(0, 600), senhaHash: hashSenha(senha), senhaCif: cifra(senha), criado: new Date().toISOString(), ultimo: null, bloqueado: false };
+      const u = { id: id12(), nome, tipo: (b.tipo === "gerencia" ? "gerencia" : b.tipo === "midias" ? "midias" : b.tipo === "app" ? "app" : "site"), telas: limpaTelas(b.telas), meta: +b.meta || 0, metaTipo: b.metaTipo === "loja" ? "loja" : "individual", mensagem: String(b.mensagem || "").slice(0, 600), senhaHash: hashSenha(senha), senhaCif: cifra(senha), criado: new Date().toISOString(), ultimo: null, bloqueado: false };
       await db.hset("usuarios", u.id, JSON.stringify(u));
       return send(res, 200, { usuario: publico(u), senha });
     }
@@ -70,7 +70,7 @@ async function gerirAcessos(req, res) {
       if (!raw) return send(res, 404, { error: { code: "nao_achou", message: "Acesso não encontrado." } });
       const u = JSON.parse(raw);
       if (b.nome != null) u.nome = String(b.nome).trim() || u.nome;
-      if (b.tipo != null) u.tipo = (b.tipo === "gerencia" ? "gerencia" : b.tipo === "app" ? "app" : "site");
+      if (b.tipo != null) u.tipo = (b.tipo === "gerencia" ? "gerencia" : b.tipo === "midias" ? "midias" : b.tipo === "app" ? "app" : "site");
       if (b.telas != null) u.telas = limpaTelas(b.telas);
       if (b.meta != null) u.meta = +b.meta || 0;
       if (b.metaTipo != null) u.metaTipo = b.metaTipo === "loja" ? "loja" : "individual";
@@ -112,7 +112,7 @@ module.exports = async (req, res) => {
   if (req.method === "GET") {
     if (!(await authed(req))) return send(res, 401, { ok: false, papel: null });
     const s = leSessao(req), out = { ok: true, papel: s ? s.papel : "api" };
-    if (s && s.papel === "user") { const u = await leUsuario(s.uid); if (u) { out.uid = u.id; out.nome = u.nome; out.telas = Array.isArray(u.telas) ? u.telas : []; out.tipo = u.tipo === "app" ? "app" : "site"; out.meta = +u.meta || 0; out.metaTipo = u.metaTipo === "loja" ? "loja" : "individual"; out.mensagem = u.mensagem || ""; } }
+    if (s && s.papel === "user") { const u = await leUsuario(s.uid); if (u) { out.uid = u.id; out.nome = u.nome; out.telas = Array.isArray(u.telas) ? u.telas : []; out.tipo = u.tipo === "app" ? "app" : u.tipo === "midias" ? "midias" : "site"; out.meta = +u.meta || 0; out.metaTipo = u.metaTipo === "loja" ? "loja" : "individual"; out.mensagem = u.mensagem || ""; } }
     return send(res, 200, out);
   }
 
@@ -128,7 +128,7 @@ module.exports = async (req, res) => {
       const u = await achaUsuario(senha);
       if (u) {
         if (u.tipo === "gerencia") { papel = "gerente"; cookie = { uid: u.id, ger: true }; resp = { ok: true, papel: "gerente", nome: u.nome, tipo: "gerencia" }; }
-        else { papel = "user"; cookie = { uid: u.id }; resp = { ok: true, papel: "user", nome: u.nome, telas: Array.isArray(u.telas) ? u.telas : [], tipo: u.tipo === "app" ? "app" : "site", meta: +u.meta || 0, metaTipo: u.metaTipo === "loja" ? "loja" : "individual", mensagem: u.mensagem || "" };
+        else { papel = "user"; cookie = { uid: u.id }; resp = { ok: true, papel: "user", nome: u.nome, telas: Array.isArray(u.telas) ? u.telas : [], tipo: u.tipo === "app" ? "app" : u.tipo === "midias" ? "midias" : "site", meta: +u.meta || 0, metaTipo: u.metaTipo === "loja" ? "loja" : "individual", mensagem: u.mensagem || "" };
         }
         if (db) { u.ultimo = new Date().toISOString(); db.hset("usuarios", u.id, JSON.stringify(u)).catch(() => {}); }
       }

@@ -368,7 +368,7 @@ function dianaMeta(){
 function dianaShell(active,main,extra){
  extra=extra||S._subAbas||"";S._subAbas="";main=dAbasGrupo(active,extra)+main;active=DGRUPO[active]||active; // telas juntadas: Atendimento (painel/conversas/CRM) e Fluxos (fluxos/recuperar/modelos)
  const mini=!!S.dMini&&!S.dMenuAberto;
- const nav=DMENU.map(([k,n])=>`<div data-ddnav="${k}" role="button" tabindex="0" class="dnav${active===k?" on":""}" title="${esc(n)}">${dIc(DMENU_IC[k]||"circle")}<span>${n}</span></div>`).join("");
+ const nav=DMENU.filter(([k])=>!mpEhMidias()||k==="instagram").map(([k,n])=>`<div data-ddnav="${k}" role="button" tabindex="0" class="dnav${active===k?" on":""}" title="${esc(n)}">${dIc(DMENU_IC[k]||"circle")}<span>${n}</span></div>`).join("");
  const atual=(DMENU.find(x=>x[0]===active)||[,""])[1];
  return `<div class="dshell" style="position:fixed;inset:0;z-index:45;background:#080808;color:#F5F5F5;display:flex">
   <style>@media (max-width:760px){.dside{position:fixed!important;left:0;top:0;bottom:0;z-index:62;width:260px!important;transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 40px rgba(0,0,0,.6)}.dside.aberto{transform:none}.dveu.aberto{display:block!important}.dburger{display:flex!important}.dbusca,.dperfil,.dplanochip,.dempresa{display:none!important}#dianaConteudo{padding:16px!important}.dminibtn{display:none!important}}</style>
@@ -564,6 +564,7 @@ function dianaEmBreve(key){const m=DMENU.find(x=>x[0]===key)||[key,key,"circle"]
  return dianaShell(key,main);
 }
 function mpDiana(){
+ if(mpEhMidias()){if(S.dianaSub!=="tendencias")S.dianaSub="instagram";return S.dianaSub==="tendencias"?dianaTendencias():dianaInstagram();}
  if(S.dianaAutos===undefined){if(!S.dianaCarregando)dCarrega();return dianaWrap('<div style="color:#A1A1AA;padding:40px;text-align:center"><i class="fa-solid fa-spinner fa-spin"></i> Carregando automações…</div>');}
  if(S.dianaAutoId&&S.dianaAutos.some(x=>x.id===S.dianaAutoId))return dianaFlow();
  const sub=S.dianaSub||"dashboard";

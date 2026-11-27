@@ -102,6 +102,15 @@ async function authed(req) {
 async function requireAuth(req, res) {
   if (!process.env.APP_PASSWORD) { send(res, 500, { error: { code: "not_configured", message: "APP_PASSWORD não configurada no servidor." } }); return false; }
   if (!(await authed(req))) { send(res, 401, { error: { code: "unauthorized", message: "Faça login." } }); return false; }
+  // ACESSO "MÍDIAS" (gestor de mídias, 27/11/2026): só o Instagram e as Tendências da DIANA — o servidor recusa todo o resto
+  try {
+    const se = leSessao(req);
+    if (se && se.papel === "user") { const u = await leUsuario(se.uid); if (u && u.tipo === "midias") {
+      const url = new URL(req.url, "http://x"); let op = url.searchParams.get("op") || "";
+      if (!op && req.method === "POST" && /\/api\/ads/.test(url.pathname)) { const b = await readBody(req).catch(() => ({})); req.body = b; op = String((b && b.op) || ""); }
+      if (!(/\/api\/ads/.test(url.pathname) && /^(ig_|tend)/.test(op))) { send(res, 403, { error: { code: "so_midias", message: "Seu acesso é só do Instagram e das Tendências." } }); return false; }
+    } }
+  } catch (_) {}
   return true;
 }
 // sessionCookie(sess): "gerente"/"equipe" (string) ou {uid} (acesso individual). Sem nada (null) => limpa o cookie (sair).
