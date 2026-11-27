@@ -93,6 +93,13 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
   const eu=prPrimeiro(S.nome)||"Paulo",loja=msgs.filter(m=>!m.received&&!PR_AUTO.test(String(m.body||"")));
   const ass=loja.map(m=>(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1]).filter(Boolean);
   if(!ass.length||ass.some(a=>prSemAc(a).split(/\s+/)[0]===prSemAc(eu)))return"";
+  // JÁ ME APRESENTEI? (regra do Paulo, 27/11): se eu já disse meu nome ("meu nome é/sou o/aqui é o Paulo") ou já falei com o cliente
+  // depois do outro atendente — inclusive por ÁUDIO/foto, que não levam assinatura — não me apresento de novo: só continuo o atendimento
+  const meApresentei=loja.some(m=>new RegExp("(meu nome e|me chamo|sou o|sou a|aqui e o|aqui e a)\\s+"+prSemAc(eu)).test(prSemAc(m.body)));
+  const assDe=m=>(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1]||"";
+  let ultOutro=-1;msgs.forEach((m,i)=>{const a=!m.received&&assDe(m);if(a&&prSemAc(a).split(/\s+/)[0]!==prSemAc(eu))ultOutro=i});
+  const faleiDepois=ultOutro>=0&&msgs.slice(ultOutro+1).some(m=>!m.received&&!PR_AUTO.test(String(m.body||""))&&!assDe(m));
+  if(meApresentei||faleiDepois)return"";
   const tudo=msgs.filter(m=>m.received).map(m=>String(m.body||"")).join("\n");
   const cli=prNomeCli(C,msgs);
   const intro=(cli?cli+", tudo bem? ":"Tudo bem? ")+"Prazer, meu nome é "+eu+" 😊 Vou dar continuidade no seu atendimento por aqui!";
