@@ -6,6 +6,7 @@
 const PASSOS = [ // [horas depois que o cliente parou de responder, nome]
   [3, "Mesmo dia"], [24, "1 dia"], [72, "3 dias"], [168, "7 dias"], [360, "15 dias"]];
 const FORA = /^(comprou|pos_venda|perdido|nao_era_venda)$/;
+const GRUPO_VIP = "https://chat.whatsapp.com/FiwFyJlQyPU5jsPbg5qDud"; // convite do Grupo VIP (27/11/2026)
 
 function texto(passo, c) {
   const nome = String(c.nome || "").replace(/^[^A-Za-zÀ-ú]+/, "").split(/\s+/).filter(w => !/^(dr|dra|sr|sra|srta|prof)\.?$/i.test(w) && /^[A-Za-zÀ-ú]/.test(w))[0] || "", oi = nome ? nome : "tudo bem", mod = c.modelo || "o iPhone";
@@ -13,8 +14,8 @@ function texto(passo, c) {
     `Oi ${oi}! Conseguiu ver ${mod === "o iPhone" ? "as opções" : "o " + mod}? Se ficou alguma dúvida sobre valor ou parcelamento, me fala que eu te ajudo 😊`,
     `${nome || "Oi"}, separei aqui ${mod === "o iPhone" ? "uma opção" : "o " + mod} pra você. Quer que eu segure até amanhã? Também avalio seu iPhone na troca pra baixar a parcela.`,
     `Oi ${oi}! Ainda tenho ${mod === "o iPhone" ? "iPhone" : "o " + mod} a pronta entrega, com garantia e loja física no Shopping Serramar. O que falta pra gente fechar? 🙌`,
-    `${nome || "Oi"}, chegou novidade aqui na Miami Place 📱 Ainda está procurando iPhone? Me conta o modelo que eu te passo a melhor condição da semana.`,
-    `Oi ${oi}, tudo bem? Faz um tempinho que conversamos. Se ainda pensa em iPhone, estou por aqui. E se indicar um amigo que comprar, tem presente pra você 🎁`,
+    `${nome || "Oi"}, chegou novidade aqui na Miami Place 📱 Ainda está procurando iPhone? Me conta o modelo que eu te passo a melhor condição da semana.\n\nE pra não perder as ofertas, entra no nosso *Grupo VIP*: lá a oferta sai primeiro, com preço e bateria na mensagem 👉 ${GRUPO_VIP}`,
+    `Oi ${oi}, tudo bem? Faz um tempinho que conversamos. Se ainda pensa em iPhone, estou por aqui. E se indicar um amigo que comprar, tem presente pra você 🎁\n\nAs ofertas da semana saem primeiro no nosso *Grupo VIP* 👉 ${GRUPO_VIP}`,
   ][passo];
 }
 
