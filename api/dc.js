@@ -99,10 +99,11 @@ module.exports = async (req, res) => {
     // grupos do WhatsApp (o DataCrazy não traz): vêm do nosso banco de mensagens (WAHA), no mesmo formato das conversas
     // ----- Conversas 100% DIANA (fase 1): lidas do banco da DIANA e enviadas pelo WhatsApp dela -----
     // 🔁 FOLLOW-UP (api/_followup.js): lista quem sumiu; o vendedor revisa e envia (ou pula) cada mensagem
-    if (q.get("op") === "wfollow" || q.get("op") === "wfollow_envia" || q.get("op") === "wfollow_pula") {
+    if (q.get("op") === "wfollow" || q.get("op") === "wfollow_envia" || q.get("op") === "wfollow_pula" || q.get("op") === "wfollow_auto") {
       const F = require("./_followup"), k = await require("./_mensagens").conecta();
       try {
-        if (q.get("op") === "wfollow") return send(res, 200, { itens: await F.lista(k), passos: F.PASSOS });
+        if (q.get("op") === "wfollow") { const dbf = store(); return send(res, 200, { itens: await F.lista(k), passos: F.PASSOS, auto: await F.cfgAuto(dbf), autoHoje: await F.hoje(dbf) }); }
+        if (q.get("op") === "wfollow_auto") { if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } }); const b = await readBody(req).catch(() => ({})); return send(res, 200, { auto: await F.cfgSalva(store(), b) }); }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, ""), passo = Math.max(0, Math.min(9, +b.passo || 0));
         if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });

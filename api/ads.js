@@ -697,6 +697,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("igauto", 100000)) R.igauto = await require("./_instaauto").tick(db); } catch (e) { R.igauto = { erro: e.message }; } })(),
           (async () => { try { if (await vez("vigia", 110000)) R.whatsapp = await require("./_vigia").tick(db); } catch (e) { R.whatsapp = { erro: e.message }; } })(),
           (async () => { try { if (await vez("espera", 100000)) R.espera = await require("./_espera").tick(db); } catch (e) { R.espera = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("followup", 110000)) R.followup = await require("./_followup").tickAuto(db); } catch (e) { R.followup = { erro: e.message }; } })(),
           (async () => { try { if (await vez("conectores", 100000)) R.conectores = await require("./_conectores").tick(db); } catch (e) { R.conectores = { erro: e.message }; } })(),
           (async () => { try { if (await vez("negocios", 100000)) R.negocios = await require("./_negocios").tick(db); } catch (e) { R.negocios = { erro: e.message }; } })(),
           (async () => { try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),

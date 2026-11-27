@@ -43,11 +43,12 @@ async function lista(k) {
     if (FORA.test(r.fase || "")) continue;
     const parado = (agora - +new Date(r.ult_cli)) / 36e5;                 // horas sem o cliente responder
     // começa no passo certo para o tempo parado (quem sumiu há 8 dias recebe a mensagem de 7 dias, não "conseguiu ver?")
-    let ate = -1; PASSOS.forEach(([h], i) => { if (parado >= h) ate = i; });
-    const p = Math.max(+r.feitos, ate); if (ate < 0 || p >= PASSOS.length || parado < PASSOS[p][0]) continue;
+    const H = PASSOS.map(([h], i) => i === 0 && r.temp === "quente" ? 1 : h); // quente: 1º follow-up em 1 h
+    let ate = -1; H.forEach((h, i) => { if (parado >= h) ate = i; });
+    const p = Math.max(+r.feitos, ate); if (ate < 0 || p >= PASSOS.length || parado < H[p]) continue;
     if (r.ult_fu && +r.feitos > 0 && agora - +new Date(r.ult_fu) < 20 * 36e5) continue; // no máximo 1 por dia
     if (parado > 24 * 20) continue;
-    const c = { id: "w:" + r.chat, nome: r.contato || (r.telefone ? "+" + r.telefone : "Cliente"), tel: r.telefone || "", vendedor: r.vendedor || "", fase: r.fase || "", temp: r.temp || "", modelo: r.modelo || "", resumo: String(r.resumo || "").slice(0, 240), parado: Math.round(parado), passo: p, passoNome: PASSOS[p][1] };
+    const c = { id: "w:" + r.chat, nome: r.contato || (r.telefone ? "+" + r.telefone : "Cliente"), tel: r.telefone || "", vendedor: r.vendedor || "", fase: r.fase || "", temp: r.temp || "", modelo: r.modelo || "", resumo: String(r.resumo || "").slice(0, 240), parado: Math.round(parado), passo: p, passoNome: PASSOS[p][1], chat: r.chat, horasLoja: (agora - +new Date(r.ult)) / 36e5 };
     c.texto = texto(p, c); out.push(c);
   }
   return out.sort((a, b) => (b.temp === "quente") - (a.temp === "quente") || a.passo - b.passo || a.parado - b.parado);
@@ -55,4 +56,42 @@ async function lista(k) {
 
 async function marca(k, chat, passo, acao, por) { await esquema(k); await k.query("insert into public.conv_followup (chat, passo, acao, por) values ($1,$2,$3,$4)", [chat, passo, acao, por || null]); }
 
-module.exports = { lista, marca, PASSOS };
+// ---------- AUTOMÁTICO ----------
+const CFG_PADRAO = { ligado: false, porVez: 3, maxDia: 60 }; // começa desligado; até 3 a cada 2 min e no máximo 60 por dia (protege o número)
+async function cfgAuto(db) { try { return Object.assign({}, CFG_PADRAO, JSON.parse((db && await db.hget("fu:auto", "v")) || "{}")); } catch { return { ...CFG_PADRAO }; } }
+async function cfgSalva(db, c) { const v = { ligado: !!c.ligado, porVez: Math.max(1, Math.min(10, Math.round(+c.porVez || 3))), maxDia: Math.max(5, Math.min(300, Math.round(+c.maxDia || 60))) }; await db.hset("fu:auto", "v", JSON.stringify(v)); return v; }
+// roda no relógio do servidor (a cada ~2 min): manda até "porVez" follow-ups, no horário permitido e no limite por cliente
+async function tickAuto(db) {
+  const cfg = await cfgAuto(db); if (!cfg.ligado) return { ligado: false };
+  const X = require("./_dianaexec"), M = require("./_dianamotor"), L = require("./_lib");
+  const rg = await X.regrasEnvio(db), ag = X.brtAgora(), hm = s => { const p = String(s).split(":"); return (+p[0] || 0) * 60 + (+p[1] || 0); };
+  if (rg.ligado && (ag.min < hm(rg.ini) || ag.min >= hm(rg.fim))) return { ligado: true, fora: rg.ini + "–" + rg.fim };
+  const wa = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+  const jaHoje = await hoje(db); if (jaHoje >= cfg.maxDia) return { ligado: true, limiteDoDia: cfg.maxDia };
+  const k = await require("./_mensagens").conecta(); const out = { ligado: true, enviados: 0, pulados: 0, erros: [] };
+  try {
+    const itens = await lista(k);
+    for (const c of itens) {
+      if (out.enviados >= cfg.porVez || jaHoje + out.enviados >= cfg.maxDia) break;
+      if (c.horasLoja < 2) { out.pulados++; continue; }            // a loja falou com ele há pouco: não atropela o vendedor
+      const chave = String(c.tel || c.chat).replace(/\D/g, "") || c.chat;
+      if (rg.ligado && rg.maxDia > 0) {
+        const raw = String((await db.hget("diana:envios", chave).catch(() => "")) || ""), [dd, nn] = raw.split(":"), n = dd === ag.dia ? (+nn || 0) : 0;
+        if (n >= rg.maxDia) { out.pulados++; continue; }
+        await db.hset("diana:envios", chave, ag.dia + ":" + (n + 1));
+      }
+      const txt = L.assina(c.vendedor || "", c.texto);
+      await M.digitando(wa, c.chat, txt);
+      const r = await M.waTexto(wa, c.chat, txt);
+      if (!r.ok) { out.erros.push(String(r.erro || "falhou").slice(0, 80)); if (out.erros.length >= 3) break; continue; }
+      await marca(k, c.chat, c.passo, "auto", "DIANA");
+      out.enviados++;
+      await new Promise(z => setTimeout(z, 1500 + Math.floor(Math.random() * 3000)));
+    }
+  } finally { await k.end().catch(() => {}); }
+  if (out.enviados && db) { try { const h = JSON.parse((await db.hget("fu:auto", "hoje")) || "{}"); const n = h.dia === ag.dia ? +h.n || 0 : 0; await db.hset("fu:auto", "hoje", JSON.stringify({ dia: ag.dia, n: n + out.enviados })); } catch (_) {} }
+  return out;
+}
+async function hoje(db) { try { const h = JSON.parse((await db.hget("fu:auto", "hoje")) || "{}"); return h.dia === require("./_dianaexec").brtAgora().dia ? +h.n || 0 : 0; } catch { return 0; } }
+
+module.exports = { lista, marca, PASSOS, cfgAuto, cfgSalva, tickAuto, hoje };
