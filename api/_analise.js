@@ -87,6 +87,7 @@ Regras:
 - DADOS: use o nome que aparece na conversa (nome_cliente). Modelo, memória e valor só se aparecem de verdade na conversa; não chute.
 - TROCA: "nao_vai_dar" só quando o cliente DISSE que não tem ou não vai dar aparelho. Se ninguém falou, é "nao_falou".
 - ESTOQUE: você recebe o estoque atual de iPhones da loja. O próximo passo e a mensagem precisam respeitar o estoque: se o cliente quer ver o aparelho na loja e NÃO temos, não convide para ver aquele aparelho; ofereça encomenda (com prazo) ou o modelo parecido que temos. Se temos, convide para ver de perto e diga que está separado.
+- ESTADO E BATERIA DO APARELHO (regra do dono, 27/11/2026): se o cliente perguntar "como ele está?", "e a bateria?", "tem marca?", responda SÓ com o dado REAL da "FICHA DE CADA SEMINOVO" do aparelho que está sendo conversado (modelo, memória, cor e a SAÚDE DA BATERIA em %). Se houver mais de uma unidade daquele modelo, cite cada uma com a bateria. Lacrado = novo, bateria 100% e 1 ano de garantia Apple; seminovo = garantia da loja. NUNCA invente estado ("impecável", "sem marcas", "bateria ótima") nem porcentagem: se a bateria estiver "não cadastrada", diga que vai conferir e mandar o print da Saúde da Bateria. Sempre ofereça mandar FOTO/VÍDEO do aparelho mostrando a tela da bateria.
 - Só aponte erro que aparece na conversa, com o trecho ou o fato. Não invente.
 - Se o cliente comprou (informado no fim), o resultado é "comprou".
 - nota_atendimento: 9-10 conduziu muito bem; 6-8 bom com falhas; 3-5 fraco; 0-2 abandonou o cliente.
@@ -268,7 +269,13 @@ async function estoqueTexto(k) {
     EST_ROWS.push({ modelo: mod, v: new Set([Math.round(par * 100), Math.round(av * 100)]) });
     return `- ${mod} ${x.memoria} ${/novo/i.test(x.estado) && !/semi/i.test(x.estado) ? "lacrado" : "seminovo"}${x.cores ? " (" + x.cores.toLowerCase() + ")" : ""}: 12x de R$ ${fx(par)} sem juros · à vista SÓ SE O CLIENTE PEDIR: R$ ${fx(av)}`; });
   const t2 = t + (orc.length ? "\n\nORÇAMENTO DOS APARELHOS DO ESTOQUE (use ESTES valores para aparelho que está no estoque):\n" + orc.join("\n") : "");
-  estCache = { em: Date.now(), t: t2 }; return t2;
+  // FICHA DE CADA SEMINOVO (27/11, pedido do Paulo): quando o cliente pergunta "como ele está? bateria?", a IA responde com o dado REAL do estoque
+  let fichas = [];
+  try { fichas = (await k.query(`select initcap(lower(modelo)) modelo, coalesce(memoria,'') memoria, nullif(initcap(lower(cor)),'') cor, nullif(bateria::text,'') bat
+      from public.produtos where quantidade > 0 and upper(coalesce(tipo,'')) = 'IPHONE' and coalesce(disponibilidade,'') not ilike '%labora%'
+      and not (coalesce(estado,'') ilike '%novo%' and coalesce(estado,'') not ilike '%semi%') order by 1,2,3 limit 80`)).rows; } catch (_) { fichas = []; }
+  const t3 = t2 + (fichas.length ? "\n\nFICHA DE CADA SEMINOVO DO ESTOQUE (dado real; use para responder sobre o estado e a bateria):\n" + fichas.map(x => `- ${x.modelo.replace(/^Iphone/, "iPhone")} ${x.memoria}${x.cor ? " " + x.cor.toLowerCase() : ""} · saúde da bateria: ${x.bat ? String(x.bat).replace(/%?$/, "%") : "não cadastrada"}`).join("\n") : "");
+  estCache = { em: Date.now(), t: t3 }; return t3;
 }
 // confere o que a IA devolveu (regras que não podem falhar)
 // espaço para preencher que a IA às vezes deixa: "R$ X", "X dias", "[modelo]", "XX" (iPhone X/XR/XS não pegam: precisa de "dias/horas/…" depois)
