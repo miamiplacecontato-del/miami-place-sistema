@@ -1,0 +1,54 @@
+"use strict";
+// HISTÓRICO DO WHATSAPP (padrão desde 27/11/2026, pedido do Paulo: "deixe isso padrão")
+// 1) garanteStore: a sessão do WAHA sempre com armazenamento + sincronização completa ligados
+//    (sem isso, o histórico que o WhatsApp manda na vinculação é jogado fora).
+// 2) Quando o WhatsApp conecta (aviso session.status = WORKING), marca "puxar histórico"; o relógio do servidor
+//    vai puxando as conversas das últimas 48 h aos poucos (até ~50 s por rodada) e grava sem duplicar (id da mensagem).
+const { cfgWa } = require("./_dianamotor");
+
+async function garanteStore(url, sessao, H) {
+  try {
+    const s = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { headers: H }).then(r => r.ok ? r.json() : null);
+    if (!s) return { criada: false };
+    const st = ((s.config || {}).noweb || {}).store || {};
+    if (st.enabled && st.fullSync) return { ok: true, ja: true };
+    const cfg = Object.assign({}, s.config || {}); cfg.noweb = Object.assign({}, cfg.noweb || {}, { store: { enabled: true, fullSync: true } });
+    const r = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { method: "PUT", headers: H, body: JSON.stringify({ name: sessao, config: cfg }) });
+    return { ok: r.ok, ligou: true };
+  } catch (e) { return { ok: false, erro: e.message }; }
+}
+const CONFIG_NOVA = { noweb: { store: { enabled: true, fullSync: true } } };
+
+// marca para puxar (chamado no aviso de conexão)
+async function marca(db, horas) { if (db) await db.hset("waha:hist", "pendente", JSON.stringify({ em: Date.now(), horas: horas || 48, feitos: [] })); }
+
+// uma rodada (relógio): puxa até acabar o tempo; guarda quais conversas já foram
+async function tick(db, maxMs) {
+  if (!db) return { ok: false };
+  let P; try { P = JSON.parse((await db.hget("waha:hist", "pendente")) || "null"); } catch { P = null; }
+  if (!P) return { ok: true, nada: true };
+  const ate = Date.now() + (maxMs || 50000), desde = P.em / 1000 - (P.horas || 48) * 3600, feitos = new Set(P.feitos || []);
+  const w = cfgWa(JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {});
+  const H = { "X-Api-Key": w.key }, base = `${w.url}/api/${encodeURIComponent(w.sessao)}`;
+  const r = await fetch(`${base}/chats?limit=400&sortBy=conversationTimestamp&sortOrder=desc`, { headers: H });
+  if (!r.ok) { // armazenamento ainda sincronizando ou desligado: tenta de novo na próxima rodada (desiste depois de 1 h)
+    if (Date.now() - P.em > 3600e3) await db.hdel("waha:hist", "pendente");
+    return { ok: false, espera: r.status };
+  }
+  const chats = await r.json(), { salvar } = require("./_mensagens");
+  let conv = 0, msgs = 0, acabou = true;
+  for (const c of chats) {
+    const id = String((c.id && (c.id._serialized || c.id)) || ""), ts = +c.conversationTimestamp || +c.timestamp || 0;
+    if (!id || feitos.has(id) || /status@|@newsletter|@broadcast|@g\.us/.test(id)) continue;
+    if (ts && ts < desde) { feitos.add(id); continue; }
+    if (Date.now() > ate) { acabou = false; break; }
+    const L = await fetch(`${base}/chats/${encodeURIComponent(id)}/messages?limit=80&downloadMedia=false`, { headers: H }).then(x => x.ok ? x.json() : []).catch(() => []);
+    for (const m of (L || []).filter(m => +m.timestamp >= desde)) { try { await salvar({ event: "message.any", session: w.sessao, payload: m }); msgs++; } catch (_) {} }
+    feitos.add(id); conv++;
+  }
+  if (acabou) { await db.hdel("waha:hist", "pendente"); await db.hset("waha:hist", "ultimo", JSON.stringify({ em: Date.now(), conversas: feitos.size })); }
+  else await db.hset("waha:hist", "pendente", JSON.stringify({ ...P, feitos: [...feitos] }));
+  return { ok: true, conversas: conv, mensagens: msgs, acabou };
+}
+
+module.exports = { garanteStore, CONFIG_NOVA, marca, tick };

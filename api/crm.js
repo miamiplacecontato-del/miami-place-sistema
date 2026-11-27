@@ -567,11 +567,19 @@ module.exports = async (req, res) => {
           const j = await r.json().catch(() => ({})); return send(res, 200, { status: j.status || "?", me: j.me || null });
         }
         if (acao === "qr") {
-          await fetch(`${url}/api/sessions`, { method: "POST", headers: H, body: JSON.stringify({ name: sessao, start: true }) }).catch(() => {});
+          await fetch(`${url}/api/sessions`, { method: "POST", headers: H, body: JSON.stringify({ name: sessao, start: true, config: require("./_wahahist").CONFIG_NOVA }) }).catch(() => {});
+          await require("./_wahahist").garanteStore(url, sessao, H); // histórico ligado é o padrão (27/11)
           const sr = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { headers: H });
           if (sr.status === 401) return send(res, 200, { erro: "Não consegui conectar (a chave do servidor não confere). Confira a configuração." });
-          const sj = await sr.json().catch(() => ({}));
+          let sj = await sr.json().catch(() => ({}));
           if (sj.status === "WORKING") return send(res, 200, { status: "WORKING", me: sj.me || null });
+          // FAILED/STOPPED (ex.: desconectou no celular e o login antigo ficou preso): limpa o login e religa até sair o QR (27/11)
+          if (sj.status === "FAILED" || sj.status === "STOPPED") {
+            await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}/logout`, { method: "POST", headers: H }).catch(() => {});
+            await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}/restart`, { method: "POST", headers: H }).catch(() => {});
+            for (let i = 0; i < 8; i++) { await new Promise(z => setTimeout(z, 2500)); sj = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { headers: H }).then(r => r.json()).catch(() => ({})); if (sj.status === "SCAN_QR_CODE" || sj.status === "WORKING") break; }
+            if (sj.status === "WORKING") return send(res, 200, { status: "WORKING", me: sj.me || null });
+          }
           const qr = await fetch(`${url}/api/${encodeURIComponent(sessao)}/auth/qr?format=image`, { headers: { "X-Api-Key": key, "Accept": "image/png" } });
           if (qr.status === 401) return send(res, 200, { erro: "Não consegui conectar (a chave do servidor não confere)." });
           if (!qr.ok) return send(res, 200, { status: sj.status || "?", erro: "O QR ainda não está pronto (status " + (sj.status || "?") + "). Tente de novo em alguns segundos." });

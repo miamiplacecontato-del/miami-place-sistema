@@ -51,6 +51,8 @@ module.exports = async (req, res) => {
       // automações da DIANA: resposta de botão e gatilho "mensagem recebida"
       try { await require("./_dianaexec").recebida(corpo); } catch (_) {}
       try { await require("./_auto").wahaEvento(db, corpo); } catch (_) {}
+      // conectou: puxa o histórico das últimas 48 h (padrão, 27/11)
+      try { if (corpo && corpo.event === "session.status" && corpo.payload && corpo.payload.status === "WORKING") await require("./_wahahist").marca(db, 48); } catch (_) {}
     })();
     try { require("@vercel/functions").waitUntil(trabalho); } catch (_) { await trabalho; }
     return send(res, 200, { ok: true, recebido: true });
