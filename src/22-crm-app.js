@@ -681,3 +681,7 @@ function c3Marca(){const g=document.querySelector(".c3");if(g){const h=Math.max(
 let c3Era=null;addEventListener("resize",()=>{const g=document.querySelector(".c3");if(g)g.style.height=Math.max(480,Math.floor(innerHeight-g.getBoundingClientRect().top-4))+"px";const a=matchMedia("(min-width:1200px)").matches;if(c3Era!==null&&a!==c3Era&&S.tab==="crm")render(true);c3Era=a});
 // computador: Enter envia, Shift+Enter pula linha (como no WhatsApp Web). Só no campo do chat.
 document.addEventListener("keydown",e=>{if(!e.target||e.target.id!=="chatMsg"||e.key!=="Enter"||e.shiftKey||e.isComposing||!matchMedia("(pointer:fine)").matches)return;e.preventDefault();const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()});
+
+// TEXTO PRONTO É DA CONVERSA ABERTA (27/11): ao trocar de conversa, texto pronto (não digitado) de outra conversa sai da caixa
+document.addEventListener("click",()=>setTimeout(()=>{const ta=document.getElementById("chatMsg"),C=S.crmChat;if(!ta||!C)return;const k=String(C.id);
+ if(ta.dataset.pre==="1"&&ta.dataset.prc&&ta.dataset.prc!==k){ta.value="";delete ta.dataset.pre;delete ta.dataset.prk;delete ta.dataset.prc;ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height=""}catch(_){}}},60),true);

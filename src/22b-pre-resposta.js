@@ -30,6 +30,9 @@ function prTexto(C,msgs){
   if(!msgs[msgs.length-1].received)return"";
   const tudo=rec.map(m=>String(m.body||"")).join("\n");
   const anterior=env.some(m=>!PR_AUTO.test(String(m.body||""))&&Date.parse(m.createdAt)<Date.parse(primRec.createdAt));
+  // eu (o vendedor logado) já falei com esse cliente — mensagem assinada "*Paulo…:*" ou "meu nome é/sou o Paulo" — → não me apresento de novo
+  const euP=prSemAc(prPrimeiro(S.nome)||"Paulo");
+  if(env.some(m=>{const b=prSemAc(m.body);return !PR_AUTO.test(String(m.body||""))&&(b.startsWith("*"+euP)||new RegExp("(meu nome e|me chamo|sou o|sou a|aqui e o|aqui e a)\\s+"+euP).test(b))}))return"";
   const cli=prNomeCli(C,msgs);
   const eu=prPrimeiro(S.nome)||"Paulo";
   let quer=prCampo(tudo,"Procuro")||prCampo(tudo,"Modelo")||"";
@@ -112,9 +115,10 @@ function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)
 function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
   if(S.crmChat&&String(S.crmChat.id)!==String(C.id))return;if(ch.id!=null&&String(ch.id)!==String(C.id))return;
   const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");
+  const ta0=document.getElementById("chatMsg");if(ta0&&ta0.dataset.pre==="1"&&ta0.dataset.prc&&ta0.dataset.prc!==k){ta0.value="";delete ta0.dataset.pre;delete ta0.dataset.prk;delete ta0.dataset.prc;ta0.dispatchEvent(new Event("input",{bubbles:true}));try{ta0.style.height=""}catch(_){}}
   const ta=document.getElementById("chatMsg");if(!ta||ta.dataset.prk===k+"|"+chave||(ta.value.trim()&&ta.dataset.pre!=="1"))return;ta.dataset.prk=k+"|"+chave;
   // o texto pronto que já apareceu FICA (mesmo se a IA reler e escrever diferente) até chegar mensagem nova nesta conversa
-  S.preFeito=S.preFeito||{};const pf=S.preFeito[k];if(pf&&pf.n===ch.msgs.length&&pf.t){if(ta.value!==pf.t&&(!ta.value.trim()||ta.dataset.pre==="1")){ta.value=pf.t;ta.dataset.pre="1";ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}return}
+  S.preFeito=S.preFeito||{};const pf=S.preFeito[k];if(pf&&pf.n===ch.msgs.length&&pf.t){if(ta.value!==pf.t&&(!ta.value.trim()||ta.dataset.pre==="1")){ta.value=pf.t;ta.dataset.pre="1";ta.dataset.prc=k;ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}return}
   // 2º caso: a loja falou por último e o cliente sumiu há 20+ min → a reativação do Copiloto (com contexto) já vem escrita
   const u=ch.msgs[ch.msgs.length-1],sil=u&&!u.received?Date.now()-Date.parse(u.createdAt):0;
   const t=prTexto(C,ch.msgs)||prTroca(C,ch.msgs,sug)||(sil>=20*60000&&sil<3*36e5&&sug&&sug.mensagem&&Date.parse(sug.analisado_em||0)>Date.parse(u.createdAt)+15*60000?sug.mensagem:"")
@@ -122,7 +126,7 @@ function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemA
    ||(u&&u.received&&sug&&sug.mensagem&&Date.parse(sug.ultima_msg||sug.analisado_em||0)>=Date.parse(u.createdAt)-1500?sug.mensagem:"");
   // chegou mensagem nova e ainda não há resposta para ELA: o texto pronto antigo sai da caixa (a IA já está pensando na nova)
   if(!t){if(ta.dataset.pre==="1"&&pf&&pf.n!==ch.msgs.length){ta.value="";delete ta.dataset.pre;delete S.preFeito[k];ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height=""}catch(_){}}return}
-  ta.value=t;ta.dataset.pre="1";S.preFeito[k]={n:ch.msgs.length,t};ta.dispatchEvent(new Event("input",{bubbles:true}));
+  ta.value=t;ta.dataset.pre="1";ta.dataset.prc=k;S.preFeito[k]={n:ch.msgs.length,t};ta.dispatchEvent(new Event("input",{bubbles:true}));
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
 document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="chatMsg")delete e.target.dataset.pre},true);
