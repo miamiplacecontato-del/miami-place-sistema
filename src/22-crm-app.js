@@ -444,7 +444,7 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
         if(/^[gw]:/.test(String(C.id))){const ehW=String(C.id).startsWith("w:");const r=await fetch("/api/dc?op="+(ehW?"wsend":"gsend")+"&chat="+encodeURIComponent(C.id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status)}
         else{await dcCall("DATACRAZY_conversation_send_message",{id:C.id,body:txt});dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_list")}
         e.fase="enviada ✓";pinta();setTimeout(()=>{S.envios=(S.envios||[]).filter(x=>x!==e);if(S.crmChat&&S.crmChat.id===C.id){S.dc.chat.rolar=true;dcChat(true)}},1200)
-      }catch(er){e.erro=String(er.message||er).slice(0,120);pinta();toast("Não enviou: "+e.erro);const t2=$("#chatMsg");if(t2&&!t2.value){t2.value=txt;t2.dispatchEvent(new Event("input"))}}})();
+      }catch(er){e.erro=String(er.message||er).slice(0,120);pinta();toast("Não enviou: "+e.erro);const t2=$("#chatMsg");if(t2&&!t2.value&&S.crmChat&&String(S.crmChat.id)===String(C.id)){t2.value=txt;t2.dispatchEvent(new Event("input"))}}})();
       return}
     if(a.crm==="fichaatualiza"){dcFicha(S.crmLead,true);return}
     if(a.crm==="buscar"){dcBuscar(($("#crmBusca")||{}).value||"");return}
@@ -593,10 +593,10 @@ function c3Barra(C){const M=((S.dc.chat||{}).msgs||[]).filter(m=>m.received),u=M
  const t=rest>0?`<span style="color:#22C55E">⏱ Janela de conversa aberta · ${Math.floor(rest/36e5)}h ${Math.floor(rest%36e5/6e4)}min restante</span>`:`<span style="color:#F59E0B">⏱ Mais de 24 h sem mensagem do cliente</span>`;
  return`<div class="c3barra">${t}<button type="button" class="ghost sm" data-c3tpl>📋 Template</button></div>`}
 document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-c3tpl],[data-c3usa]");if(!t)return;e.preventDefault();
- if(t.hasAttribute("data-c3usa")){const ta=document.getElementById("chatMsg");if(ta){ta.value=t.dataset.c3usa;ta.dispatchEvent(new Event("input"));ta.focus()}const p=document.getElementById("c3Tpl");if(p)p.remove();return}
+ if(t.hasAttribute("data-c3usa")){const pp=document.getElementById("c3Tpl");if(pp&&pp.dataset.chat&&S.crmChat&&pp.dataset.chat!==String(S.crmChat.id)){pp.remove();toast("Essa sugestão era de outra conversa. Abra o Template de novo.");return}const ta=document.getElementById("chatMsg");if(ta){ta.value=t.dataset.c3usa;ta.dispatchEvent(new Event("input"));ta.focus()}const p=document.getElementById("c3Tpl");if(p)p.remove();return}
  const ant=document.getElementById("c3Tpl");if(ant){ant.remove();return}const C=S.crmChat;if(!C)return;const s=(S.iaSug||{})[C.id]||{};
  const L=[...(s.mensagem?[["🤖 Resposta da IA",s.mensagem]]:[]),...(s.alternativas||[]).map(a=>["🤖 Outra opção",a]),...Object.values(S.danFav||{}).filter(x=>!x.cliente&&x.em!=="conversa"&&x.texto&&x.texto.length>8).slice(0,12).map(x=>["⭐ Exemplo da loja",x.texto])];
- const p=document.createElement("div");p.id="c3Tpl";p.className="c3tpl";p.innerHTML=L.length?L.map(([k,x])=>`<button type="button" data-c3usa="${esc(x)}"><small>${k}</small><span>${esc(x)}</span></button>`).join(""):'<div class="small muted" style="padding:10px">Sem respostas prontas para esta conversa ainda.</div>';
+ const p=document.createElement("div");p.id="c3Tpl";p.className="c3tpl";p.dataset.chat=String(C.id);p.innerHTML=L.length?L.map(([k,x])=>`<button type="button" data-c3usa="${esc(x)}"><small>${k}</small><span>${esc(x)}</span></button>`).join(""):'<div class="small muted" style="padding:10px">Sem respostas prontas para esta conversa ainda.</div>';
  t.closest(".c3barra").appendChild(p)});
 // coluna da direita
 function c3Detalhes(C){if(!C)return`<div class="c3vazio">Escolha uma conversa para ver os detalhes.</div>`;const s=(S.iaSug||{})[C.id]||{},w=String(C.id).startsWith("w:"),g=String(C.id).startsWith("g:");
@@ -683,5 +683,5 @@ let c3Era=null;addEventListener("resize",()=>{const g=document.querySelector(".c
 document.addEventListener("keydown",e=>{if(!e.target||e.target.id!=="chatMsg"||e.key!=="Enter"||e.shiftKey||e.isComposing||!matchMedia("(pointer:fine)").matches)return;e.preventDefault();const b=document.querySelector('[data-crm="chatenviar"]');if(b)b.click()});
 
 // TEXTO PRONTO É DA CONVERSA ABERTA (27/11): ao trocar de conversa, texto pronto (não digitado) de outra conversa sai da caixa
-document.addEventListener("click",()=>setTimeout(()=>{const ta=document.getElementById("chatMsg"),C=S.crmChat;if(!ta||!C)return;const k=String(C.id);
+document.addEventListener("click",()=>setTimeout(()=>{const C0=S.crmChat,pt=document.getElementById("c3Tpl");if(pt&&C0&&pt.dataset.chat&&pt.dataset.chat!==String(C0.id))pt.remove();const bn=document.querySelector("[data-c3tpl].iaNova");if(bn&&C0&&S.iaNovaId&&String(S.iaNovaId)!==String(C0.id))bn.classList.remove("iaNova");const ta=document.getElementById("chatMsg"),C=S.crmChat;if(!ta||!C)return;const k=String(C.id);
  if(ta.dataset.pre==="1"&&ta.dataset.prc&&ta.dataset.prc!==k){ta.value="";delete ta.dataset.pre;delete ta.dataset.prk;delete ta.dataset.prc;ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height=""}catch(_){}}},60),true);
