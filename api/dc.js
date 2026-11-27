@@ -10,14 +10,27 @@ const crypto = require("crypto");
 // conversas do WhatsApp próprio (WAHA → Supabase), no mesmo formato das do DataCrazy; o vendedor vem de public.conv_vendedor
 const PREV = { audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 Figurinha" };
 async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0 } = {}) {
-  const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' order by chat, criado_em desc),
+  const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
             t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc)
             select u.*, n.contato, t.telefone, v.vendedor from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat)
-            where ($1::boolean is false or not u.de_mim) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
+            where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
             order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip])).rows;
-  return R.map(r => { const nome = r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: r.telefone || "", tel: r.telefone || "", isGroup: false, grupo: false, diana: true,
-            waiting: !r.de_mim, lastFromClient: !r.de_mim, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
+  const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {};
+  return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
+            waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
+}
+// nomes dos grupos do WhatsApp (ex.: "VIP Miami Place 💎"), guardados 10 min
+async function nomesGrupos() {
+  const db = store(); try { const c = JSON.parse((db && await db.hget("waha:grupos", "v")) || "null"); if (c && Date.now() - c.em < 6e5) return c.m || {}; } catch (_) {}
+  const m = {};
+  try {
+    const w = require("./_dianamotor").cfgWa(JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {});
+    const g = await fetch(w.url + "/api/" + encodeURIComponent(w.sessao) + "/groups?limit=200", { headers: { "X-Api-Key": w.key }, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : []);
+    for (const x of Array.isArray(g) ? g : Object.values(g || {})) { const id = String((x.id && (x.id._serialized || x.id)) || x.JID || ""), n = x.subject || x.name || (x.groupMetadata || {}).subject || ""; if (id && n) m[id] = String(n).slice(0, 80); }
+    if (db) await db.hset("waha:grupos", "v", JSON.stringify({ em: Date.now(), m }));
+  } catch (_) {}
+  return m;
 }
 module.exports = async (req, res) => {
   const q = new URL(req.url, "http://x").searchParams;
@@ -164,7 +177,7 @@ module.exports = async (req, res) => {
           const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
           return send(res, 200, { data, count: tot });
         }
-        const chat = String(q.get("chat") || "").replace(/^w:/, ""); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
+        const chat = String(q.get("chat") || "").replace(/^w:/, ""); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net|g\.us)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
         if (q.get("op") === "wmsgs") {
           const R = (await k.query("select id, texto, tipo, de_mim, midia_url, midia_tipo, midia_nome, ack, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit $2", [chat, Math.min(300, +q.get("take") || 120)])).rows;
           const tp = t => /audio/.test(t || "") ? "AUDIO" : /image/.test(t || "") ? "IMAGE" : /video/.test(t || "") ? "VIDEO" : "DOCUMENT";

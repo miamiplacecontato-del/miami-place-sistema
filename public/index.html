@@ -8436,9 +8436,16 @@ function prTexto(C,msgs){
     const aviso=so?(tem?" Ele não é mais fabricado lacrado, então o que existe hoje é seminovo — e com garantia da loja.":" O "+especifico+" não é mais fabricado lacrado, hoje só existe seminovo — e eu consigo um pra você com garantia da loja."):"";
     const condP=!so&&tem&&!cond?" Você procura ele lacrado ou seminovo?":"";
     return ola+acao+est+aviso+condP+(condP?" E me conta: já usa iPhone ou vai ser o seu primeiro?":envolve)}
+  // CLIENTE PEDE TABELA/LISTA (regra do dono, 27/11): a loja NÃO trabalha com tabela — atendimento personalizado pra escolher o modelo certo
+  const pedeTabela=!especifico&&/\b(tabela|tabelinha|lista de (preco|valor)|catalogo|todos os (preco|valor)|os valores|seus valores|precos)\b/.test(txt2);
+  if(pedeTabela){const condT=cond==="seminovo"?" entre os seminovos":cond==="lacrado"?" entre os lacrados":"";
+    return ola+" Aqui na Miami Place a gente não trabalha com tabela: prefiro fazer um atendimento personalizado pra te ajudar a escolher o iPhone certo pra você"+condT+" 😉"
+      +[" Me conta: qual iPhone você usa hoje e o que mais pesa pra você no novo: câmera, bateria ou memória?"," Pra eu te indicar o melhor: qual iPhone você tem hoje e quanto pensa em investir?"," Me fala: você já usa iPhone hoje? E o que é mais importante pra você: câmera, bateria ou espaço?"][v]
+      +(cond?"":" E você prefere lacrado ou seminovo?")}
   const perg=especifico&&!cond?" Vi que você tem interesse no "+especifico+": você procura ele lacrado ou seminovo?"
    :especifico&&cond?" Vi que você procura o "+especifico+" "+cond+". Tem algum aparelho pra dar como parte do pagamento?"
    :temTroca?" Me conta: qual modelo você tem em mente? E qual é o seu aparelho atual, pra eu já ver a avaliação?"
+   :cond?" Vi que você procura "+cond+". Me conta: já tem algum modelo em mente? E qual iPhone você usa hoje?"
    :[" Me conta: você procura lacrado ou seminovo, e já tem algum modelo em mente?"," Pra eu te mostrar as melhores opções: você procura lacrado ou seminovo? Tem algum modelo em mente?"," Me fala: qual modelo você tem em mente, e procura lacrado ou seminovo?"][v];
   return ola+acao+perg}
 // TROCA DE ATENDENTE: a conversa vinha com outro vendedor (mensagens assinadas "*Luiz GDS:*") e quem está logado ainda não
