@@ -662,6 +662,13 @@ module.exports = async (req, res) => {
   { const q1 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q1.get("op") === "ana_fav") { const H = (await store().hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); } }
   { const q2 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q2.get("op") === "ia_fases") return send(res, 200, await require("./_analise").fases(String(q2.get("ids") || "").split(",").map(x => x.trim()).filter(x => x && !/^[gw]:/.test(x)).slice(0, 120))); }
   if (await require("./_lib").bloqueiaVendApp(req, res)) return;
+  // 📣 MARKETING · ofertas do Grupo VIP (api/_mkt.js) — gerente e equipe
+  { const qk = new URL(req.url, "http://x").searchParams, opk = String(qk.get("op") || "");
+    if (/^mkt_/.test(opk)) { const MK = require("./_mkt"), dbk = store();
+      try {
+        if (req.method === "GET" && opk === "mkt_ofertas") return send(res, 200, await MK.painel(dbk));
+        if (req.method === "POST" && /^mkt_(salva|cfg|envia|apaga)$/.test(opk)) { const bk = await readBody(req).catch(() => ({})), nm = await require("./_lib").nomeAssinatura(req).catch(() => null); return send(res, 200, await MK[opk.slice(4)](dbk, bk, nm)); }
+      } catch (e) { return send(res, 400, { error: { code: "mkt", message: String(e.message || e).slice(0, 200) } }); } } }
   const q = new URL(req.url, "http://x").searchParams, per = ["hoje", "ontem", "7d", "mes"].includes(q.get("per")) ? q.get("per") : "hoje";
   const temMeta = process.env.META_ACCESS_TOKEN, temWindsor = process.env.WINDSOR_API_KEY;
   if (req.headers["x-vercel-oidc-token"]) process.env.VERCEL_OIDC_TOKEN = String(req.headers["x-vercel-oidc-token"]);
