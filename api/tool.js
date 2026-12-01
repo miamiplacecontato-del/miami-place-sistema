@@ -1078,6 +1078,17 @@ async function despacha(res, b, vendNome) {
   if (b.op === "vendedoresSalvar") return vendedoresSalvar(res, b);
   if (b.op === "formasSalvar") return formasSalvar(res, b);
   if (b.op === "clienteBusca") return clienteBusca(res, b);
+  // lista de Clientes aberta: traz os clientes do Mercado Fone na hora (no máx. 1 vez a cada 45 s), para o cadastro feito lá aparecer aqui
+  if (b.op === "clientesSync") {
+    const db = store(), ult = db ? +(await db.hget("sync:cli", "t").catch(() => 0)) || 0 : 0;
+    if (Date.now() - ult < 45000) return send(res, 200, { ok: false, pulou: "recente" });
+    if (db) await db.hset("sync:cli", "t", String(Date.now())).catch(() => {});
+    try {
+      const conta = async () => { const k = await require("./_mensagens").conecta(); try { return +(await k.query("select count(*)::int n from public.clientes")).rows[0].n; } finally { await k.end().catch(() => {}); } };
+      const antes = await conta(), r = await require("./_mfsync").espelhaClientes(), depois = await conta();
+      return send(res, 200, { ...r, novos: Math.max(0, depois - antes) });
+    } catch (e) { return send(res, 200, { ok: false, erro: String(e.message || e).slice(0, 200) }); }
+  }
   if (b.op === "clienteNovo") return comEspelho(res, c => clienteNovo(c, b), "espelhaClientes");
   if (b.op === "osCriar") return comEspelho(res, c => osCriar(c, b), "espelhaOs");
   if (b.op === "clienteEditar") return comEspelho(res, c => clienteEditar(c, b), "espelhaClientes");

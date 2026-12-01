@@ -122,7 +122,7 @@ async function osMes(q, m) {
 // ---------- Comissão: a MESMA regra da aba Comissões do app ----------
 // 1% em iPhone/iPad/Watch/MacBook e 10% em acessório, sobre o valor já sem a taxa da maquininha (antes de out/2026: 1% em tudo).
 // A partir de nov/2026, Luiz, Lívia e Paulo ficam na Comissão Justa: base da faixa × multiplicador do atingimento da meta individual.
-const COM_APARELHO = 0.01, COM_ACESSORIO = 0.10, COM_INICIO = "2026-10-01", META_IND_INI = "2026-11", META_IND_PADRAO = 122000, META_PESSOAS = ["LUIZ GUILHERME", "LIVIA", "PAULO"];
+const COM_APARELHO = 0.01, COM_ACESSORIO = 0.10, COM_INICIO = "2026-10-01", META_IND_INI = "2026-11", META_IND_PADRAO = 122000, META_PESSOAS = ["LUIZ GUILHERME", "LIVIA", "GABRIEL"];
 const COM_FAIXAS = [{ n: "Consultor", base: 1500 }, { n: "Especialista", base: 2000 }, { n: "Elite", base: 2700 }], COM_PONTOS = [[.4, .2], [.5, .3], [.6, .4], [.7, .5], [.8, .65], [.9, .85], [1, 1]];
 const ehAparelho = t => /IPHONE|IPAD|APPLE ?WATCH|MACBOOK|CELULAR/i.test(t || "");
 function comMult(a) { if (a < .4) return 0; if (a >= 1) return 1; for (let i = 1; i < COM_PONTOS.length; i++) { const [a1, m1] = COM_PONTOS[i - 1], [a2, m2] = COM_PONTOS[i]; if (a <= a2) return m1 + (a - a1) / (a2 - a1) * (m2 - m1); } return 1; }

@@ -40,7 +40,7 @@ function pisoAcc(c){return up10(c/0.89)}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copiado";btn.classList.add("ok");setTimeout(()=>{btn.textContent=o;btn.classList.remove("ok")},1500)}}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();if(btn)btn.textContent="Texto selecionado, copie";setTimeout(()=>ta.remove(),4000)}}
 
 /* ============ configuração padrão ============ */
-const VEND={ "LUIZ GUILHERME":{n:"Luiz",time:true}, "LIVIA":{n:"Lívia",time:true}, "PAULO":{n:"Paulo",time:false,ger:true} };
+const VEND={ "LUIZ GUILHERME":{n:"Luiz",time:true}, "LIVIA":{n:"Lívia",time:true}, "PAULO":{n:"Paulo",time:false,ger:true}, "GABRIEL":{n:"Gabriel",time:true} };
 function vnome(k){return (VEND[k]&&VEND[k].n)||(k?k.charAt(0)+k.slice(1).toLowerCase():"—")}
 const ESCALA={
  0:{q:"Luiz abre 9h30 · Lívia à tarde e fecha",abre:"Luiz",fecha:"Lívia",foco:"recompra",f:"Clientes de acessório → troca"},
@@ -245,7 +245,7 @@ function M(rows){const ok=rows.filter(r=>r.st==="concluido"),can=rows.filter(r=>
   const canV=new Set(can.map(r=>r.vid)).size,canFat=can.filter(r=>!r.brinde).reduce((a,r)=>a+(r.total||r.pago),0);
   return{fat,lucro,marg:fat?lucro/fat:NaN,vendas,ticket:vendas?fat/vendas:0,iph,fatIph,lucIph,margIph:fatIph?lucIph/fatIph:NaN,accQ,accFat,accLuc,brQ,brC,desc,descPct:fat?desc/fat:NaN,taxa,pago,prod,ppv:vendas?prod/vendas:0,vendasIph,soAcc,canV,canFat,lucVenda:vendas?lucro/vendas:0}}
 function rowsBetween(a,b,f){return (S.vendas||[]).filter(r=>r.dia>=a&&r.dia<=b&&(!f||f(r)))}
-const META_IND_INI="2026-11",META_IND_PADRAO=122000,META_ACC_PADRAO=7000,META_PESSOAS=["LUIZ GUILHERME","LIVIA","PAULO"];
+const META_IND_INI="2026-11",META_IND_PADRAO=122000,META_ACC_PADRAO=7000,META_PESSOAS=["LUIZ GUILHERME","LIVIA","GABRIEL"];
 const metaIndiv=m=>(typeof mpEhVendApp==="function"&&mpEhVendApp()&&S.vmeta)?S.vmeta:+(((S.cfg||{}).metas||{})[m]||{}).ind||META_IND_PADRAO;
 const metaAcess=m=>{const a=((S.cfg||{}).metas||{})[m]||{};return a.acc===undefined?META_ACC_PADRAO:+a.acc||0};
 function metaMes(m){if(m>=META_IND_INI)return{fat:0,iph:0,vend:{}};const c=S.cfg||{};const mm=(c.metas||{})[m]||{};return{fat:+mm.fat||0,iph:+mm.iph||0,vend:mm.vend||{}}}

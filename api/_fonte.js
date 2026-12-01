@@ -12,7 +12,7 @@ const corrigeTipo = x => (/^celular$/i.test(x.tipoProdutoDescricao || "") && /ip
 
 // Itens das vendas no período. Ordem de preferência: detalhe guardado na atualização; cópia original; tabelas do sistema (venda do site).
 async function vendasPeriodo(q, de, ate) {
-  const V = "v.id_mf \"vendaId\", to_char(v.data,'YYYY-MM-DD\"T\"HH24:MI') \"dataVenda\", v.status \"statusVenda\", v.vendedor \"vendedorNome\", v.cliente_id_mf \"clienteId\", v.cliente_nome \"clienteNome\", v.tipo_venda \"tipoVendaDescricao\"";
+  const V = "v.id_mf \"vendaId\", to_char(v.data,'YYYY-MM-DD\"T\"HH24:MI') \"dataVenda\", v.status \"statusVenda\", coalesce((select nullif(vx.vendedor_local,'') from public.venda_extra vx where vx.id_mf=v.id_mf), v.vendedor) \"vendedorNome\", v.cliente_id_mf \"clienteId\", v.cliente_nome \"clienteNome\", v.tipo_venda \"tipoVendaDescricao\"";
   const NO_PERIODO = "v.loja_id=$1 and v.data::date >= $2::date and v.data::date <= $3::date";
   const TEM_DET = "exists (select 1 from public.venda_itens x where x.loja_id=v.loja_id and x.venda_id_mf=v.id_mf and x.detalhe is not null)";
   const TEM_BRUTO = "exists (select 1 from mf_bruto.registros r where r.tipo='detalhe' and (r.dados->>'vendaId')::bigint=v.id_mf)";
@@ -53,7 +53,7 @@ const LEITURAS = {
     return { data: { totalItens: itens.length, itens } };
   },
   async Consultar_Vendas(q) { // o app só usa para a pré-venda; o filtro de tool.js fica com as não concluídas
-    const V = await q("select v.id_mf id, to_char(v.data,'YYYY-MM-DD HH24:MI:SS') \"dataVenda\", v.status, v.total::float8 \"totalVenda\", v.cliente_nome \"clienteNome\", c.telefone, v.vendedor \"vendedorNome\", v.tipo_venda \"tipoVendaDescricao\" from public.vendas v left join public.clientes c on c.loja_id=v.loja_id and c.id_mf=v.cliente_id_mf where v.loja_id=$1 and v.status not in ('concluido','cancelada') order by v.id_mf desc limit 300", [LOJA]);
+    const V = await q("select v.id_mf id, to_char(v.data,'YYYY-MM-DD HH24:MI:SS') \"dataVenda\", v.status, v.total::float8 \"totalVenda\", v.cliente_nome \"clienteNome\", c.telefone, coalesce((select nullif(vx.vendedor_local,'') from public.venda_extra vx where vx.id_mf=v.id_mf), v.vendedor) \"vendedorNome\", v.tipo_venda \"tipoVendaDescricao\" from public.vendas v left join public.clientes c on c.loja_id=v.loja_id and c.id_mf=v.cliente_id_mf where v.loja_id=$1 and v.status not in ('concluido','cancelada') order by v.id_mf desc limit 300", [LOJA]);
     const I = V.length ? await q("select venda_id_mf id, produto \"produtoNome\", quantidade::float8 quantidade, valor_total::float8 \"valorTotal\" from public.venda_itens where loja_id=$1 and venda_id_mf = any($2::bigint[]) order by id", [LOJA, V.map(v => v.id)]) : [];
     const itens = V.map(({ telefone, ...v }) => ({ ...v, id: +v.id, cliente: { telefone }, itens: I.filter(i => +i.id === +v.id).map(({ id, ...i }) => i) }));
     return { data: { totalItens: itens.length, itens } };
