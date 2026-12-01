@@ -38,11 +38,13 @@ async function numeros(o = {}) {
   const aberta = c => !c.comprou && ["atendimento", "orcamento", "negociacao", "visita", "compra_futura"].includes(c.fase);
   const perdida = c => !c.comprou && (c.fase === "perdido" || (c.perda && c.perda !== "nao_perdeu" && c.fase !== "compra_futura"));
   const conta = (L, f) => { const o = {}; L.forEach(c => { const v = f(c); if (v) o[v] = (o[v] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const orc = c => c.comprou || ["orcamento", "negociacao", "visita", "compra_futura", "comprou", "pos_venda"].includes(c.fase);
   const G = {}; C.forEach(c => (G[c.vend] = G[c.vend] || []).push(c));
   const vendedores = Object.entries(G).map(([nome, L]) => {
     const av = L.filter(c => c.iec != null), crit = {}; for (const k of Object.keys(PESOS)) crit[k] = media(av.map(c => c.mya && +c.mya[k] >= 0 ? +c.mya[k] * 10 : null));
     const n = media(av.map(c => c.iec));
     return { nome, conversas: L.length, avaliadas: av.length, iec: n == null ? null : Math.round(n), faixa: FAIXA(n == null ? null : Math.round(n)), criterios: crit, tResp: mediana(L.map(c => c.tResp)),
+      orcamentos: L.filter(orc).length, retorno: L.filter(c => aberta(c) && orc(c)).length,
       vendas: L.filter(c => c.comprou).length, fat: L.reduce((s, c) => s + c.fat, 0), abertas: L.filter(aberta).length, perdidas: L.filter(perdida).length,
       leads: Object.fromEntries(conta(L, c => c.lead)), perdas: conta(L.filter(perdida), c => PERDA[c.perda] || null).slice(0, 4), addOport: L.filter(c => c.add).length,
       forte: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => NOME[k]), fraco: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([k]) => NOME[k]) };
@@ -52,7 +54,6 @@ async function numeros(o = {}) {
   const RISCO = { alto: 0, medio: 1, baixo: 2 }, LEAD = { quente: 0, morno: 1, frio: 2, nao_qualificado: 3 };
   const acao = C.filter(c => aberta(c) && ["quente", "morno"].includes(c.lead)).sort((a, b) => (LEAD[a.lead] - LEAD[b.lead]) || ((RISCO[a.risco] ?? 3) - (RISCO[b.risco] ?? 3))).slice(0, 12)
     .map(c => ({ id: c.id, vend: c.vend, cliente: c.cliente, produto: c.produto, lead: c.lead, risco: c.risco, ultima: c.ultima, acao: c.proximo, prioridade: c.lead === "quente" || c.risco === "alto" ? "alta" : "média" }));
-  const orc = c => c.comprou || ["orcamento", "negociacao", "visita", "compra_futura", "comprou", "pos_venda"].includes(c.fase);
   // GAC — Gestão de Alta Conversão (reunião 28/11): oportunidade recebida → orçamento enviado → venda (taxa) → retorno pendente → motivos de perda
   const gac = { oportunidades: C.length, orcamentos: C.filter(orc).length, vendas: C.filter(c => c.comprou).length, retornoPendente: C.filter(c => aberta(c) && orc(c)).length };
   gac.taxa = gac.orcamentos ? Math.round(gac.vendas / gac.orcamentos * 1000) / 10 : null;
@@ -111,4 +112,15 @@ async function tick(db) {
   try { const { avisaGerente } = require("./_vigia"); if (typeof avisaGerente === "function") await avisaGerente(db, "📊 MyA: avaliação do dia pronta", `IEC da equipe ${r.tot.iec ?? "—"} · ${r.tot.vendas} venda(s) · ${r.acao.length} oportunidade(s) para agir amanhã. Abra DIANA › Avaliação MyA.`); } catch (_) {}
   return out;
 }
-module.exports = { numeros, gerar, ler, tick, iec, PESOS, NOME };
+// FOLHA DIÁRIA PARA IMPRIMIR (01/12/2026, pedido do Paulo): uma página por vendedor (Gabriel, Luiz e Lívia primeiro)
+// com a meta do mês (mesma conta da Comissão Justa), a meta de conversão, o GAC, as 8 notas e onde melhorar.
+async function folha(db, o = {}) {
+  const P = periodo({ tipo: "dia", dia: o.dia });
+  const G = await ler(db, { tipo: "dia", dia: P.ate });
+  let D = { ...(await numeros({ tipo: "dia", dia: P.ate })), texto: G.texto || null, em: G.em || null }; // números sempre frescos; texto da MyA o guardado
+  if (!D.texto && D.tot.avaliadas && o.gerar) D = await gerar(db, { tipo: "dia", dia: P.ate });
+  const M = await numeros({ tipo: "mes", dia: P.ate });
+  let metas = []; try { metas = ((await require("./_miami").miami({ v: "comissao", mes: P.ate.slice(0, 7) })).linhas || []).map(x => ({ vendedor: x.vendedor, vendas: x.vendas, vendido: (x.apar || 0) + (x.acc || 0), meta: x.meta || null, ating: x.ating == null ? null : x.ating, faixa: x.faixa || "" })); } catch (e) { metas = [{ erro: e.message }]; }
+  return { dia: P.ate, d: D, mes: { periodo: M.periodo, tot: M.tot, vendedores: M.vendedores }, metas };
+}
+module.exports = { numeros, gerar, ler, tick, folha, iec, PESOS, NOME };

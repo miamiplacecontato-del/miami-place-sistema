@@ -5,7 +5,7 @@ const GK = require("./_gemkeys");
 // Rotas em api/ads.js: GET op=analise | op=analise_conversa&id= · POST op=analise_aquece | op=analise_refaz {id}
 const dc = require("./_dc");
 const MODELO = "claude-opus-5-5", MODELO_GW = "anthropic/claude-opus-5.5", TRANSCRICAO = "openai/gpt-transcribe";
-const VEND = { "PAULO": "Paulo", "LIA": "Lívia", "LUIZ GDS": "Luiz" };
+const VEND = { "PAULO": "Paulo", "LIA": "Lívia", "LUIZ GDS": "Luiz", "GABRIEL": "Gabriel" };
 const ERROS = {
   demorou_responder: "Demorou para responder", sem_follow_up: "Não voltou a chamar o cliente", so_mandou_preco: "Só mandou o preço e parou",
   nao_perguntou_necessidade: "Não perguntou o que o cliente precisa", nao_ofereceu_parcelamento: "Não ofereceu parcelamento", nao_ofereceu_troca: "Não ofereceu a troca do aparelho usado",
@@ -47,7 +47,7 @@ const SCHEMA = { type: "object", additionalProperties: false, required: ["resumo
     dica_playbook: { type: "string", description: "a técnica da BASE DE CONHECIMENTO DA LOJA que se aplica aqui, explicada em 1-2 frases e terminando com (nome da nota). Vazio se nenhuma se aplica" },
     respostas_alternativas: { type: "array", items: { type: "string" }, description: "mais 2 opções de mensagem pronta, com abordagens diferentes da mensagem_sugerida (vazio se não é para mandar nada)" },
     resumo: { type: "string", description: "2 a 3 frases: o que o cliente queria, o que a loja fez e como terminou" },
-    vendedor_na_conversa: { type: "string", enum: ["Lívia", "Luiz", "Paulo", "César", "Camila", "nao_identificado"], description: "Quem da loja atendeu, se a pessoa se apresentou ou assinou na conversa (ex.: 'aqui é a Lívia', 'Luiz:'). Mensagem automática 'equipe Miami Place' não conta. Se não der para saber: nao_identificado" },
+    vendedor_na_conversa: { type: "string", enum: ["Lívia", "Luiz", "Gabriel", "Paulo", "César", "Camila", "nao_identificado"], description: "Quem da loja atendeu, se a pessoa se apresentou ou assinou na conversa (ex.: 'aqui é a Lívia', 'Luiz:'). Mensagem automática 'equipe Miami Place' não conta. Se não der para saber: nao_identificado" },
     resultado: { type: "string", enum: Object.keys(RESULTADOS) },
     objecao_principal: { type: "string", enum: Object.keys(OBJECOES), description: "A objeção que mais pesou para o cliente não fechar (ou 'nenhuma')" },
     objecao_trecho: { type: "string", description: "Trecho curto do cliente que mostra a objeção (vazio se nenhuma)" },
@@ -218,7 +218,7 @@ async function funis(db) {
   if (!L) L = ((await dc.dcGet("/pipelines?take=100")).data || []).map(p => ({ id: p.id, name: p.name }));
   return Object.fromEntries(L.map(p => [p.id, p.name]));
 }
-const nomeVend = n => { const t = String(n || ""); return /luiz/i.test(t) ? "Luiz" : /^l[ií]a\b|l[ií]via/i.test(t) ? "Lívia" : /paulo/i.test(t) ? "Paulo" : /c[eé]sar/i.test(t) ? "César" : /camila/i.test(t) ? "Camila" : t; };
+const nomeVend = n => { const t = String(n || ""); return /luiz/i.test(t) ? "Luiz" : /^l[ií]a\b|l[ií]via/i.test(t) ? "Lívia" : /paulo/i.test(t) ? "Paulo" : /gabriel/i.test(t) ? "Gabriel" : /c[eé]sar/i.test(t) ? "César" : /camila/i.test(t) ? "Camila" : t; };
 function vendedor(cv, F, pipeIds) {
   const at = ((cv.attendants || []).map(a => a.name).filter(Boolean))[0]; if (at) return { atendente: nomeVend(at), funil: "" };
   const ps = ((pipeIds && pipeIds.length ? pipeIds : (cv.contact && cv.contact.externalInfo && cv.contact.externalInfo.pipelineIds)) || []).map(id => F[id]).filter(Boolean);
@@ -425,7 +425,7 @@ async function analisaUma(db, cv, F, o = {}) {
 }
 
 // ---------- copiloto proativo: aviso de cliente quente esperando (1 por conversa a cada 6 h, só no horário da loja) ----------
-const VEND_APELIDO = { "Lívia": ["LIA", "LIVIA"], "Luiz": ["LUIZ"], "Paulo": ["PAULO"], "César": ["CESAR"], "Camila": ["CAMILA"] };
+const VEND_APELIDO = { "Lívia": ["LIA", "LIVIA"], "Luiz": ["LUIZ"], "Gabriel": ["GABRIEL"], "Paulo": ["PAULO"], "César": ["CESAR"], "Camila": ["CAMILA"] };
 // ⏰ cliente não respondeu há 20+ min a última mensagem da loja → avisa o vendedor com a reativação pronta (uma vez por mensagem)
 // valores em reais citados num texto, normalizados em centavos ("R$ 10.199", "10199,00", "12x de R$ 566,66" → 1019900, 56666)
 function valoresDe(s) { const out = []; for (const m of String(s || "").matchAll(/R\$\s*([\d.]+(?:,\d{1,2})?)|(?:\d{1,2}x\s*(?:de\s*)?)([\d.]+,\d{2})/gi)) { const n = (m[1] || m[2] || "").replace(/\./g, "").replace(",", "."); const v = Math.round(parseFloat(n) * 100); if (v > 0) out.push(v); } return out; }
