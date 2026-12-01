@@ -112,7 +112,7 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
 // quem está atendendo de verdade = quem assinou a última mensagem da loja ("*Paulo Cesar:*"); sem assinatura, o atendente do DataCrazy
 function quemAtende(C){const ch=S.dc&&S.dc.chat;if(C&&ch&&ch.id===C.id&&ch.msgs)for(let i=ch.msgs.length-1;i>=0;i--){const m=ch.msgs[i];if(m.received)continue;const a=(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1];if(a)return a.trim()}
   const env=(S.envios||[]).filter(e=>C&&e.conv===C.id);if(env.length)return S.nome||"Paulo Cesar";return C&&C.quem||""}
-function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
+function preResposta(C,ch){try{prDono()}catch(_){}try{const q=document.getElementById("c3quem"),n=quemAtende(C)||"Sem vendedor";if(q&&q.textContent!==n)q.textContent=n}catch(_){}if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(String(C.id)))return;
   if(S.crmChat&&String(S.crmChat.id)!==String(C.id))return;if(ch.id!=null&&String(ch.id)!==String(C.id))return;
   const sug=(S.iaSug||{})[C.id],k=String(C.id),chave=ch.msgs.length+"|"+(sug&&sug.mensagem||"");
   const ta0=document.getElementById("chatMsg");if(ta0&&ta0.dataset.pre==="1"&&ta0.dataset.prc&&ta0.dataset.prc!==k){ta0.value="";delete ta0.dataset.pre;delete ta0.dataset.prk;delete ta0.dataset.prc;ta0.dispatchEvent(new Event("input",{bubbles:true}));try{ta0.style.height=""}catch(_){}}
@@ -129,9 +129,17 @@ function preResposta(C,ch){try{const q=document.getElementById("c3quem"),n=quemA
   ta.value=t;ta.dataset.pre="1";ta.dataset.prc=k;S.preFeito[k]={n:ch.msgs.length,t};ta.dispatchEvent(new Event("input",{bubbles:true}));
   try{ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,160)+"px"}catch(_){}}
 // mexeu no texto pronto: vira texto seu (a IA não sobrescreve mais e o app não se atualiza no meio)
-document.addEventListener("input",e=>{if(e.isTrusted&&e.target&&e.target.id==="chatMsg")delete e.target.dataset.pre},true);
+document.addEventListener("input",e=>{if(!e.target||e.target.id!=="chatMsg")return;if(e.isTrusted)delete e.target.dataset.pre;if(S.crmChat&&!e.target._prTroca&&(e.isTrusted||!e.target.dataset.dono))e.target.dataset.dono=String(S.crmChat.id)},true);
+// CADA CONVERSA TEM O SEU RASCUNHO (bug 01/12: texto do Kayk apareceu na conversa do Urbano). A caixa de texto é reaproveitada
+// entre conversas; o texto sabe de qual conversa é (dataset.dono). Trocou de conversa: o texto da outra sai e fica guardado
+// para quando voltar nela; esta recebe o rascunho dela (ou vazio). Texto pronto da IA não é guardado (ela escreve de novo).
+function prDono(){const ta=document.getElementById("chatMsg"),C=S.crmChat;if(!ta||!C)return;const k=String(C.id),d=ta.dataset.dono;
+  if(!d){ta.dataset.dono=k;return}if(d===k)return;S.rasc=S.rasc||{};
+  if(ta.dataset.pre!=="1"&&ta.value.trim())S.rasc[d]=ta.value;else delete S.rasc[d];
+  ta._prTroca=1;ta.value=S.rasc[k]||"";delete S.rasc[k];delete ta.dataset.pre;delete ta.dataset.prk;delete ta.dataset.prc;ta.dataset.dono=k;
+  try{ta.dispatchEvent(new Event("input",{bubbles:true}))}finally{ta._prTroca=0}try{ta.style.height=""}catch(_){}}
 // a IA escreve {VENDEDOR} onde entra o nome de quem atende → troca pelo primeiro nome de quem está logado
 function iaComNome(j){if(!j||!j.tem)return j;const eu=prPrimeiro(S.nome)||"Paulo",tr=t=>String(t||"").replace(/\{\s*VENDEDOR\s*\}/gi,eu).replace(/\b(sou|aqui [eé]) (o|a) (consultor|consultora|atendente|vendedor|vendedora|especialista)( d[ao] Miami Place)?/gi,(m,a,b,c,d)=>a+" o "+eu+(d||"")).replace(/\b([Ss]ou|[Aa]qui [eé]) (o|a) ([A-ZÁÉÍÓÚÂÊÔÃÕ][a-záéíóúâêôãõç]+)\b/g,(m,x,y,n)=>n===eu||/^(Miami|Place)$/.test(n)?m:x+" o "+eu);
   return{...j,mensagem:tr(j.mensagem),alternativas:(j.alternativas||[]).map(tr),midiaRoteiro:tr(j.midiaRoteiro)}}
 // depois de cada redesenho da tela, a caixa nova recebe de volta o texto pronto (se continuar valendo)
-{const _r=render;render=function(){const x=_r.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{if(S.crmChat&&S.dc&&S.dc.chat&&S.dc.chat.id===S.crmChat.id)preResposta(S.crmChat,S.dc.chat)}catch(_){}}));return x}}
+{const _r=render;render=function(){const x=_r.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{prDono()}catch(_){}try{if(S.crmChat&&S.dc&&S.dc.chat&&S.dc.chat.id===S.crmChat.id)preResposta(S.crmChat,S.dc.chat)}catch(_){}}));return x}}

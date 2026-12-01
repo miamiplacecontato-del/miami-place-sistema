@@ -401,7 +401,7 @@ function morfa(a,b){
   if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
   // style novo apaga a cor que o corretor de contraste pôs (data-ctr): devolve a cor na hora, senão o texto fica azul-escuro ilegível
   for(const at of [...b.attributes]){if(a.getAttribute(at.name)!==at.value){a.setAttribute(at.name,at.value);if(at.name==="style"&&a.dataset.ctr){a.style.setProperty("color",a.dataset.ctr,"important");a.style.setProperty("-webkit-text-fill-color",a.dataset.ctr,"important")}}}
-  for(const at of [...a.attributes]){if(!b.hasAttribute(at.name)&&!/^(style|data-ctr|data-sig|data-prk|data-pre|data-k)$/.test(at.name)&&at.name!=="class")a.removeAttribute(at.name)}
+  for(const at of [...a.attributes]){if(!b.hasAttribute(at.name)&&!/^(style|data-ctr|data-sig|data-prk|data-pre|data-prc|data-dono|data-k)$/.test(at.name)&&at.name!=="class")a.removeAttribute(at.name)}
   if(!b.hasAttribute("class")&&a.hasAttribute("class")&&!a.className.trim())a.removeAttribute("class");
   if(/^(TEXTAREA|INPUT|SELECT)$/.test(a.nodeName)){if(a.nodeName==="SELECT"&&a.innerHTML!==b.innerHTML){a.innerHTML=b.innerHTML;a.value=b.value}return}
   if(/^(IMG|VIDEO|AUDIO|IFRAME|CANVAS|svg)$/i.test(a.nodeName))return;

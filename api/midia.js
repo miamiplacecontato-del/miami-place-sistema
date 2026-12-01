@@ -87,6 +87,37 @@ async function parte(req, res, q) {
   } finally { await k.end().catch(() => {}); }
   send(res, 200, { ok: true, i, bytes: buf.length });
 }
+// BIBLIOTECA SEM BLOB (01/12/2026, Blob suspenso): áudio e foto da biblioteca 🎬/🎤 ficam no banco (public.midia_lib_arq).
+// O app manda os bytes (POST ?op=libsobe), o áudio vira OGG (o formato de áudio do WhatsApp), e o item da biblioteca aponta
+// para /api/midia?op=libarq&id=… (tocar no app). Para mandar ao cliente, o servidor lê do banco e envia o arquivo dentro do pedido.
+async function libTabela(k) { await k.query("create table if not exists public.midia_lib_arq (id text primary key, mime text not null, nome text, dados bytea not null, em timestamptz not null default now())"); }
+async function libSobe(req, res, q) {
+  const tipo = q.get("tipo") === "audio" ? "audio" : q.get("tipo") === "foto" ? "foto" : null;
+  if (!tipo) return send(res, 400, { error: { code: "tipo", message: "Por enquanto a biblioteca guarda só áudio e foto" } });
+  let buf = await lerCru(req); if (!buf.length) return send(res, 400, { error: { code: "vazio", message: "Arquivo vazio" } });
+  let mime = String(q.get("mime") || "").split(";")[0].trim().toLowerCase();
+  if (tipo === "audio" && mime !== "audio/ogg") { try { buf = await paraOgg(buf); mime = "audio/ogg"; } catch (e) { return send(res, 500, { error: { code: "conversao", message: "Não consegui converter o áudio: " + e.message } }); } }
+  if (tipo === "foto" && !/^image\/(jpeg|png|webp)$/.test(mime)) mime = "image/jpeg";
+  const arq = crypto.randomBytes(12).toString("hex"), nome = String(q.get("nome") || "Mídia").slice(0, 80), k = await require("./_mensagens").conecta();
+  try { await libTabela(k); await k.query("insert into public.midia_lib_arq (id, mime, nome, dados) values ($1,$2,$3,$4)", [arq, mime, nome, buf]); } finally { await k.end().catch(() => {}); }
+  const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: "/api/midia?op=libarq&id=" + arq, arq, tipo, mime, nome, por: String(q.get("por") || "").slice(0, 40), em: new Date().toISOString() };
+  await store().hset("midia:lib", it.id, JSON.stringify(it));
+  send(res, 200, it);
+}
+async function libArq(id) {
+  if (!/^[a-f0-9]{24}$/.test(String(id || ""))) return null;
+  const k = await require("./_mensagens").conecta();
+  try { return (await k.query("select mime, nome, dados from public.midia_lib_arq where id=$1", [id])).rows[0] || null; } finally { await k.end().catch(() => {}); }
+}
+async function libServe(req, res, id) {
+  const a = await libArq(id).catch(() => null); if (!a) { res.statusCode = 404; return res.end("não encontrado"); }
+  const buf = a.dados, tot = buf.length, rg = /bytes=(\d*)-(\d*)/.exec(String(req.headers.range || ""));
+  res.setHeader("Content-Type", a.mime); res.setHeader("Accept-Ranges", "bytes"); res.setHeader("Cache-Control", "private, max-age=86400");
+  if (rg) { const ini = rg[1] ? +rg[1] : Math.max(0, tot - +rg[2]), fim = rg[1] && rg[2] ? Math.min(+rg[2], tot - 1) : tot - 1;
+    if (ini >= tot) { res.statusCode = 416; res.setHeader("Content-Range", "bytes */" + tot); return res.end(); }
+    res.statusCode = 206; res.setHeader("Content-Range", "bytes " + ini + "-" + fim + "/" + tot); res.setHeader("Content-Length", fim - ini + 1); return res.end(buf.subarray(ini, fim + 1)); }
+  res.statusCode = 200; res.setHeader("Content-Length", tot); return res.end(buf);
+}
 async function diminui(ent, sai) {
   let dur = 60;
   try { await roda(["-hide_banner", "-i", ent]); } catch (e) { const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(e.message); if (m) dur = +m[1] * 3600 + +m[2] * 60 + +m[3]; }
@@ -142,6 +173,9 @@ async function blobToken(req, res) {
 module.exports = async (req, res) => {
   if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "blob") return blobToken(req, res);
   if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "parte") { if (!(await requireAuth(req, res))) return; try { return await parte(req, res, new URL(req.url, "http://x").searchParams); } catch (e) { return send(res, 500, { error: { code: "parte", message: String(e.message || e).slice(0, 200) } }); } }
+  { const q0 = new URL(req.url, "http://x").searchParams;
+    if (req.method === "POST" && q0.get("op") === "libsobe") { if (!(await requireAuth(req, res))) return; try { return await libSobe(req, res, q0); } catch (e) { return send(res, 500, { error: { code: "libsobe", message: String(e.message || e).slice(0, 200) } }); } }
+    if (req.method === "GET" && q0.get("op") === "libarq") { if (!(await requireAuth(req, res))) return; return libServe(req, res, q0.get("id")); } }
   const db = store();
   if (!db) return send(res, 500, { error: { code: "no_db", message: "Banco não configurado" } });
   if (req.method === "GET" && new URL(req.url, "http://x").searchParams.get("op") === "ffmpeg") {
@@ -173,10 +207,13 @@ module.exports = async (req, res) => {
   // vídeo/áudio JÁ GRAVADO (biblioteca 🎬/🎤, link do Blob) pelo WhatsApp próprio da DIANA (WAHA): manda pelo link
   if ((b.tipo === "VIDEO" || (b.tipo === "AUDIO" && b.url)) && String(b.conv || "").startsWith("w:")) {
     const chat = String(b.conv).slice(2); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
-    if (!/^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(String(b.url || ""))) return send(res, 400, { error: { code: "url", message: "Arquivo inválido" } });
+    const la = /[?&]op=libarq&id=([a-f0-9]{24})/.exec(String(b.url || "")), arqL = la ? await libArq(la[1]) : null;
+    if (la && !arqL) return send(res, 404, { error: { code: "sumiu", message: "Esse arquivo não está mais na biblioteca" } });
+    if (!la && !/^https:\/\/[\w.-]+\.public\.blob\.vercel-storage\.com\//.test(String(b.url || ""))) return send(res, 400, { error: { code: "url", message: "Arquivo inválido" } });
     const c = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
     const ehV = b.tipo === "VIDEO", nomeA = (ehV ? "video-" : "audio-") + Date.now() + "." + (ehV ? "mp4" : (String(b.url).split("?")[0].split(".").pop() || "mp3").slice(0, 4));
-    const r = await require("./_dianamotor").waMidia(c, chat, String(b.url), ehV ? String(b.legenda || "") : "", { mime: ehV ? "video/mp4" : (String(b.mime || "").split(";")[0] || "audio/mpeg"), nome: nomeA });
+    const r = arqL ? await require("./_dianamotor").waMidia(c, chat, "biblioteca-" + la[1] + (arqL.mime === "audio/ogg" ? ".ogg" : ".bin"), ehV ? String(b.legenda || "") : "", { mime: arqL.mime, nome: (ehV ? "video-" : "audio-") + Date.now() + (arqL.mime === "audio/ogg" ? ".ogg" : ""), data: arqL.dados.toString("base64") })
+      : await require("./_dianamotor").waMidia(c, chat, String(b.url), ehV ? String(b.legenda || "") : "", { mime: ehV ? "video/mp4" : (String(b.mime || "").split(";")[0] || "audio/mpeg"), nome: nomeA });
     return r.ok ? send(res, 200, { ok: true, via: r.via }) : send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });
   }
   if (b.tipo === "VIDEO") return video(req, res, b, tok);

@@ -17,11 +17,16 @@ function midRepinta(){const q=document.getElementById("c3Mid");if(q)q.innerHTML=
 // subir arquivos para a biblioteca
 async function midSobe(files){if(!files||!files.length)return;for(const f of files){const tipo=/^video\//.test(f.type)?"video":/^audio\//.test(f.type)?"audio":"foto";
   toast("Subindo "+f.name+"…");
+  // 01/12/2026: áudio e foto vão para o banco da loja (o Blob da Vercel está suspenso); vídeo ainda depende do Blob
+  if(tipo!=="video"){try{let bl=f;if(tipo==="foto"&&f.size>3.5e6)bl=await fotoReduz(f);if(bl.size>4e6)throw new Error("arquivo grande demais (máx. 4 MB)");const nome=f.name.replace(/\.[^.]+$/,"");
+    const r=await fetch("/api/midia?op=libsobe&tipo="+tipo+"&mime="+encodeURIComponent(bl.type||f.type||"")+"&nome="+encodeURIComponent(nome)+"&por="+encodeURIComponent(S.nome||"Paulo"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:bl});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);(S.midLib=S.midLib||[]).unshift(j);midRepinta();toast("✅ "+j.nome+" na biblioteca")}
+   catch(e){toast("Não subiu "+f.name+": "+String(e.message||e))}continue}
   try{blobCli=blobCli||await import("https://esm.sh/@vercel/blob@2.8.2/client");const ext=(f.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
     const up=await blobCli.upload("midia/"+tipo+"."+ext,f,{access:"public",handleUploadUrl:"/api/midia?op=blob",contentType:f.type||undefined,multipart:f.size>15*1024*1024});
     const r=await fetch("/api/ads?op=midia_lib_add",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:up.url,tipo,mime:f.type,nome:f.name.replace(/\.[^.]+$/,""),por:S.nome||"Paulo"})});
     const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"erro");(S.midLib=S.midLib||[]).unshift(j);midRepinta();toast("✅ "+j.nome+" na biblioteca")}
-  catch(e){toast("Não subiu "+f.name+": "+String(e.message||e).replace(/^Vercel Blob: /,""))}}}
+  catch(e){const m=String(e.message||e).replace(/^Vercel Blob: /,"");toast("Não subiu "+f.name+": "+(/suspended/i.test(m)?"vídeo na biblioteca está parado (armazenamento da Vercel suspenso). Mande o vídeo direto pela conversa (📹).":m))}}}
 // mandar para a conversa aberta
 async function midEnvia(x){const C=S.crmChat;if(!C)return;document.getElementById("c3Mid")&&document.getElementById("c3Mid").remove();
   if(x.tipo==="video"||(x.tipo==="audio"&&String(C.id).startsWith("w:"))){const ehV=x.tipo==="video";
