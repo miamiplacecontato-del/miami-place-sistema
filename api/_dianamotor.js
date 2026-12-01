@@ -108,6 +108,7 @@ async function waMidia(cfg, fone, url, legenda, dica) {
   const EXT = { "video/mp4": "mp4", "video/quicktime": "mov", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf", "audio/mpeg": "mp3", "audio/ogg": "ogg" };
   const nomeF = !ext(nome) && EXT[mimeSrv] ? nome + "." + EXT[mimeSrv] : nome;
   const body = { session: w.sessao, chatId: cid, file: { url, mimetype: MIME[e] || mimeSrv || "application/octet-stream", filename: nomeF } };
+  if (dica && dica.data) { delete body.file.url; body.file.data = dica.data; } // arquivo dentro do pedido (sem link; Blob suspenso desde 28/11/2026)
   if (t === "video") { body.file.mimetype = "video/mp4"; body.asNote = false; }
   if (t === "voice") { body.file.mimetype = "audio/ogg; codecs=opus"; body.convert = !/^(ogg|oga|opus)$/.test(e); }
   if (legenda && t !== "voice") body.caption = legenda;

@@ -209,6 +209,16 @@ async function videoManda(file,legenda){const C=S.crmChat;if(!C)return;
   const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),conv:C.id,tipo:"VIDEO",leg:legenda||"",fase:"Preparando…"};S.envios.push(e);
   const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
   const tira=ms=>setTimeout(()=>{S.envios=S.envios.filter(x=>x!==e);chatPinta()||render()},ms);
+  // WhatsApp da DIANA: manda em pedaços de 4 MB para o nosso servidor (o Vercel Blob foi suspenso em 28/11/2026)
+  if(String(C.id).startsWith("w:")){try{const T=4*1024*1024,n=Math.ceil(file.size/T),up=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+      if(!n)throw new Error("vídeo vazio");if(file.size>300*1024*1024)throw new Error("vídeo grande demais (máx. 300 MB)");
+      for(let i=0;i<n;i++){let ok=false,err="";for(let t=0;t<3&&!ok;t++){try{const r=await fetch("/api/midia?op=parte&up="+up+"&i="+i,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:file.slice(i*T,(i+1)*T)});if(r.ok)ok=true;else{const j=await r.json().catch(()=>({}));err=(j.error&&j.error.message)||"HTTP "+r.status;if(r.status===413||r.status===400)break}}catch(x){err=x.message}}
+        if(!ok)throw new Error(err||"falhou o envio");e.fase="Enviando "+Math.round((i+1)/n*100)+"%";envioAtualiza(e)}
+      e.fase="Diminuindo e mandando para o WhatsApp…";envioAtualiza(e);
+      const r=await fetch("/api/midia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:"VIDEO",conv:C.id,up,partes:n,mime:file.type||"",legenda:legenda||""})}),j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
+      e.fase="Enviado ✓";envioAtualiza(e);tique();if(S.dc.chat)S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),2500);tira(4000)}
+    catch(err){e.erro=String(err.message||err);envioAtualiza(e);toast("Não foi: "+e.erro);tira(10000)}return}
   try{blobCli=blobCli||await import("https://esm.sh/@vercel/blob@2.8.2/client");
     const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
     const up=await blobCli.upload("chat/original."+ext,file,{access:"public",handleUploadUrl:"/api/midia?op=blob",contentType:file.type||"video/mp4",multipart:file.size>15*1024*1024,

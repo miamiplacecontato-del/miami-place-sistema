@@ -72,6 +72,25 @@ module.exports = async (req, res) => {
   }
   if (!(await requireAuth(req, res))) return;
   if (await require("./_lib").bloqueiaVendApp(req, res)) return; // CRM/conversas: só gerência
+  // áudio/foto/vídeo de uma mensagem do WhatsApp próprio, buscado no WAHA (01/12/2026, Blob suspenso).
+  // A Vercel só devolve ~4,5 MB por resposta: vídeo grande vai em pedaços de 4 MB (o navegador pede por partes, "Range").
+  if (q.get("op") === "wamidia") {
+    const id = String(q.get("id") || ""); if (!/^(true|false)_[\w.@-]+$/.test(id)) return send(res, 400, { error: { code: "id", message: "Mensagem inválida" } });
+    const LIM = 4 * 1024 * 1024, m = /^bytes=(\d+)-(\d*)$/.exec(String(req.headers.range || ""));
+    let rg = m ? `bytes=${m[1]}-${Math.min(m[2] ? +m[2] : Infinity, +m[1] + LIM - 1)}` : "";
+    try {
+      const M = require("./_mensagens"); let x = await M.arquivo(id, rg);
+      if (!x) { res.statusCode = 404; return res.end("arquivo não encontrado no WhatsApp"); }
+      if (!rg && +(x.headers.get("content-length") || 0) > LIM) { try { x.body && x.body.cancel(); } catch (_) {} rg = `bytes=0-${LIM - 1}`; x = await M.arquivo(id, rg); if (!x) { res.statusCode = 404; return res.end(""); } }
+      const buf = Buffer.from(await x.arrayBuffer());
+      res.statusCode = x.status === 206 ? 206 : 200;
+      res.setHeader("Content-Type", x.headers.get("content-type") || "application/octet-stream");
+      res.setHeader("Content-Length", buf.length); res.setHeader("Accept-Ranges", "bytes");
+      if (x.headers.get("content-range")) res.setHeader("Content-Range", x.headers.get("content-range"));
+      res.setHeader("Cache-Control", "private, max-age=604800");
+      return res.end(buf);
+    } catch (e) { res.statusCode = 502; return res.end("falhou: " + String(e.message || e).slice(0, 100)); }
+  }
   try {
     // ----- conectores SellFlux e Metrito (api/_conectores.js) -----
     if (/^conect_/.test(q.get("op") || "")) {
@@ -183,7 +202,7 @@ module.exports = async (req, res) => {
           const tp = t => /audio/.test(t || "") ? "AUDIO" : /image/.test(t || "") ? "IMAGE" : /video/.test(t || "") ? "VIDEO" : "DOCUMENT";
           const ACK = { 1: "SENT", 2: "DELIVERED", 3: "READ", 4: "READ" };
           return send(res, 200, R.map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: r.texto || "", received: !r.de_mim, status: r.de_mim ? (ACK[r.ack] || "SENT") : "", isInternal: false, deleted: false,
-            attachments: r.midia_url ? [{ type: tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: r.midia_url, fileName: r.midia_nome || "" }] : [] })));
+            attachments: require("./_mensagens").anexoUrl(r.id, r.tipo) ? [{ type: r.tipo === "imagem" || r.tipo === "figurinha" ? "IMAGE" : r.tipo === "audio" ? "AUDIO" : r.tipo === "video" ? "VIDEO" : tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: require("./_mensagens").anexoUrl(r.id, r.tipo), fileName: r.midia_nome || "" }] : [] })));
         }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), L = require("./_lib"); let texto = String(b.texto || "").trim(); if (!texto) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });
@@ -216,7 +235,7 @@ module.exports = async (req, res) => {
           const R = (await k.query("select id, texto, tipo, de_mim, contato, midia_url, midia_tipo, midia_nome, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit 120", [chat])).rows;
           const tp = t => /audio/.test(t || "") ? "AUDIO" : /image/.test(t || "") ? "IMAGE" : /video/.test(t || "") ? "VIDEO" : "DOCUMENT";
           return send(res, 200, R.map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: (r.de_mim || !r.contato ? "" : "👤 " + r.contato + "\n") + (r.texto || ""), received: !r.de_mim, status: "", isInternal: false, deleted: false,
-            attachments: r.midia_url ? [{ type: tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: r.midia_url, fileName: r.midia_nome || "" }] : [] })));
+            attachments: require("./_mensagens").anexoUrl(r.id, r.tipo) ? [{ type: r.tipo === "imagem" || r.tipo === "figurinha" ? "IMAGE" : r.tipo === "audio" ? "AUDIO" : r.tipo === "video" ? "VIDEO" : tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: require("./_mensagens").anexoUrl(r.id, r.tipo), fileName: r.midia_nome || "" }] : [] })));
         }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), texto = String(b.texto || "").trim(); if (!texto) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });

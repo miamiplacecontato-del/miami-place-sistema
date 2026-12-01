@@ -155,10 +155,12 @@ const quando = t => new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao
 // minutos entre dois momentos contando só o horário da loja (10h às 22h, Brasília, todos os dias)
 const minutosLoja = (a, b) => { a = +a; b = +b; if (!(b > a)) return 0; let m = 0; const passo = 60000; for (let t = a, fim = Math.min(b, a + 45 * 864e5); t < fim; t += passo) { const h = +new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(t); if (h >= 10 && h < 22) m++; } return m; };
 // ---------- transcrição (AI Gateway da Vercel; guarda o texto de cada áudio para não pagar duas vezes) ----------
+// mídia do WhatsApp próprio vem como "waha:<id da mensagem>" e é lida do WAHA (Blob suspenso desde 28/11/2026)
+const baixaMidia = (u, op) => /^waha:/.test(String(u)) ? require("./_mensagens").arquivo(String(u).slice(5)) : fetch(u, op);
 async function transcreve(k, url, tok) {
   const c = (await k.query("select texto, erro from public.conv_audio where url=$1", [url])).rows[0]; if (c && (c.texto || /grande|vazio/.test(c.erro || ""))) return c.texto || "";
   if (!tok && !GK.tem()) throw new Error("Transcrição sem acesso à IA (falta GEMINI_API_KEY ou o AI Gateway)");
-  const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error("áudio não baixou (" + r.status + ")");
+  const r = await baixaMidia(url, { signal: AbortSignal.timeout(20000) }); if (!r || !r.ok) throw new Error("áudio não baixou (" + r.status + ")");
   const buf = Buffer.from(await r.arrayBuffer()), mt = String(r.headers.get("content-type") || "audio/ogg").split(";")[0];
   if (!buf.length || buf.length > 18 * 1024 * 1024) { await k.query("insert into public.conv_audio (url, erro) values ($1,$2) on conflict (url) do update set erro=excluded.erro", [url, buf.length ? "grande demais" : "vazio"]); return ""; }
   // com a chave do Gemini: transcreve pelo Google (plano grátis)
@@ -223,7 +225,7 @@ async function msgsW(id, take = 250) {
   const chat = String(id).replace(/^w:/, ""), k = await pg();
   try { return (await k.query("select id, texto, tipo, de_mim, midia_url, midia_tipo, midia_nome, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit $2", [chat, take])).rows.reverse()
     .map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: r.texto || "", received: !r.de_mim, isInternal: false,
-      attachments: r.midia_url ? [{ type: W_TIPO[r.tipo] || "DOCUMENT", mimeType: r.midia_tipo || "", url: r.midia_url, fileName: r.midia_nome || "" }] : [] })); }
+      attachments: require("./_mensagens").anexoUrl(r.id, r.tipo) ? [{ type: W_TIPO[r.tipo] || "DOCUMENT", mimeType: r.midia_tipo || "", url: "waha:" + r.id, fileName: r.midia_nome || "" }] : [] })); }
   finally { await k.end().catch(() => {}); }
 }
 async function listaW(dias, lim = 300) {
@@ -334,7 +336,7 @@ async function analisaUma(db, cv, F, o = {}) {
       let t = String(m.body || "").trim();
       for (const a of m.attachments || []) {
         if (ehAudio(a) && a.url && modoGem) { nAud++; if (jaTx[a.url] != null) { t += (t ? " " : "") + `🎤 "${jaTx[a.url]}"`; continue; }
-          let b64 = null, mt = "audio/ogg"; if (audios.length < 60 && bytesAud < 14 * 1024 * 1024) { try { const r = await fetch(a.url, { signal: AbortSignal.timeout(15000) }); if (r.ok) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length && bytesAud + buf.length < 14 * 1024 * 1024) { b64 = buf.toString("base64"); bytesAud += buf.length; mt = String(r.headers.get("content-type") || a.mimeType || "audio/ogg").split(";")[0]; } } } catch (_) {} }
+          let b64 = null, mt = "audio/ogg"; if (audios.length < 60 && bytesAud < 14 * 1024 * 1024) { try { const r = await baixaMidia(a.url, { signal: AbortSignal.timeout(15000) }); if (r && r.ok) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length && bytesAud + buf.length < 14 * 1024 * 1024) { b64 = buf.toString("base64"); bytesAud += buf.length; mt = String(r.headers.get("content-type") || a.mimeType || "audio/ogg").split(";")[0]; } } } catch (_) {} }
           if (b64) { audios.push({ n: audios.length + 1, url: a.url, b64, mt }); t += (t ? " " : "") + `🎤 [ÁUDIO #${audios.length}]`; } else t += (t ? " " : "") + "🎤 [áudio sem transcrição]"; continue; }
         if (ehAudio(a) && a.url) { nAud++; let tx = ""; if (nAud <= 40) { try { tx = await transcreve(k, a.url, tok); } catch (e) { falhaAud = e.message; } } t += (t ? " " : "") + (tx ? `🎤 "${tx}"` : "🎤 [áudio sem transcrição]"); }
         else t += (t ? " " : "") + (/IMAGE|image/.test(a.type || a.mimeType || "") ? "[foto]" : /VIDEO|video/.test(a.type || a.mimeType || "") ? "[vídeo]" : "[arquivo " + (a.fileName || "") + "]");

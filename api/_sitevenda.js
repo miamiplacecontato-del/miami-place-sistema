@@ -118,7 +118,7 @@ async function recibo(id) {
     if (!v) throw new Error("Venda não encontrada");
     const it = (await k.query("select produto_id_mf, coalesce(descricao_completa,produto) d, quantidade::float8 q, valor_cliente::float8 vc, desconto::float8 ds, valor_total::float8 t, estado from public.venda_itens where loja_id=$1 and venda_id_mf=$2 order by id", [LOJA, id])).rows;
     const pg = (await k.query("select forma, valor::float8 valor, parcelas, observacao from public.caixa where loja_id=$1 and venda_id_mf=$2 and fonte='site' order by id", [LOJA, id])).rows;
-    return { vid: id, termo: v.termo || "", data: v.dd, vendedor: v.vendedor || "", obs: v.vobs || "", cli: { nome: v.cliente_nome || v.nome || "", tel: v.telefone || "", cpf: v.cpf_cnpj || "", email: v.email || "", rua: v.rua || "", numero: v.numero || "", bairro: v.bairro || "", cep: v.cep || "", cidade: v.cidade || "", uf: v.estado || "" },
+    return { vid: id, status: v.status || "", termo: v.termo || "", data: v.dd, vendedor: v.vendedor || "", obs: v.vobs || "", cli: { nome: v.cliente_nome || v.nome || "", tel: v.telefone || "", cpf: v.cpf_cnpj || "", email: v.email || "", rua: v.rua || "", numero: v.numero || "", bairro: v.bairro || "", cep: v.cep || "", cidade: v.cidade || "", uf: v.estado || "" },
       itens: it.map(i => ({ cod: +i.produto_id_mf, desc: i.d, q: i.q, unit: i.vc, descV: i.ds, total: i.t, estado: i.estado || "" })), pags: pg.map(p => ({ forma: p.forma, detalhes: String(p.observacao || "").replace(/^Venda #\d+( · )?/, ""), valor: p.valor, parcela: p.parcelas || "" })) };
   } finally { await k.end().catch(() => {}); }
 }

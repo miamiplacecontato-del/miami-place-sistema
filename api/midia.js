@@ -68,6 +68,58 @@ async function video(req, res, b, tok) {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
+// VÍDEO SEM BLOB (01/12/2026, Blob suspenso): o app manda o arquivo em pedaços de até 4 MB (POST ?op=parte&up=<id>&i=<n>,
+// corpo = os bytes), que ficam numa tabela temporária; no fim o servidor junta, diminui se precisar e manda ao WAHA
+// com o arquivo dentro do pedido (base64), sem link público. As partes são apagadas logo depois (e as esquecidas em 2 h).
+const PARTE_MAX = 4 * 1024 * 1024 + 1024, VIDEO_MAX = 300 * 1024 * 1024;
+async function partesTabela(k) { await k.query("create table if not exists public.midia_partes (up text not null, i int not null, dados bytea not null, em timestamptz not null default now(), primary key (up, i))"); }
+async function lerCru(req) { if (Buffer.isBuffer(req.body)) return req.body; const L = []; let n = 0; for await (const c of req) { n += c.length; if (n > PARTE_MAX) throw new Error("pedaço grande demais"); L.push(c); } return Buffer.concat(L); }
+async function parte(req, res, q) {
+  const up = String(q.get("up") || ""), i = +q.get("i");
+  if (!/^[a-z0-9]{8,40}$/.test(up) || !(i >= 0 && i < 200)) return send(res, 400, { error: { code: "dados", message: "Pedaço inválido" } });
+  const buf = await lerCru(req); if (!buf.length || buf.length > PARTE_MAX) return send(res, 400, { error: { code: "dados", message: "Pedaço vazio ou grande demais" } });
+  const k = await require("./_mensagens").conecta();
+  try {
+    if (i === 0) await partesTabela(k);
+    const tot = +((await k.query("select coalesce(sum(length(dados)),0)::bigint t from public.midia_partes where up=$1", [up]).catch(() => ({ rows: [{ t: 0 }] }))).rows[0].t) || 0;
+    if (tot + buf.length > VIDEO_MAX) return send(res, 413, { error: { code: "grande", message: "Vídeo grande demais (máx. 300 MB)" } });
+    await k.query("insert into public.midia_partes (up, i, dados) values ($1,$2,$3) on conflict (up, i) do update set dados=excluded.dados, em=now()", [up, i, buf]);
+  } finally { await k.end().catch(() => {}); }
+  send(res, 200, { ok: true, i, bytes: buf.length });
+}
+async function diminui(ent, sai) {
+  let dur = 60;
+  try { await roda(["-hide_banner", "-i", ent]); } catch (e) { const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(e.message); if (m) dur = +m[1] * 3600 + +m[2] * 60 + +m[3]; }
+  if (dur > 600) throw new Error("vídeo longo demais (máx. 10 minutos)");
+  const kbps = Math.max(250, Math.min(2500, Math.floor((LIMITE_WPP * 8 / 1024) / Math.max(1, dur) * 0.92) - 96));
+  await roda(["-hide_banner", "-loglevel", "error", "-y", "-i", ent, "-vf", "scale='min(720,iw)':-2", "-c:v", "libx264", "-preset", "veryfast",
+    "-b:v", kbps + "k", "-maxrate", Math.round(kbps * 1.3) + "k", "-bufsize", kbps * 2 + "k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", sai], 240000);
+  return dur;
+}
+async function videoPartes(req, res, b, db) {
+  const chat = String(b.conv || "").startsWith("w:") ? String(b.conv).slice(2) : "";
+  if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Vídeo por aqui só vai pelo WhatsApp da DIANA" } });
+  if (!/^[a-z0-9]{8,40}$/.test(String(b.up || ""))) return send(res, 400, { error: { code: "dados", message: "Faltam dados do vídeo" } });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vid-")), ent = path.join(dir, "entrada"), sai = path.join(dir, "video.mp4");
+  try {
+    const k = await require("./_mensagens").conecta();
+    try {
+      const R = (await k.query("select i, dados from public.midia_partes where up=$1 order by i", [b.up])).rows;
+      await k.query("delete from public.midia_partes where up=$1 or em < now() - interval '2 hours'", [b.up]).catch(() => {});
+      if (!R.length || (+b.partes && R.length !== +b.partes) || R.some((r, n) => r.i !== n)) throw new Error("o vídeo não chegou inteiro ao servidor, mande de novo");
+      fs.writeFileSync(ent, Buffer.concat(R.map(r => r.dados)));
+    } finally { await k.end().catch(() => {}); }
+    const tam = fs.statSync(ent).size, jaServe = tam <= LIMITE_WPP && /^video\/mp4$/i.test(String(b.mime || ""));
+    if (!jaServe) await diminui(ent, sai);
+    const arq = jaServe ? ent : sai, nome = "video-" + new Date().toISOString().slice(0, 19).replace(/\D/g, "") + ".mp4";
+    const c = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+    const r = await require("./_dianamotor").waMidia(c, chat, nome, String(b.legenda || ""), { mime: "video/mp4", nome, data: fs.readFileSync(arq).toString("base64") });
+    return r.ok ? send(res, 200, { ok: true, via: r.via, mb: Math.round(fs.statSync(arq).size / 1048576 * 10) / 10 }) : send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });
+  } catch (e) {
+    send(res, 500, { error: { code: "video", message: "Não consegui mandar o vídeo: " + String(e.message || e).slice(0, 200) } });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 async function limpaVelhos(db) {
   const tudo = await db.hgetall("midia");
   for (const [id, raw] of Object.entries(tudo)) { try { if (Date.now() - JSON.parse(raw).em > VALE) await db.hdel("midia", id); } catch (_) { await db.hdel("midia", id); } }
@@ -89,6 +141,7 @@ async function blobToken(req, res) {
 
 module.exports = async (req, res) => {
   if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "blob") return blobToken(req, res);
+  if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "parte") { if (!(await requireAuth(req, res))) return; try { return await parte(req, res, new URL(req.url, "http://x").searchParams); } catch (e) { return send(res, 500, { error: { code: "parte", message: String(e.message || e).slice(0, 200) } }); } }
   const db = store();
   if (!db) return send(res, 500, { error: { code: "no_db", message: "Banco não configurado" } });
   if (req.method === "GET" && new URL(req.url, "http://x").searchParams.get("op") === "ffmpeg") {
@@ -116,6 +169,7 @@ module.exports = async (req, res) => {
   const b = await readBody(req).catch(() => ({}));
   // legenda da foto/vídeo com o nome de quem está logado
   if (b.legenda) { const nm = await require("./_lib").nomeAssinatura(req).catch(() => null); b.legenda = require("./_lib").assina(nm, b.legenda); }
+  if (b.tipo === "VIDEO" && b.up) return videoPartes(req, res, b, db);
   // vídeo/áudio JÁ GRAVADO (biblioteca 🎬/🎤, link do Blob) pelo WhatsApp próprio da DIANA (WAHA): manda pelo link
   if ((b.tipo === "VIDEO" || (b.tipo === "AUDIO" && b.url)) && String(b.conv || "").startsWith("w:")) {
     const chat = String(b.conv).slice(2); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });

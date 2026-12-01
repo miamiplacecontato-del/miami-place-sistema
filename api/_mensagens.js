@@ -58,8 +58,37 @@ async function wahaCfg(db) {
   const cfg = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
   return { url: String(cfg.url || "https://waha-production-bfb4e79b.up.railway.app").trim().replace(/\/$/, ""), key: String(cfg.key || process.env.WAHA_API_KEY || "miami2026xyz "), sessao: String(cfg.sessao || "default") };
 }
+// ARQUIVO DE UMA MENSAGEM DIRETO DO WAHA (01/12/2026): o Vercel Blob foi suspenso em 28/11 (limite do plano grátis) e todos os
+// links antigos deram 403. Agora o app pede /api/dc?op=wamidia&id=<mensagem> e o servidor busca o arquivo no WAHA, que guarda tudo.
+// 1º tenta o nome previsível (<id curto>.<ext>); se não existir, pede a mensagem com downloadMedia=true (o WAHA baixa na hora).
+const MIDIA_EXT = { "audio/ogg": "oga", "image/jpeg": "jpeg", "video/mp4": "mp4", "image/webp": "webp", "image/png": "png", "application/pdf": "pdf", "audio/mpeg": "mp3", "audio/mp4": "m4a" };
+async function arquivo(id, range) {
+  const db = store(), w = await wahaCfg(db), H = { "X-Api-Key": w.key.trim() };
+  let caminho = db ? await db.hget("wa:arq", id).catch(() => null) : null;
+  if (!caminho) {
+    const k = await conecta(); let r; try { r = (await k.query("select chat, midia_tipo from public.wa_mensagens where id=$1", [id])).rows[0]; } finally { await k.end().catch(() => {}); }
+    if (!r) return null;
+    const curto = String(id).split("_").pop().replace(/[^\w-]/g, ""), ext = MIDIA_EXT[String(r.midia_tipo || "").split(";")[0].trim()];
+    if (ext) { const t = await fetch(`${w.url}/api/files/${encodeURIComponent(w.sessao)}/${curto}.${ext}`, { method: "HEAD", headers: H }).catch(() => null); if (t && t.ok) caminho = `/api/files/${encodeURIComponent(w.sessao)}/${curto}.${ext}`; }
+    if (!caminho) {
+      const m = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/chats/${encodeURIComponent(r.chat)}/messages/${encodeURIComponent(id)}?downloadMedia=true`, { headers: H }).then(x => x.ok ? x.json() : null).catch(() => null);
+      const u = m && m.media && m.media.url; if (!u) return null; caminho = String(u).replace(/^https?:\/\/[^/]+/, "");
+    }
+    if (db) await db.hset("wa:arq", id, caminho).catch(() => {});
+  }
+  const h = { ...H }; if (range) h.Range = range;
+  const x = await fetch(w.url + caminho, { headers: h });
+  if (!x.ok) { if (db) await db.hdel("wa:arq", id).catch(() => {}); return null; }
+  return x;
+}
+// endereço que o app usa para mostrar a mídia de uma mensagem (nunca mais o link do Blob, que está bloqueado)
+const TEM_ARQ = /^(audio|imagem|video|figurinha|arquivo)$/;
+const anexoUrl = (id, tipo) => TEM_ARQ.test(String(tipo || "")) ? "/api/dc?op=wamidia&id=" + encodeURIComponent(id) : null;
+
 // baixa o arquivo do WAHA (o endereço pode vir com localhost: troca pelo endereço do Railway) e guarda no Blob
 async function copiaMidia(p, chat, db) {
+  // desligado desde 01/12/2026: o Blob está suspenso; a mídia é lida do WAHA na hora (arquivo/anexoUrl acima)
+  if (!process.env.BLOB_COPIA_MIDIA) return null;
   const u = p.media && p.media.url; if (!u || !process.env.BLOB_READ_WRITE_TOKEN) return null;
   const cfg = await wahaCfg(db), caminho = String(u).replace(/^https?:\/\/[^/]+/, ""), r = await fetch(cfg.url + caminho, { headers: { "X-Api-Key": cfg.key } });
   if (!r.ok) return null; const buf = Buffer.from(await r.arrayBuffer()); if (!buf.length || buf.length > 40 * 1024 * 1024) return null;
@@ -102,4 +131,4 @@ async function ler(o) {
   } finally { await k.end().catch(() => {}); }
 }
 
-module.exports = { salvar, ler, telDe, tipoDe, conecta };
+module.exports = { salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };
