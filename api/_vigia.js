@@ -64,4 +64,4 @@ async function tick(db, agora = Date.now()) {
   return { reiniciou: true, minSemAviso: min, atrasoS: atraso, status, avisados: n };
 }
 
-module.exports = { tick, horaBR };
+module.exports = { tick, horaBR, avisaGerente };

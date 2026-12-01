@@ -704,6 +704,7 @@ module.exports = async (req, res) => {
           (async () => { try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),
           (async () => { try { if (await vez("tendencias", 600000)) R.tendencias = await require("./_tendencias").tick(db); } catch (e) { R.tendencias = { erro: e.message }; } })(),
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("mya", 600000)) R.mya = await require("./_mya").tick(db); } catch (e) { R.mya = { erro: e.message }; } })(),
           (async () => { try { if (await vez("qualidade", 110000)) { const r = await qualidade(db, "mes", temMeta, { max: 10, maxMs: 40000 }); R.qualidade = { lidas: r.feitosAgora, faltam: r.pendentes }; } } catch (e) { R.qualidade = { erro: e.message }; } })()
         ]);
         await db.hset("relogio", "ultimo", JSON.stringify({ em: Date.now(), R })).catch(() => {});
@@ -823,6 +824,8 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ana_fav") { const H = (await db.hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
+    // MyA: avaliação dos vendedores (dia/semana/mês). GET lê o guardado (ou só os números); gerar=1 refaz com o texto da IA (só gerência)
+    if (q.get("op") === "mya") { const o = { tipo: q.get("tipo"), dia: q.get("dia") }; if (q.get("gerar") === "1") { if (await require("./_lib").soDono(req, res)) return; return send(res, 200, await require("./_mya").gerar(db, o)); } return send(res, 200, await require("./_mya").ler(db, o)); }
     if (q.get("op") === "tend_semana") return send(res, 200, await require("./_tendencias").semanaLer(db));
     if (q.get("op") === "tend") return send(res, 200, await require("./_tendencias").lista(db, { ord: q.get("ord"), q: q.get("q"), tag: q.get("tag"), salvos: q.get("salvos"), pais: q.get("pais"), pessoa: q.get("pessoa") }));
     if (q.get("op") === "procurados") return send(res, 200, await require("./_analise").procurados(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));

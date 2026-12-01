@@ -1,0 +1,114 @@
+"use strict";
+// MyA — INTELIGÊNCIA COMERCIAL DA MIAMI PLACE (01/12/2026, pedido do Paulo).
+// Avalia o PROCESSO de cada vendedor (não só se vendeu) com as 8 notas que a análise de cada conversa grava em
+// public.conv_analise.dados.mya (0–10, ou -1 = não se aplica). Pesos do documento do Paulo → IEC (Índice de Execução Comercial, 0–100).
+// Números = contas aqui (nada inventado). Texto (diagnóstico, melhores/piores, plano Corrigir/Aproveitar/Treinar) = Gemini,
+// escrito só a partir desses números e das evidências. Guardado no Redis em mya:rel (por período) para abrir na hora.
+const A = require("./_analise");
+const PESOS = { apresentacao: 10, agilidade: 10, sondagem: 15, qualidade: 10, valor: 15, objecoes: 15, followup: 10, fechamento: 15 };
+const NOME = { apresentacao: "Apresentação", agilidade: "Agilidade", sondagem: "Sondagem", qualidade: "Qualidade", valor: "Geração de valor", objecoes: "Objeções", followup: "Follow-up", fechamento: "Fechamento" };
+const PERDA = { demora: "Demora no atendimento", falta_sondagem: "Falta de sondagem", falta_valor: "Falta de geração de valor", objecao_mal_trabalhada: "Objeção mal trabalhada", preco: "Preço", sem_estoque: "Sem estoque", falta_followup: "Falta de follow-up", falta_fechamento: "Não tentou fechar", cliente_desistiu: "Cliente desistiu", comprou_outro_lugar: "Comprou em outro lugar", falta_informacao: "Falta de informação", desconhecido: "Motivo desconhecido" };
+const FAIXA = n => n == null ? "—" : n >= 90 ? "Excelente" : n >= 80 ? "Muito bom" : n >= 70 ? "Bom" : n >= 60 ? "Regular" : n >= 40 ? "Abaixo do esperado" : "Crítico";
+
+const hojeBR = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const menos = (d, n) => new Date(Date.parse(d + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
+function iec(m) { let s = 0, p = 0, n = 0; for (const [k, w] of Object.entries(PESOS)) { const v = m ? +m[k] : NaN; if (Number.isFinite(v) && v >= 0) { s += Math.min(10, v) * w; p += w; n++; } } return p ? { nota: Math.round(s / p * 10), n } : null; }
+const media = L => { const x = L.filter(v => v != null && Number.isFinite(v)); return x.length ? Math.round(x.reduce((s, v) => s + v, 0) / x.length * 10) / 10 : null; };
+const mediana = L => { const x = L.filter(v => v != null).sort((a, b) => a - b); return x.length ? x[Math.floor(x.length / 2)] : null; };
+const primeiro = s => String(s || "").trim().split(/\s+/)[0] || "Cliente";
+
+// período: dia (YYYY-MM-DD) ou semana (7 dias terminando no dia) ou mês (do dia 1 até o dia)
+function periodo(o = {}) {
+  const fim = /^\d{4}-\d\d-\d\d$/.test(String(o.dia || "")) ? o.dia : hojeBR(), tipo = ["semana", "mes"].includes(o.tipo) ? o.tipo : "dia";
+  const ini = tipo === "semana" ? menos(fim, 6) : tipo === "mes" ? fim.slice(0, 8) + "01" : fim;
+  return { tipo, de: ini, ate: fim };
+}
+
+async function numeros(o = {}) {
+  const P = periodo(o), ini = new Date(P.de + "T00:00:00-03:00").toISOString(), fim = new Date(P.ate + "T23:59:59.999-03:00").toISOString();
+  const k = await A._int.pg(); let rows;
+  try { rows = (await k.query("select conv_id, tel, nome, atendente, ultima_msg, n_msgs, t_resp, dados from public.conv_analise where ultima_msg >= $1 and ultima_msg <= $2 order by ultima_msg desc limit 3000", [ini, fim])).rows; }
+  finally { await k.end().catch(() => {}); }
+  const V = await A._int.vendasDe(rows.map(r => r.tel).filter(Boolean), P.de, P.ate).catch(() => ({}));
+  const C = rows.map(r => { const d = r.dados || {}, comp = V[String(r.tel || "").slice(-8)] || [], m = d.mya || null, x = iec(m);
+    return { id: r.conv_id, cliente: primeiro(d.nome_cliente || r.nome), vend: r.atendente || "Sem vendedor", ultima: r.ultima_msg, msgs: r.n_msgs || 0, tResp: r.t_resp, mya: m, iec: x && x.nota, nCrit: x ? x.n : 0,
+      comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0), resultado: comp.length ? "comprou" : d.resultado || "", fase: d.fase || "", lead: d.lead || "", perda: d.motivo_perda || "", produto: d.iphone_procurado || d.produto || "",
+      resumo: d.resumo || "", proximo: d.proximo_passo || "", risco: d.risco_perda || "", objecao: d.objecao_principal || "", erros: (d.erros || []).map(e => e.tipo || e).slice(0, 4), add: d.venda_adicional || "", vazio: !!d.vazio };
+  }).filter(c => !c.vazio && c.resultado !== "nao_era_venda" && c.fase !== "nao_era_venda");
+  const aberta = c => !c.comprou && ["atendimento", "orcamento", "negociacao", "visita", "compra_futura"].includes(c.fase);
+  const perdida = c => !c.comprou && (c.fase === "perdido" || (c.perda && c.perda !== "nao_perdeu" && c.fase !== "compra_futura"));
+  const conta = (L, f) => { const o = {}; L.forEach(c => { const v = f(c); if (v) o[v] = (o[v] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const G = {}; C.forEach(c => (G[c.vend] = G[c.vend] || []).push(c));
+  const vendedores = Object.entries(G).map(([nome, L]) => {
+    const av = L.filter(c => c.iec != null), crit = {}; for (const k of Object.keys(PESOS)) crit[k] = media(av.map(c => c.mya && +c.mya[k] >= 0 ? +c.mya[k] * 10 : null));
+    const n = media(av.map(c => c.iec));
+    return { nome, conversas: L.length, avaliadas: av.length, iec: n == null ? null : Math.round(n), faixa: FAIXA(n == null ? null : Math.round(n)), criterios: crit, tResp: mediana(L.map(c => c.tResp)),
+      vendas: L.filter(c => c.comprou).length, fat: L.reduce((s, c) => s + c.fat, 0), abertas: L.filter(aberta).length, perdidas: L.filter(perdida).length,
+      leads: Object.fromEntries(conta(L, c => c.lead)), perdas: conta(L.filter(perdida), c => PERDA[c.perda] || null).slice(0, 4), addOport: L.filter(c => c.add).length,
+      forte: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => NOME[k]), fraco: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([k]) => NOME[k]) };
+  }).sort((a, b) => (b.iec || 0) - (a.iec || 0));
+  const av = C.filter(c => c.iec != null && c.msgs >= 4);
+  const melhores = av.slice().sort((a, b) => b.iec - a.iec).slice(0, 3), piores = av.slice().sort((a, b) => a.iec - b.iec).filter(c => c.iec < 70).slice(0, 3);
+  const RISCO = { alto: 0, medio: 1, baixo: 2 }, LEAD = { quente: 0, morno: 1, frio: 2, nao_qualificado: 3 };
+  const acao = C.filter(c => aberta(c) && ["quente", "morno"].includes(c.lead)).sort((a, b) => (LEAD[a.lead] - LEAD[b.lead]) || ((RISCO[a.risco] ?? 3) - (RISCO[b.risco] ?? 3))).slice(0, 12)
+    .map(c => ({ id: c.id, vend: c.vend, cliente: c.cliente, produto: c.produto, lead: c.lead, risco: c.risco, ultima: c.ultima, acao: c.proximo, prioridade: c.lead === "quente" || c.risco === "alto" ? "alta" : "média" }));
+  const orc = c => c.comprou || ["orcamento", "negociacao", "visita", "compra_futura", "comprou", "pos_venda"].includes(c.fase);
+  // GAC — Gestão de Alta Conversão (reunião 28/11): oportunidade recebida → orçamento enviado → venda (taxa) → retorno pendente → motivos de perda
+  const gac = { oportunidades: C.length, orcamentos: C.filter(orc).length, vendas: C.filter(c => c.comprou).length, retornoPendente: C.filter(c => aberta(c) && orc(c)).length };
+  gac.taxa = gac.orcamentos ? Math.round(gac.vendas / gac.orcamentos * 1000) / 10 : null;
+  const tot = { gac, conversas: C.length, avaliadas: C.filter(c => c.iec != null).length, quentes: C.filter(c => c.lead === "quente").length, mornos: C.filter(c => c.lead === "morno").length, frios: C.filter(c => c.lead === "frio").length,
+    vendas: C.filter(c => c.comprou).length, fat: C.reduce((s, c) => s + c.fat, 0), abertas: C.filter(aberta).length, perdidas: C.filter(perdida).length, iec: (x => x == null ? null : Math.round(x))(media(C.map(c => c.iec))),
+    criterios: Object.fromEntries(Object.keys(PESOS).map(k => [k, media(C.map(c => c.mya && +c.mya[k] >= 0 ? +c.mya[k] * 10 : null))])), perdas: conta(C.filter(perdida), c => PERDA[c.perda] || null).slice(0, 5),
+    addOport: conta(C, c => c.add ? c.add.split(/[,.;]| e /)[0].trim().toLowerCase().slice(0, 30) : null).slice(0, 5) };
+  const ex = c => ({ id: c.id, vend: c.vend, cliente: c.cliente, produto: c.produto, iec: c.iec, notas: c.mya, resumo: c.resumo, resultado: c.resultado, erros: c.erros });
+  return { periodo: P, pesos: PESOS, nomes: NOME, tot, vendedores, melhores: melhores.map(ex), piores: piores.map(ex), acao };
+}
+
+// texto da MyA (Gemini): recebe só números e evidências, sem telefone; devolve JSON com o relatório pronto
+const SCH = { type: "object", required: ["resumo", "por_vendedor", "melhores", "piores", "corrigir_hoje", "aproveitar_hoje", "treinar_hoje", "padroes"], properties: {
+  resumo: { type: "string" },
+  por_vendedor: { type: "array", items: { type: "object", required: ["nome", "diagnostico", "evidencia", "impacto", "correcao", "treino", "meta"], properties: { nome: { type: "string" }, diagnostico: { type: "string" }, evidencia: { type: "string" }, impacto: { type: "string" }, correcao: { type: "string" }, treino: { type: "string" }, meta: { type: "string" } } } },
+  melhores: { type: "array", items: { type: "object", required: ["id", "porque", "replicar"], properties: { id: { type: "string" }, porque: { type: "string" }, replicar: { type: "string" } } } },
+  piores: { type: "array", items: { type: "object", required: ["id", "erro", "impacto", "como_devia"], properties: { id: { type: "string" }, erro: { type: "string" }, impacto: { type: "string" }, como_devia: { type: "string" } } } },
+  corrigir_hoje: { type: "array", items: { type: "string" } }, aproveitar_hoje: { type: "array", items: { type: "string" } }, treinar_hoje: { type: "array", items: { type: "string" } }, padroes: { type: "array", items: { type: "string" } } } };
+const SIS = `Você é a MyA, supervisora comercial analítica da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). Você avalia o PROCESSO comercial dos vendedores, não só o resultado.
+Regras: use SÓ os números e evidências recebidos; nunca invente vendas, valores, horários ou fatos. Diferencie fato de hipótese ("provável"). Não compare vendedores sem considerar volume (conversas avaliadas). Não confunda lead frio com atendimento ruim, simpatia com competência, desconto com negociação, faturamento com qualidade. Não faça avaliação psicológica: só comportamento comercial observável. Toda crítica vem com a correção prática. A loja atende e FECHA pelo WhatsApp com sinal no Pix (convidar para a loja é último recurso) — não recomende "trazer o cliente para a loja" como solução padrão. Nunca recomende mandar tabela de preços. Não exponha telefone nem sobrenome de cliente.
+Escreva em português do Brasil, frases curtas, direto ao ponto, para o dono ler no celular.
+por_vendedor: um item para cada vendedor com pelo menos 1 conversa avaliada, no modelo DIAGNÓSTICO (o que faz bem e o que falta, pelas notas), EVIDÊNCIA (o fato/número), IMPACTO, CORREÇÃO (o que fazer na próxima conversa), TREINO (exercício concreto de 10 min) e META (qual nota subir e para quanto).
+melhores/piores: use os ids recebidos; diga o que replicar / qual foi o erro, o impacto e como devia ter sido (com um exemplo de frase curta de WhatsApp).
+corrigir_hoje / aproveitar_hoje / treinar_hoje: 2 a 4 itens cada, executáveis, com o responsável quando houver (ex.: "Lívia: retomar Ana (17 Pro Max, lead quente) oferecendo separar com sinal").
+padroes: erros que se repetem em mais de um vendedor (vazio se não houver).`;
+async function texto(N) {
+  if (!N.tot.avaliadas) return null;
+  const corpo = { systemInstruction: { parts: [{ text: SIS }] }, contents: [{ role: "user", parts: [{ text: "PERÍODO: " + JSON.stringify(N.periodo) + "\nPESOS (IEC 0-100): " + JSON.stringify(N.pesos) + "\nTOTAIS: " + JSON.stringify(N.tot) + "\nVENDEDORES: " + JSON.stringify(N.vendedores) + "\nMELHORES ATENDIMENTOS: " + JSON.stringify(N.melhores) + "\nATENDIMENTOS QUE PRECISAM MELHORAR: " + JSON.stringify(N.piores) + "\nOPORTUNIDADES QUE PRECISAM DE AÇÃO: " + JSON.stringify(N.acao) }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: SCH, temperature: 0.3 } };
+  const j = await A._int.gemini(A._int.GEM_ANALISE, corpo);
+  return JSON.parse(A._int.gemTexto(j));
+}
+
+// gera (números + texto) e guarda; ler() devolve o guardado
+const chave = P => P.tipo + ":" + P.ate;
+async function gerar(db, o = {}) {
+  const N = await numeros(o); let T = null, erroTexto = "";
+  try { T = await texto(N); } catch (e) { erroTexto = String(e.message || e).slice(0, 200); }
+  const R = { ...N, texto: T, erroTexto, em: new Date().toISOString() };
+  if (db) { await db.hset("mya:rel", chave(N.periodo), JSON.stringify(R)).catch(() => {}); }
+  return R;
+}
+async function ler(db, o = {}) {
+  const P = periodo(o), raw = db ? await db.hget("mya:rel", chave(P)).catch(() => null) : null;
+  return raw ? JSON.parse(raw) : { ...(await numeros(o)), texto: null, guardado: false };
+}
+// relógio: às 22h gera o relatório do dia; no domingo também o da semana; no último dia do mês o do mês
+async function tick(db) {
+  const agora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" })), h = agora.getHours(), dia = hojeBR();
+  if (h < 22 || !db) return { fora: true };
+  if (await db.hget("mya:feito", dia)) return { ja: true };
+  await db.hset("mya:feito", dia, "1");
+  const r = await gerar(db, { tipo: "dia", dia }), out = { dia: !!r.texto };
+  if (agora.getDay() === 0) out.semana = !!(await gerar(db, { tipo: "semana", dia })).texto;
+  if (+menos(dia, -1).slice(8, 10) === 1) out.mes = !!(await gerar(db, { tipo: "mes", dia })).texto;
+  try { const { avisaGerente } = require("./_vigia"); if (typeof avisaGerente === "function") await avisaGerente(db, "📊 MyA: avaliação do dia pronta", `IEC da equipe ${r.tot.iec ?? "—"} · ${r.tot.vendas} venda(s) · ${r.acao.length} oportunidade(s) para agir amanhã. Abra DIANA › Avaliação MyA.`); } catch (_) {}
+  return out;
+}
+module.exports = { numeros, gerar, ler, tick, iec, PESOS, NOME };

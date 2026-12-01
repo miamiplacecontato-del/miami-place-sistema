@@ -10,8 +10,8 @@ const DIANA_MODS=[
 ];
 function dianaChip(s){const c=s==="Ativo"?"#16803C":s==="Parcial"?"#b07d1a":"#5b3fa6";return `<span style="font-size:.62rem;font-weight:800;letter-spacing:.05em;padding:3px 9px;border-radius:99px;background:${c};color:#fff">${s.toUpperCase()}</span>`}
 // grupos do menu: cada tela de um grupo mostra as abas do grupo no topo
-const DGRUPO={tendencias:"instagram",negocios:"analise",crmfunil:"analise",crmequipe:"analise",followup:"analise",atendimento:"analise",recupera:"fluxos",funis:"fluxos"};
-const DABAS={analise:[["analise","📊 Painel"],["atendimento","💬 Conversas"],["crmfunil","📋 CRM"],["followup","🔁 Follow-up"],["crmequipe","👥 Equipe"]],instagram:[["instagram","📸 Instagram"],["tendencias","🔥 Tendências"]],fluxos:[["fluxos","⚡ Fluxos"],["recupera","↩ Recuperar vendas"],["funis","🧩 Modelos prontos"]]};
+const DGRUPO={mya:"analise",tendencias:"instagram",negocios:"analise",crmfunil:"analise",crmequipe:"analise",followup:"analise",atendimento:"analise",recupera:"fluxos",funis:"fluxos"};
+const DABAS={analise:[["analise","📊 Painel"],["atendimento","💬 Conversas"],["crmfunil","📋 CRM"],["followup","🔁 Follow-up"],["crmequipe","👥 Equipe"],["mya","🧠 Avaliação MyA"]],instagram:[["instagram","📸 Instagram"],["tendencias","🔥 Tendências"]],fluxos:[["fluxos","⚡ Fluxos"],["recupera","↩ Recuperar vendas"],["funis","🧩 Modelos prontos"]]};
 function dAbasGrupo(active,extra){const g=DGRUPO[active]||active,L=DABAS[g];if(!L)return extra?`<div data-noprint style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px">${extra}</div>`:"";if(g==="fluxos"&&(S.dianaAutoId||!["fluxos","recupera","funis"].includes(S.dianaSub||"")))return"";
  return`<div data-noprint class="dabasg" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px">${L.map(([k,n])=>{const on=k===active;return`<div role="button" tabindex="0" data-ddnav="${k}" style="border:1px solid ${on?"#E5B94F":"#303034"};background:${on?"#2a2410":"#202024"};color:${on?"#FFD978":"#D4D4D8"};border-radius:10px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:.82rem">${n}</div>`}).join("")}${extra?`<span style="width:1px;height:22px;background:#303034;margin:0 6px"></span>${extra}`:""}</div>`}
 function dianaWrap(inner){let active="fluxos";if(S.dianaSub==="conexoes")active="integracoes";return dianaShell(active,inner);}
@@ -577,6 +577,7 @@ function mpDiana(){
  if(sub==="followup")return dianaFollow();
  if(sub==="relatorios")return dianaRelatorios();
  if(sub==="analise")return dianaAnalise();
+ if(sub==="mya")return dianaMya();
  if(sub==="recupera")return dianaRecupera();
  if(sub==="negocios")return dianaNegocios();
  if(sub==="instagram")return dianaInstagram();
