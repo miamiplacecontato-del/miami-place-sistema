@@ -5,6 +5,7 @@
 // Números = contas aqui (nada inventado). Texto (diagnóstico, melhores/piores, plano Corrigir/Aproveitar/Treinar) = Gemini,
 // escrito só a partir desses números e das evidências. Guardado no Redis em mya:rel (por período) para abrir na hora.
 const A = require("./_analise");
+const GERENTES = ["Paulo"];
 const PESOS = { apresentacao: 10, agilidade: 10, sondagem: 15, qualidade: 10, valor: 15, objecoes: 15, followup: 10, fechamento: 15 };
 const NOME = { apresentacao: "Apresentação", agilidade: "Agilidade", sondagem: "Sondagem", qualidade: "Qualidade", valor: "Geração de valor", objecoes: "Objeções", followup: "Follow-up", fechamento: "Fechamento" };
 const PERDA = { demora: "Demora no atendimento", falta_sondagem: "Falta de sondagem", falta_valor: "Falta de geração de valor", objecao_mal_trabalhada: "Objeção mal trabalhada", preco: "Preço", sem_estoque: "Sem estoque", falta_followup: "Falta de follow-up", falta_fechamento: "Não tentou fechar", cliente_desistiu: "Cliente desistiu", comprou_outro_lugar: "Comprou em outro lugar", falta_informacao: "Falta de informação", desconhecido: "Motivo desconhecido" };
@@ -34,7 +35,7 @@ async function numeros(o = {}) {
     return { id: r.conv_id, cliente: primeiro(d.nome_cliente || r.nome), vend: r.atendente || "Sem vendedor", ultima: r.ultima_msg, msgs: r.n_msgs || 0, tResp: r.t_resp, mya: m, iec: x && x.nota, nCrit: x ? x.n : 0,
       comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0), resultado: comp.length ? "comprou" : d.resultado || "", fase: d.fase || "", lead: d.lead || "", perda: d.motivo_perda || "", produto: d.iphone_procurado || d.produto || "",
       resumo: d.resumo || "", proximo: d.proximo_passo || "", risco: d.risco_perda || "", objecao: d.objecao_principal || "", erros: (d.erros || []).map(e => e.tipo || e).slice(0, 4), add: d.venda_adicional || "", vazio: !!d.vazio };
-  }).filter(c => !c.vazio && c.resultado !== "nao_era_venda" && c.fase !== "nao_era_venda");
+  }).filter(c => !c.vazio && c.resultado !== "nao_era_venda" && c.fase !== "nao_era_venda" && !GERENTES.includes(c.vend)); // Paulo é o gerente, não vendedor (pedido dele 01/12): fora da avaliação
   const aberta = c => !c.comprou && ["atendimento", "orcamento", "negociacao", "visita", "compra_futura"].includes(c.fase);
   const perdida = c => !c.comprou && (c.fase === "perdido" || (c.perda && c.perda !== "nao_perdeu" && c.fase !== "compra_futura"));
   const conta = (L, f) => { const o = {}; L.forEach(c => { const v = f(c); if (v) o[v] = (o[v] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
@@ -50,7 +51,9 @@ async function numeros(o = {}) {
       forte: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => NOME[k]), fraco: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([k]) => NOME[k]) };
   }).sort((a, b) => (b.iec || 0) - (a.iec || 0));
   const av = C.filter(c => c.iec != null && c.msgs >= 4);
-  const melhores = av.slice().sort((a, b) => b.iec - a.iec).slice(0, 3), piores = av.slice().sort((a, b) => a.iec - b.iec).filter(c => c.iec < 70).slice(0, 3);
+  // melhores: os 3 melhores da loja + o melhor de cada vendedor (para cada um ter o que ser elogiado)
+  const ord = av.slice().sort((a, b) => b.iec - a.iec), melhores = [...ord.slice(0, 3)]; for (const c of ord) if (melhores.length < 9 && c.iec >= 75 && !melhores.some(x => x.vend === c.vend)) melhores.push(c);
+  const _p0 = 0, piores = av.slice().sort((a, b) => a.iec - b.iec).filter(c => c.iec < 70).slice(0, 3);
   const RISCO = { alto: 0, medio: 1, baixo: 2 }, LEAD = { quente: 0, morno: 1, frio: 2, nao_qualificado: 3 };
   const acao = C.filter(c => aberta(c) && ["quente", "morno"].includes(c.lead)).sort((a, b) => (LEAD[a.lead] - LEAD[b.lead]) || ((RISCO[a.risco] ?? 3) - (RISCO[b.risco] ?? 3))).slice(0, 12)
     .map(c => ({ id: c.id, vend: c.vend, cliente: c.cliente, produto: c.produto, lead: c.lead, risco: c.risco, ultima: c.ultima, acao: c.proximo, prioridade: c.lead === "quente" || c.risco === "alto" ? "alta" : "média" }));
@@ -68,14 +71,14 @@ async function numeros(o = {}) {
 // texto da MyA (Gemini): recebe só números e evidências, sem telefone; devolve JSON com o relatório pronto
 const SCH = { type: "object", required: ["resumo", "por_vendedor", "melhores", "piores", "corrigir_hoje", "aproveitar_hoje", "treinar_hoje", "padroes"], properties: {
   resumo: { type: "string" },
-  por_vendedor: { type: "array", items: { type: "object", required: ["nome", "diagnostico", "evidencia", "impacto", "correcao", "treino", "meta"], properties: { nome: { type: "string" }, diagnostico: { type: "string" }, evidencia: { type: "string" }, impacto: { type: "string" }, correcao: { type: "string" }, treino: { type: "string" }, meta: { type: "string" } } } },
+  por_vendedor: { type: "array", items: { type: "object", required: ["nome", "elogio", "diagnostico", "evidencia", "impacto", "correcao", "treino", "meta"], properties: { nome: { type: "string" }, elogio: { type: "string" }, diagnostico: { type: "string" }, evidencia: { type: "string" }, impacto: { type: "string" }, correcao: { type: "string" }, treino: { type: "string" }, meta: { type: "string" } } } },
   melhores: { type: "array", items: { type: "object", required: ["id", "porque", "replicar"], properties: { id: { type: "string" }, porque: { type: "string" }, replicar: { type: "string" } } } },
   piores: { type: "array", items: { type: "object", required: ["id", "erro", "impacto", "como_devia"], properties: { id: { type: "string" }, erro: { type: "string" }, impacto: { type: "string" }, como_devia: { type: "string" } } } },
   corrigir_hoje: { type: "array", items: { type: "string" } }, aproveitar_hoje: { type: "array", items: { type: "string" } }, treinar_hoje: { type: "array", items: { type: "string" } }, padroes: { type: "array", items: { type: "string" } } } };
 const SIS = `Você é a MyA, supervisora comercial analítica da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). Você avalia o PROCESSO comercial dos vendedores, não só o resultado.
 Regras: use SÓ os números e evidências recebidos; nunca invente vendas, valores, horários ou fatos. Diferencie fato de hipótese ("provável"). Não compare vendedores sem considerar volume (conversas avaliadas). Não confunda lead frio com atendimento ruim, simpatia com competência, desconto com negociação, faturamento com qualidade. Não faça avaliação psicológica: só comportamento comercial observável. Toda crítica vem com a correção prática. A loja atende e FECHA pelo WhatsApp com sinal no Pix (convidar para a loja é último recurso) — não recomende "trazer o cliente para a loja" como solução padrão. Nunca recomende mandar tabela de preços. Não exponha telefone nem sobrenome de cliente.
 Escreva em português do Brasil, frases curtas, direto ao ponto, para o dono ler no celular.
-por_vendedor: um item para cada vendedor com pelo menos 1 conversa avaliada, no modelo DIAGNÓSTICO (o que faz bem e o que falta, pelas notas), EVIDÊNCIA (o fato/número), IMPACTO, CORREÇÃO (o que fazer na próxima conversa), TREINO (exercício concreto de 10 min) e META (qual nota subir e para quanto).
+por_vendedor: um item para cada vendedor com pelo menos 1 conversa avaliada. ELOGIO: o que ele fez de BOM no período, específico e verdadeiro (critério com nota alta, atendimento destacado com o primeiro nome do cliente e o que ele fez, venda fechada), em 1 a 3 frases que o dono possa ler em voz alta para elogiar na frente da equipe; se não houver nada de bom de verdade, diga o esforço observável sem inventar. Depois, no modelo DIAGNÓSTICO (o que faz bem e o que falta, pelas notas), EVIDÊNCIA (o fato/número), IMPACTO, CORREÇÃO (o que fazer na próxima conversa), TREINO (exercício concreto de 10 min) e META (qual nota subir e para quanto).
 melhores/piores: use os ids recebidos; diga o que replicar / qual foi o erro, o impacto e como devia ter sido (com um exemplo de frase curta de WhatsApp).
 corrigir_hoje / aproveitar_hoje / treinar_hoje: 2 a 4 itens cada, executáveis, com o responsável quando houver (ex.: "Lívia: retomar Ana (17 Pro Max, lead quente) oferecendo separar com sinal").
 padroes: erros que se repetem em mais de um vendedor (vazio se não houver).`;

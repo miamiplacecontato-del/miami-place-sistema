@@ -6051,7 +6051,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||t.dat
 // 1ª página: a equipe (onde a equipe precisa melhorar). Depois uma página por vendedor, Gabriel, Luiz e Lívia primeiro:
 // meta do mês (mesma conta da Comissão Justa), meta de conversão, GAC do dia, as 8 notas da sondagem comercial, onde melhorar,
 // clientes para retornar hoje e a rotina do caderno (DIÁRIO) para marcar à mão. Servidor: GET /api/ads?op=myafolha&dia=.
-const MYA_PRIO=["GABRIEL","LUIZ","LIVIA"],MYA_FORA=["SEM","MIAMI","LOJA","NEILTON"];
+const MYA_PRIO=["GABRIEL","LUIZ","LIVIA"],MYA_FORA=["SEM","MIAMI","LOJA","NEILTON","PAULO"] /* Paulo (dono) não entra na folha — pedido dele 01/12 */;
 const myaChave=n=>String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().trim().split(/\s+/)[0]||"";
 const myaNomeBonito={GABRIEL:"Gabriel",LUIZ:"Luiz",LIVIA:"Lívia",PAULO:"Paulo"};
 function myaMetaConv(){try{const v=+localStorage.getItem("myaMetaConv");return v>0&&v<=100?v:20}catch(_){return 20}}
@@ -6063,6 +6063,7 @@ const MYA_DICA={apresentacao:"Na 1ª mensagem: cumprimente pelo nome, diga seu n
  objecoes:"Descubra o que pesa (preço, prazo, confiança), responda e ofereça saída: troca, parcelamento ou outro modelo.",
  followup:"Todo orçamento sem resposta recebe retorno no mesmo dia e no dia seguinte, sempre com um motivo novo.",
  fechamento:"Peça o fechamento: sinal no Pix para separar o aparelho no nome do cliente. Loja só em último caso."};
+const MYA_ELOGIO={apresentacao:"Abre bem a conversa: nome, simpatia e confiança logo no início.",agilidade:"Responde rápido, o cliente não fica esperando.",sondagem:"Faz as perguntas certas antes do preço e entende o que o cliente quer.",qualidade:"Mensagens claras, com foto e vídeo real e atenção ao cliente.",valor:"Mostra o valor (garantia, bateria, procedência) antes de falar o preço.",objecoes:"Contorna as objeções com calma e oferece alternativa.",followup:"Retorna os clientes no tempo certo, sem deixar esfriar.",fechamento:"Pede o fechamento e conduz para o sinal no Pix."};
 const MYA_ROTINA=[["EAP","porta, cada um na sua função"],["L.D","limpeza e organização"],["Boa tarde em pé","daily com todos: GAC e objetivo = vendas"],["EAP Marketing","10h bom dia · 11h aparelho · 12h enquete"],["Sondagem","qualificar cada lead (qual iPhone/faixa · quando compra)"],["Planilha UP","preencher"],["Avaliação Google","pedir para cada cliente atendido"],["Stories / Status","postar"],["Manutenção","acompanhar as OS"],["Zerar o WhatsApp","ninguém sem resposta"],["Follow-up","retornar os orçamentos pendentes"],["PA","plano de ação do dia seguinte"]];
 const myaOntem=()=>new Date(Date.parse(TODAY+"T12:00:00Z")-864e5).toISOString().slice(0,10);
 // pedido do Paulo: a folha é do DIA ANTERIOR (dado completo). Se ele escolheu uma data passada no calendário, vale ela.
@@ -6099,6 +6100,13 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
  f(7.5,"bold");doc.setTextColor(110);cols.forEach(([n,x])=>tx(n,x,y,x===X1?{align:"right"}:{}));doc.setTextColor(0);y+=5;doc.setDrawColor(220);doc.line(X0,y,X1,y);y+=11;
  ordem.forEach(k=>{const v=vDia[k]||{},m=meta[k]||{},tx2=taxa(v);f(8.5,MYA_PRIO.includes(k)?"bold":"normal");tx(nomeDe(k),X0,y);doc.setTextColor(...cor(v.iec));tx(v.iec==null?"—":v.iec,X0+120,y);doc.setTextColor(0);f(8.5);tx(v.conversas||0,X0+165,y);tx(v.orcamentos||0,X0+220,y);tx(v.vendas||0,X0+268,y);doc.setTextColor(...(tx2==null?[150,150,150]:tx2>=metaC?[34,160,80]:[210,50,50]));tx(pc(tx2),X0+315,y);doc.setTextColor(0);tx(m.meta?br(m.vendido)+" / "+br(m.meta):m.vendido?br(m.vendido)+" (sem meta)":"—",X0+370,y);f(8.5,"bold");doc.setTextColor(...(m.ating==null?[150,150,150]:m.ating>=1?[34,160,80]:[210,50,50]));tx(m.ating!=null?pc(m.ating*100):"—",X1,y,{align:"right"});doc.setTextColor(0);y+=13});
  y+=4;f(7);doc.setTextColor(120);tx("Conversão = vendas ÷ orçamentos enviados nas conversas do dia. Meta do mês = mesma conta da Comissão Justa (vendas no sistema).",X0,y);doc.setTextColor(0);y+=14;
+ const bomL=c=>crits.filter(k=>c&&c[k]!=null&&c[k]>=80).sort((a,b)=>c[b]-c[a]).slice(0,3);
+ const mPor={};(P.melhores||[]).forEach(x=>mPor[x.id]=x);
+ sec("O QUE A EQUIPE FEZ DE BOM — ELOGIAR");{const B=bomL(t.criterios),ML=((T&&T.melhores)||[]).map(m=>({...m,...(mPor[m.id]||{})})).filter(m=>!MYA_FORA.includes(myaChave(m.vend)));
+  if(g.vendas)par("Fecharam "+g.vendas+" venda(s) pelas conversas do dia"+(t.fat?" ("+br(t.fat)+")":"")+".",8.6,"bold");
+  B.forEach(k=>par("• "+(NM[k]||k)+" (nota "+Math.round(t.criterios[k])+"): "+MYA_ELOGIO[k],8.4));
+  ML.slice(0,4).forEach(m=>{quebra(24);f(8.6,"bold");doc.setTextColor(34,130,70);tx("» "+(m.vend||"")+" · "+(m.cliente||"Cliente")+(m.produto?" · "+m.produto:"")+(m.iec!=null?" (nota "+m.iec+")":""),X0,y);doc.setTextColor(0);y+=11;if(m.porque)par(m.porque,8.2,"normal",12)});
+  if(!g.vendas&&!B.length&&!ML.length)par("Sem destaque registrado neste dia.",8.4,"italic")}
  sec("ONDE A EQUIPE PRECISA MELHORAR");
  const tm=melhorar(t.criterios);if(!tm.length)par(t.avaliadas?"Nenhum critério da equipe abaixo de 70 hoje. Manter o padrão.":"Ainda sem conversas avaliadas neste dia.");
  tm.forEach((x,i)=>{quebra(30);f(9,"bold");doc.setTextColor(...cor(x.n));tx((i+1)+". "+(NM[x.k]||x.k)+" — nota "+Math.round(x.n),X0,y);doc.setTextColor(0);y+=11;par(MYA_DICA[x.k]||"",8.4,"normal",12);y+=3});
@@ -6117,35 +6125,42 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
   else caixa(X0,hw,"META DO MÊS",m.vendido?br(m.vendido):"—",m.vendido?(m.vendas||0)+" vendas no mês (sem meta individual)":"sem vendas lançadas no mês ainda");
   const th=taxa(v),tmz=taxa(vm);caixa(X0+hw+8,hw,"META DE CONVERSÃO · "+metaC+"%",pc(th),"hoje: "+((v&&v.vendas)||0)+" vendas de "+((v&&v.orcamentos)||0)+" orçamentos · no mês: "+pc(tmz),th==null?null:th>=metaC?[34,160,80]:[210,50,50]);y+=66;
   // GAC do dia
-  sec("GAC DO DIA");const c5=(W-24)/5;[["Oportunidades",(v&&v.conversas)||0,"conversas atendidas"],["Orçamentos",(v&&v.orcamentos)||0,"enviados"],["Vendas",(v&&v.vendas)||0,(v&&v.fat)?br(v.fat):""],["Retorno pendente",(v&&v.retorno)||0,"retornar hoje"],["Leads quentes",((v&&v.leads)||{}).quente||0,"mornos "+(((v&&v.leads)||{}).morno||0)+" · frios "+(((v&&v.leads)||{}).frio||0)]].forEach((c,i)=>caixa(X0+i*(c5+6),c5,...c));y+=66;
+  sec("GAC DO DIA");const c5=(W-24)/5;[["Oportunidades",(v&&v.conversas)||0,"conversas atendidas"+(v&&v.tResp!=null?" · resposta "+v.tResp+" min":"")],["Orçamentos",(v&&v.orcamentos)||0,"enviados"],["Vendas",(v&&v.vendas)||0,(v&&v.fat)?br(v.fat):""],["Retorno pendente",(v&&v.retorno)||0,"retornar hoje"],["Leads quentes",((v&&v.leads)||{}).quente||0,"mornos "+(((v&&v.leads)||{}).morno||0)+" · frios "+(((v&&v.leads)||{}).frio||0)]].forEach((c,i)=>caixa(X0+i*(c5+6),c5,...c));y+=66;
   if(v&&(v.perdas||[]).length){f(8.4);tx("Motivos de perda: "+v.perdas.map(([a,b])=>a+" ("+b+")").join(" · "),X0,y);y+=13}
-  if(v&&v.tResp!=null){f(8.4);tx("Tempo de resposta (mediana): "+v.tResp+" min",X0,y);y+=13}
   // 8 notas
   sec("SONDAGEM COMERCIAL · AS 8 NOTAS (0 a 100)");
   f(7.5,"bold");doc.setTextColor(110);tx("Critério",X0,y);tx("Peso",X0+150,y);tx("No dia",X0+190,y);tx("Mês",X0+230,y);tx("Situação",X0+440,y);doc.setTextColor(0);y+=10;
   crits.forEach(c=>{const n=v&&v.criterios?v.criterios[c]:null,nm=vm&&vm.criterios?vm.criterios[c]:null;f(8.6);tx(NM[c]||c,X0,y);tx(PE[c]||"",X0+150,y);doc.setTextColor(...cor(n));f(8.6,"bold");tx(n==null?"—":Math.round(n),X0+190,y);doc.setTextColor(...cor(nm));tx(nm==null?"—":Math.round(nm),X0+230,y);doc.setTextColor(0);
    doc.setFillColor(232,232,234);doc.rect(X0+268,y-7,160,7,"F");if(n!=null){doc.setFillColor(...cor(n));doc.rect(X0+268,y-7,160*Math.min(100,n)/100,7,"F")}doc.setDrawColor(90);doc.line(X0+268+112,y-9,X0+268+112,y+1);
-   f(8,"bold");doc.setTextColor(...(n==null?[150,150,150]:n<70?[210,50,50]:[34,160,80]));tx(n==null?(v&&v.avaliadas?"não se aplicou":"sem dados"):n<70?"MELHORAR":"OK",X0+440,y);doc.setTextColor(0);y+=13});
+   f(8,"bold");doc.setTextColor(...(n==null?[150,150,150]:n<70?[210,50,50]:[34,160,80]));tx(n==null?(v&&v.avaliadas?"não se aplicou":"sem dados"):n<70?"MELHORAR":"OK",X0+440,y);doc.setTextColor(0);y+=11.6});
   f(6.8);doc.setTextColor(120);tx("Risco na barra = 70 (mínimo esperado). No dia = conversas do dia da folha · Mês = média do mês até esse dia.",X0,y);doc.setTextColor(0);y+=12;
   // onde melhorar
+  sec("O QUE "+nome.toUpperCase()+" FEZ DE BOM — ELOGIAR");{let tem=0;const ok=z=>{tem=1;return z};
+   if(PV&&PV.elogio){ok(1);par(PV.elogio,8.8,"bold")}
+   if(v&&v.vendas){ok(1);par("• Fechou "+v.vendas+" venda(s) pelas conversas do dia"+(v.fat?" ("+br(v.fat)+")":"")+".",8.4)}
+   if(m.meta&&m.ating>=1){ok(1);par("• Meta do mês batida: "+pc(m.ating*100)+" ("+br(m.vendido)+").",8.4)}else if(m.meta&&m.vendido/hojeN*ultimoDia>=m.meta){ok(1);par("• No ritmo para bater a meta do mês ("+pc(m.ating*100)+" até agora).",8.4)}
+   if(v&&v.tResp!=null&&v.tResp<=10){ok(1);par("• Respondeu rápido: metade dos clientes em até "+v.tResp+" min.",8.4)}
+   bomL(v&&v.criterios).slice(0,2).forEach(k=>{ok(1);par("• "+(NM[k]||k)+" (nota "+Math.round(v.criterios[k])+"): "+MYA_ELOGIO[k],8.4)});
+   ((T&&T.melhores)||[]).map(x=>({...x,...(mPor[x.id]||{})})).filter(x=>myaChave(x.vend)===k).slice(0,2).forEach(x=>{ok(1);quebra(24);f(8.6,"bold");doc.setTextColor(34,130,70);tx("» Melhor atendimento: "+(x.cliente||"Cliente")+(x.produto?" · "+x.produto:"")+(x.iec!=null?" (nota "+x.iec+")":""),X0,y);doc.setTextColor(0);y+=11;if(x.porque)par(x.porque,8.2,"normal",12);});
+   if(!tem)par(v&&v.avaliadas?"Sem destaque forte neste dia. Elogie o esforço e combine uma meta pequena para amanhã.":"Sem conversas avaliadas neste dia.",8.4,"italic")}
   sec("ONDE "+nome.toUpperCase()+" PRECISA MELHORAR");
   const mm=melhorar(v&&v.criterios),base=mm.length?mm:melhorar(vm&&vm.criterios);
   if(!v||!v.avaliadas)par(vm&&vm.avaliadas?"Sem conversas avaliadas hoje. Pontos a melhorar pela média do mês:":"Ainda sem conversas avaliadas. Para entrar aqui, o atendimento precisa estar no WhatsApp da loja com o vendedor como atendente (ou ele se apresentar pelo nome na conversa).",8.4,"italic");
   if(!base.length&&v&&v.avaliadas)par("Todos os critérios acima de 70. Manter o padrão e ajudar quem está abaixo.");
   base.forEach((x,i)=>{quebra(28);f(9,"bold");doc.setTextColor(...cor(x.n));tx((i+1)+". "+(NM[x.k]||x.k)+" — nota "+Math.round(x.n),X0,y);doc.setTextColor(0);y+=11;par(MYA_DICA[x.k]||"",8.4,"normal",12);y+=2});
-  if(PV){y+=2;[["Diagnóstico",PV.diagnostico],["Evidência",PV.evidencia],["Correção",PV.correcao],["Treino",PV.treino],["Meta de amanhã",PV.meta]].forEach(([a,b])=>{if(b){quebra(14);f(8.4,"bold");tx(a+":",X0,y);f(8.4);const L=doc.splitTextToSize(String(b),W-80);L.forEach((l,n2)=>{if(n2)quebra(11);tx(l,X0+78,y);y+=10.6})}})}
+  if(PV){y+=2;[["Correção",PV.correcao],["Treino",PV.treino],["Meta de amanhã",PV.meta]].forEach(([a,b])=>{if(b){quebra(14);f(8.4,"bold");tx(a+":",X0,y);f(8.4);const L=doc.splitTextToSize(String(b),W-80);L.forEach((l,n2)=>{if(n2)quebra(11);tx(l,X0+78,y);y+=10.6})}})}
   // clientes para retornar
-  const AC=(P.acao||[]).filter(a=>myaChave(a.vend)===k).slice(0,6);
-  if(AC.length){sec("CLIENTES PARA RETORNAR HOJE");AC.forEach(a=>{quebra(22);doc.setDrawColor(120);doc.rect(X0,y-7,8,8);f(8.6,"bold");tx(a.cliente+(a.produto?" · "+a.produto:"")+" · lead "+(a.lead||""),X0+14,y);y+=10;if(a.acao){f(8);doc.splitTextToSize(String(a.acao),W-14).slice(0,2).forEach(l=>{tx(l,X0+14,y);y+=9.6})}y+=3})}
+  const AC=(P.acao||[]).filter(a=>myaChave(a.vend)===k).slice(0,3);
+  if(AC.length){sec("CLIENTES PARA RETORNAR HOJE");AC.forEach(a=>{quebra(22);doc.setDrawColor(120);doc.rect(X0,y-7,8,8);f(8.6,"bold");tx(a.cliente+(a.produto?" · "+a.produto:"")+" · lead "+(a.lead||""),X0+14,y);y+=10;if(a.acao){f(8);doc.splitTextToSize(String(a.acao),W-14).slice(0,1).forEach(l=>{tx(l,X0+14,y);y+=9.6})}y+=3})}
   // rotina
-  sec("ROTINA DO DIA (marcar)");const half=Math.ceil(MYA_ROTINA.length/2);quebra(half*13+6);const y0=y;
-  MYA_ROTINA.forEach(([a,b],i)=>{const x=i<half?X0:X0+W/2+4,yy=y0+(i%half)*13;doc.setDrawColor(120);doc.rect(x,yy-7,8,8);f(8.2,"bold");tx(a,x+13,yy);const wA=doc.getTextWidth(a);f(7.4);doc.setTextColor(100);tx(doc.splitTextToSize(b,W/2-24-wA)[0]||"",x+17+wA,yy);doc.setTextColor(0)});y=y0+half*13+6;
+  sec("ROTINA DO DIA (marcar)");const half=Math.ceil(MYA_ROTINA.length/3),cw3=W/3;quebra(half*13+6);const y0=y;
+  MYA_ROTINA.forEach(([a,b],i)=>{const x=X0+Math.floor(i/half)*cw3,yy=y0+(i%half)*13;doc.setDrawColor(120);doc.rect(x,yy-7,8,8);f(8.2,"bold");tx(a,x+13,yy);const wA=doc.getTextWidth(a);f(7.4);doc.setTextColor(100);tx(doc.splitTextToSize(b,cw3-22-wA)[0]||"",x+17+wA,yy);doc.setTextColor(0)});y=y0+half*13+6;
   // assinaturas
-  {const ys=Math.max(y+26,796);if(ys>814){doc.addPage();y=70}else y=ys}doc.setDrawColor(60);doc.line(X0,y,X0+200,y);doc.line(X1-200,y,X1,y);f(8);tx(nome,X0+100,y+11,{align:"center"});tx("Gerência",X1-100,y+11,{align:"center"});
+  {const ys=Math.max(y+22,796);if(ys>826){doc.addPage();y=70}else y=ys}doc.setDrawColor(60);doc.line(X0,y,X0+200,y);doc.line(X1-200,y,X1,y);f(8);tx(nome,X0+100,y+11,{align:"center"});tx("Gerência",X1-100,y+11,{align:"center"});
  });
  return doc}
 document.addEventListener("click",e=>{if(!e.target.closest||S.dianaSub!=="mya")return;const t=e.target.closest("[data-myafolha]");if(!t)return;e.preventDefault();tique();myaFolha(t)},true);
-document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||t.dataset.myametaconv==null)return;try{localStorage.setItem("myaMetaConv",String(Math.max(1,Math.min(100,+t.value||20))))}catch(_){}toast("✓ Meta de conversão: "+myaMetaConv()+"%")});
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||t.dataset.myametaconv==null)return;try{localStorage.setItem("myaMetaConv",String(Math.max(1,Math.min(100,+t.value||20))))}catch(_){}toast("• Meta de conversão: "+myaMetaConv()+"%")});
 
 /* ===== DIANA · Automações (estilo Sellflux): lista por categoria + canvas de blocos ligáveis, salvo no servidor ===== */
 const DCAT=[["remarketing","Remarketing","#E5B94F","arrows-rotate"],["vendas","Vendas","#3B82F6","cart-shopping"],["grupo","Grupo VIP","#A855F7","users-rectangle"],["lancamento","Lançamento","#F59E0B","rocket"],["meta","Meta Ads","#C9A24A","chart-line"],["blindagem","Blindagem","#A1A1AA","shield-halved"]];
