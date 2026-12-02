@@ -697,7 +697,11 @@ module.exports = async (req, res) => {
       // apaga as origens recuperadas do histórico (só via "historico"; as do WhatsApp ficam)
       // relógio geral (o banco chama a cada 2 min): Instagram, automações da DIANA, análise das conversas e qualidade dos leads
       if (b.op === "relogio") {
-        const R = {}, vez = async (k, ms) => { const u = +(await db.hget("relogio", k).catch(() => 0)) || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
+        // ECONOMIA (02/12/2026: a Vercel pausou por passar do limite de processamento do plano grátis):
+        // de dia (8h-23h) as tarefas pesadas rodam 2,5x mais espaçadas; de madrugada só o essencial (WhatsApp/histórico), e o resto a cada 30 min.
+        const hBR = +new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()), noite = hBR >= 23 || hBR < 8;
+        const LEVE = { vigia: 1, wahahist: 1, espera: 1, mya: 1, igstories: 1 }, fator = k => LEVE[k] ? 1 : noite ? 16 : 2.5;
+        const R = {}, vez = async (k, ms) => { ms = Math.max(ms, ms * fator(k)); const u = +(await db.hget("relogio", k).catch(() => 0)) || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
         await Promise.all([
           (async () => { try { R.instagram = await require("./_insta").tick(db); } catch (e) { R.instagram = { erro: e.message }; } })(),
           (async () => { try { if (await vez("igstories", 3300000)) { const c = await require("./_insta").conta(db); if (c.igId) R.igstories = (await require("./_instaanalise").stories(db, c.igId)).length; } } catch (e) { R.igstories = { erro: e.message }; } })(),

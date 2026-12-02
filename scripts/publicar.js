@@ -20,11 +20,11 @@ const nova = "v" + (atual + 1);
   const corpo = `${nova}: ${msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`;
   spawnSync("git", ["commit", "-q", "-m", corpo], { cwd: APP, stdio: "inherit" }); run(`git tag ${nova}`);
   // 4) deploy
-  const dep = spawnSync("npx -y vercel@latest deploy --prod --yes --scope gerencia7", { cwd: APP, shell: true, encoding: "utf8" });
+  const dep = spawnSync("npx -y vercel@latest deploy --prod --yes --scope miami-phone", { cwd: APP, shell: true, encoding: "utf8" });
   if (dep.status !== 0) { console.error("DEPLOY FALHOU:\n" + String(dep.stderr || dep.stdout).slice(-1500)); process.exit(1); }
   // 5) confere os 3 sites (até ~1 min cada)
   let tudo = true;
-  for (const h of ["gerencia-sucesso.vercel.app", "miamiphone.miamiplace.com.br", "diana.miamiplace.com.br"]) {
+  for (const h of ["miami-place-sistema.vercel.app", "miamiphone.miamiplace.com.br", "diana.miamiplace.com.br"]) {
     let v = ""; for (let i = 0; i < 8; i++) { try { v = ((await (await fetch(`https://${h}/sw.js?t=${Date.now()}`, { cache: "no-store" })).text()).match(/gs-shell-v\d+/) || [""])[0]; } catch (_) {} if (v === "gs-shell-" + nova) break; await new Promise(r => setTimeout(r, 8000)); }
     console.log(`${h}: ${v}${v === "gs-shell-" + nova ? " ✓" : " ✗"}`); if (v !== "gs-shell-" + nova) tudo = false;
   }

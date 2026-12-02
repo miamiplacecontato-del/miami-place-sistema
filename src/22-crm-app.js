@@ -352,7 +352,7 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas"&&(!aplicou||soW.length))dcConv(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
   catch(_){}finally{S._pulso=false}}
-siVivo(crmPulso,3000);
+siVivo(crmPulso,5000); // era 3 s; 5 s economiza processamento (Vercel pausou em 02/12 por limite)
 /* ---- CRM · Hoje: conversas do dia por atendente (calculado no servidor: api/conversas) ---- */
 async function dcHoje(fresh){if(S.dc._hoje)return;S.dc._hoje=true;
   try{const r=await fetch("/api/conversas"+(fresh?"?fresh=1":""),{credentials:"same-origin"});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
