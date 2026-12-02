@@ -6189,6 +6189,11 @@ const mktNome=o=>[mktModelo(o.modelo),o.gb,o.cor&&o.cor.charAt(0)+o.cor.slice(1)
 // ARTE DE NATAL (1080×1350): fundo feito no Canva (public/fundos/natal-oferta.jpg — pinheiro, laço dourado, enfeites e uma
 // moldura dourada vazia no centro). O app escreve dentro da moldura: modelo, estado, preço no Pix, 12x, kit e "Comente EU QUERO".
 const MKT_BG=new Image();MKT_BG.onload=()=>{S.mkt.arte={};if(S.dianaSub==="marketing")mpVai(false)};MKT_BG.src="/fundos/natal-oferta.jpg?v=1";
+// FOTO DO iPHONE (traseira, sem fundo, gerada no Canva): public/fundos/iphones/<modelo>-<cor>.png. Lista abaixo = as que existem.
+const MKT_FOTOS=new Set(window.MKT_FOTOS_LISTA||["16-pro-max-branco"]),MKT_FOTO={};
+const mktCorGrupo=c=>{c=String(c||"").toLowerCase();return /branc|white|silver|prata|starlight|estelar/.test(c)?"branco":/pret|black|midnight|meia|grafite|space|cinza/.test(c)?"preto":/azul|blue|deep/.test(c)?"azul":/desert|desert|dourad|gold/.test(c)?"desert":/natural/.test(c)?"natural":/rosa|pink/.test(c)?"rosa":/verde|green/.test(c)?"verde":/laranja|orange/.test(c)?"laranja":/bord|burgundy/.test(c)?"bordo":c.replace(/[^a-z]/g,"")};
+const mktSlug=o=>mktModelo(o.modelo).toLowerCase().replace(/iphone\s*/,"").trim().replace(/\s+/g,"-")+"-"+mktCorGrupo(o.cor);
+function mktFoto(o){const k=mktSlug(o);if(!MKT_FOTOS.has(k))return null;let im=MKT_FOTO[k];if(!im){im=new Image();im.onload=()=>{S.mkt.arte={};if(S.dianaSub==="marketing")mpVai(false)};im.src="/fundos/iphones/"+k+".png?v=1";MKT_FOTO[k]=im}return im.complete&&im.naturalWidth?im:null}
 function mktArte(o){const c=document.createElement("canvas");c.width=1080;c.height=1350;const g=c.getContext("2d"),F="'Helvetica Neue',Helvetica,Arial,sans-serif",CX=541;
  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
  const cabe=(t,px,peso,max)=>{let p=px;do{g.font=peso+" "+p+"px "+F;p-=3}while(g.measureText(t).width>max&&p>22)};
@@ -6197,7 +6202,7 @@ function mktArte(o){const c=document.createElement("canvas");c.width=1080;c.heig
  else{g.fillStyle="#0B2A1C";g.fillRect(0,0,1080,1350);g.strokeStyle="#C9A24A";g.lineWidth=3;rr(192,152,698,1060,18);g.stroke()}
  // brilho suave atrás do preço
  const rg=g.createRadialGradient(CX,620,20,CX,620,380);rg.addColorStop(0,"rgba(229,185,79,.16)");rg.addColorStop(1,"rgba(229,185,79,0)");g.fillStyle=rg;g.fillRect(192,152,698,1060);
- g.textAlign="center";
+ g.textAlign="center";const foto=mktFoto(o);if(foto)return mktArteFoto(g,c,o,foto,{F,CX,rr,cabe,sombra});
  // selo vermelho
  g.fillStyle="#B3122E";rr(CX-195,200,390,58,29);g.fill();g.strokeStyle="#E5B94F";g.lineWidth=2;rr(CX-195,200,390,58,29);g.stroke();g.fillStyle="#FFFFFF";g.font="800 28px "+F;g.fillText("🎄 OFERTA DE NATAL",CX,239);
  // modelo
@@ -6220,7 +6225,23 @@ function mktArte(o){const c=document.createElement("canvas");c.width=1080;c.heig
  g.fillStyle="#1A1206";g.font="900 34px "+F;g.fillText("Comente EU QUERO 👉",CX,by+52);
  g.fillStyle="rgba(217,232,223,.85)";g.font="500 23px "+F;g.fillText("Shopping Serramar · Caraguatatuba",CX,Math.min(by+130,1190));
  return c}
-function mktArteUrl(o){const M=S.mkt,k=[o.id,o.pix,o.parcela,o.kit,o.estado,o.bateria,o.qtd].join("|");if(M.arte[o.id]&&M.arte[o.id].k===k)return M.arte[o.id].u;let u="";try{u=mktArte(o).toDataURL("image/jpeg",.88)}catch(_){}M.arte[o.id]={k,u};return u}
+function mktArteFoto(g,c,o,foto,{F,CX,rr,cabe,sombra}){const novo=/^NOVO/i.test(o.estado||"");
+ g.fillStyle="#B3122E";rr(CX-195,196,390,56,28);g.fill();g.strokeStyle="#E5B94F";g.lineWidth=2;rr(CX-195,196,390,56,28);g.stroke();g.fillStyle="#FFFFFF";g.font="800 27px "+F;g.fillText("🎄 OFERTA DE NATAL",CX,234);
+ sombra(12);g.fillStyle="#FFFFFF";const nome=mktModelo(o.modelo);cabe(nome,76,"800",640);g.fillText(nome,CX,322);sombra(0);
+ const det=[o.gb,o.cor&&o.cor.charAt(0)+o.cor.slice(1).toLowerCase(),novo?"Lacrado":"Seminovo",!novo&&o.bateria?"bateria "+o.bateria+"%":""].filter(Boolean).join(" · ");g.fillStyle="#D9E8DF";cabe(det,30,"500",640);g.fillText(det,CX,364);
+ // a foto, com brilho dourado atrás e sombra
+ const bx=CX-230,by=382,bw=460,bh=345,k=Math.min(bw/foto.naturalWidth,bh/foto.naturalHeight),fw=foto.naturalWidth*k,fh=foto.naturalHeight*k;
+ const gl=g.createRadialGradient(CX,by+bh/2,10,CX,by+bh/2,260);gl.addColorStop(0,"rgba(255,217,120,.35)");gl.addColorStop(1,"rgba(255,217,120,0)");g.fillStyle=gl;g.fillRect(193,153,696,1058);
+ g.save();g.shadowColor="rgba(0,0,0,.7)";g.shadowBlur=40;g.shadowOffsetY=18;g.drawImage(foto,CX-fw/2,by+(bh-fh)/2,fw,fh);g.restore();
+ g.fillStyle="#E5B94F";g.font="700 26px "+F;g.fillText("NO PIX",CX,768);
+ const pv=mktPreco(o.pix),ouro=g.createLinearGradient(0,790,0,880);ouro.addColorStop(0,"#FFE9A8");ouro.addColorStop(.55,"#E5B94F");ouro.addColorStop(1,"#B8862B");sombra(16,"rgba(0,0,0,.6)");g.fillStyle=ouro;cabe(pv,112,"900",620);g.fillText(pv,CX,866);sombra(0);
+ g.fillStyle="#FFFFFF";const pc="ou 12x de "+mktBr(o.parcela)+" no cartão";cabe(pc,36,"700",640);g.fillText(pc,CX,922);
+ let y=990;if(o.kit){g.fillStyle="rgba(179,18,46,.92)";rr(CX-290,y-42,580,62,31);g.fill();g.strokeStyle="#E5B94F";g.lineWidth=2;rr(CX-290,y-42,580,62,31);g.stroke();g.fillStyle="#FFFFFF";const kt="🎁 KIT 360 AMET INCLUSO NO CARTÃO";cabe(kt,27,"800",540);g.fillText(kt,CX,y);y+=60}else y+=4;
+ g.fillStyle="#FFD978";const ga="🛡️ "+(novo?"1 ano de garantia":"9 meses de garantia")+" · "+(o.qtd>1?o.qtd+" unidades":"Só 1 unidade");cabe(ga,28,"700",640);g.fillText(ga,CX,y+4);
+ const cy=1098;sombra(10);const bt=g.createLinearGradient(0,cy,0,cy+74);bt.addColorStop(0,"#FFE08A");bt.addColorStop(1,"#D9A93A");g.fillStyle=bt;rr(CX-240,cy,480,74,37);g.fill();sombra(0);
+ g.fillStyle="#1A1206";g.font="900 32px "+F;g.fillText("Comente EU QUERO 👉",CX,cy+49);
+ return c}
+function mktArteUrl(o){const M=S.mkt,k=[o.id,o.pix,o.parcela,o.kit,o.estado,o.bateria,o.qtd,mktFoto(o)?1:0].join("|");if(M.arte[o.id]&&M.arte[o.id].k===k)return M.arte[o.id].u;let u="";try{u=mktArte(o).toDataURL("image/jpeg",.88)}catch(_){}M.arte[o.id]={k,u};return u}
 function dianaMarketing(){const M=S.mkt;if(!M.d&&!M.carr&&!M.erro)mktCarrega();
  const box="background:#171719;border:1px solid #29292D;border-radius:16px;padding:16px;margin-bottom:14px",h3=t=>`<div style="font-weight:800;font-size:1rem;margin-bottom:10px">${t}</div>`,bt="border:1px solid #303034;background:#202024;color:#D4D4D8;border-radius:10px;padding:7px 12px;font-weight:700;cursor:pointer;font-size:.78rem";
  const topo=`<div style="margin-bottom:16px"><div style="color:#E5B94F;font-size:.75rem;font-weight:700;letter-spacing:.08em">📣 MARKETING · GRUPO VIP MIAMI PLACE 💎</div><h2 style="margin:4px 0 0;font-size:1.5rem;font-weight:900">Ofertas do Natal</h2><div style="color:#929299;font-size:.8rem;margin-top:4px">Um toque manda a <b>arte + o texto</b> no grupo. O que você muda aqui vai sozinho para o segundo cérebro (nota <i>Ofertas e Valores</i>).</div></div>`;
@@ -6278,7 +6299,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="
  if(ds.mktbaixa){const o=ach(ds.mktbaixa);if(!o)return;const a=document.createElement("a");a.href=mktArteUrl(o);a.download="Oferta Natal "+mktNome(o).replace(/[^\w ]+/g," ").trim()+".jpg";document.body.appendChild(a);a.click();a.remove();return}
  if(ds.mktoculta||ds.mktmostra){try{await mktPost("mkt_salva",{id:ds.mktoculta||ds.mktmostra,oculta:!!ds.mktoculta});mktCarrega(true)}catch(er){toast("Não salvou: "+er.message)}return}
  if(ds.mktenvia){const o=ach(ds.mktenvia);if(!o||M.env[o.id])return;M.env[o.id]=1;mpVai(false);tique();
-  try{try{await MKT_BG.decode()}catch(_){}delete M.arte[o.id];const r=await mktPost("mkt_envia",{id:o.id,img:mktArteUrl(o),texto:o.texto});toast("📤 Oferta enviada no Grupo VIP");o.enviado={em:r.em,por:r.por,msgId:r.msgId}}catch(er){toast("Não enviou: "+er.message)}
+  try{try{await MKT_BG.decode()}catch(_){}{const fk=mktSlug(o);if(MKT_FOTOS.has(fk)){mktFoto(o);try{await MKT_FOTO[fk].decode()}catch(_){}}}delete M.arte[o.id];const r=await mktPost("mkt_envia",{id:o.id,img:mktArteUrl(o),texto:o.texto});toast("📤 Oferta enviada no Grupo VIP");o.enviado={em:r.em,por:r.por,msgId:r.msgId}}catch(er){toast("Não enviou: "+er.message)}
   delete M.env[o.id];mpVai(false);return}
  if(ds.mktapaga){try{await mktPost("mkt_apaga",{id:ds.mktapaga});toast("🗑️ Apagada do grupo");const o=ach(ds.mktapaga);if(o)o.enviado=null;mpVai(false)}catch(er){toast("Não apagou: "+er.message)}return}
 },true);
