@@ -92,6 +92,16 @@ module.exports = async (req, res) => {
     } catch (e) { res.statusCode = 502; return res.end("falhou: " + String(e.message || e).slice(0, 100)); }
   }
   try {
+    // ----- Meta (anúncios): colar o token e o sistema faz o resto (api/_meta.js) -----
+    if (/^meta_(cfg|conecta|tira)$/.test(q.get("op") || "")) {
+      if (await require("./_lib").soDono(req, res)) return;
+      const M = require("./_meta"), db = store(), op = q.get("op"), b = req.method === "POST" ? await readBody(req).catch(() => ({})) : {};
+      try {
+        if (op === "meta_cfg") return send(res, 200, await M.estado(db));
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        return send(res, 200, op === "meta_conecta" ? await M.conecta(db, b.token) : await M.tira(db));
+      } catch (e) { return send(res, 400, { error: { code: "meta", message: String(e.message || e).slice(0, 240) } }); }
+    }
     // ----- conectores SellFlux e Metrito (api/_conectores.js) -----
     if (/^conect_/.test(q.get("op") || "")) {
       if (await require("./_lib").soDono(req, res)) return;

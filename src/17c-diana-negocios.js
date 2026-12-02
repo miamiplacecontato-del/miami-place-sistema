@@ -213,6 +213,27 @@ document.addEventListener("drop",e=>{const z=e.target.closest&&e.target.closest(
  if(z.hasAttribute("data-ngcol"))ngMove(id,z.dataset.ngcol);else if(z.dataset.ngsolta==="ganho")ngFecha(id,"ganho");else{S.ng.perde={id,motivo:"",obs:""};mpVai(false)}},true);
 siVivo(()=>{if(S.dianaSub==="negocios"&&!document.hidden&&S.ng.d&&!S.ng.det&&!S.ng.novo&&!S.ng.perde&&Date.now()-(S.ng.em||0)>120000)ngCarrega(true)},30000);
 
+// ---------- Integrações: Meta (anúncios). Cola o token e o sistema faz o resto (api/_meta.js) ----------
+S.mt=S.mt||{tok:""};
+function mtCarrega(){const M=S.mt;if(M.carr)return;M.carr=true;ngGet("meta_cfg").then(j=>{M.d=j;M.erro=""}).catch(e=>{M.erro=e.message}).finally(()=>{M.carr=false;if(S.dianaSub==="integracoes"||S.dianaSub==="conexoes")mpVai(false)})}
+function mtHtml(){const M=S.mt;if(!M.d&&!M.carr&&!M.erro)mtCarrega();const d=M.d;
+ if(!d)return`<div style="${ngBox};color:#929299">${M.erro?"Meta: "+esc(M.erro):'<i class="fa-solid fa-spinner fa-spin"></i> Carregando a Meta…'}</div>`;
+ const ok=d.ligado&&d.valido,venc=ok&&d.expira&&d.expira!=="nunca",dt=t=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+ const linhas=!d.ligado?'<div style="color:#a8a8b4;font-size:.8rem;margin:10px 0">Ainda sem chave da Meta. Cole o token abaixo: o sistema confere, acha a conta de anúncios sozinho e começa a puxar os números.</div>'
+  :!d.valido?`<div style="color:#ff9b6b;font-size:.8rem;margin:10px 0">⚠ A chave atual não funciona${d.erro?": "+esc(d.erro):""}. Cole um token novo.</div>`
+  :`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0;font-size:.78rem"><div><span style="color:#6e6e7a">Conta de anúncios</span><br><b>${esc(d.conta?d.conta.nome||d.conta.id:"nenhuma escolhida")}</b></div><div><span style="color:#6e6e7a">Validade</span><br><b style="color:${venc?"#ff9b6b":"#22C55E"}">${venc?"vence "+dt(d.expira):"sem validade"}</b></div><div><span style="color:#6e6e7a">Permissão</span><br><b>${d.leitura?"leitura ✓":"sem leitura ✗"}${d.gestao?" · gestão ✓":""}</b></div><div><span style="color:#6e6e7a">Guardada em</span><br><b>${d.origem==="app"?"aqui no app"+(d.em?" ("+dt(d.em)+")":""):"servidor (Vercel)"}</b></div></div>`+(venc?'<div style="color:#ff9b6b;font-size:.74rem;margin-bottom:8px">Esse token vence. Para não ter que trocar, gere o token de usuário do sistema com validade "Nunca".</div>':"");
+ return`<div style="background:#171719;border:1px solid ${ok?"#1877F2":"#29292D"};border-radius:16px;padding:16px;margin:16px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:10px"><div style="width:40px;height:40px;border-radius:12px;background:#1877F222;display:flex;align-items:center;justify-content:center"><i class="fa-brands fa-meta" style="color:#1877F2;font-size:1.1rem"></i></div><div><b>Meta · Anúncios</b><div style="color:#929299;font-size:.72rem">Facebook e Instagram Ads</div></div></div><span style="background:${ok?"#123a26":"#2a1d1d"};border:1px solid ${ok?"#2f7a52":"#5a3030"};color:${ok?"#22C55E":"#ff9b6b"};border-radius:999px;padding:4px 10px;font-weight:800;font-size:.72rem">${ok?"Conectado":d.ligado?"Com problema":"Não conectado"}</span></div>
+  ${linhas}
+  <input type="password" data-mttok value="${esc(M.tok||"")}" placeholder="${ok?"Cole outro token para trocar":"Cole aqui o token da Meta (começa com EA…)"}" autocomplete="off" style="${ngInp}"><div style="color:#6e6e7a;font-size:.7rem;margin-top:4px">Onde pegar: Business Manager › Configurações › Usuários do sistema › Gerar token (ads_read e read_insights, validade Nunca).</div>
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${ngBtn('data-mtcon="1"','<i class="fa-solid fa-plug"></i> '+(ok?"Trocar token":"Conectar"))}${d.origem==="app"?ngBtn('data-mttira="1"','<i class="fa-solid fa-link-slash"></i> Desconectar'):""}</div></div>`}
+document.addEventListener("input",e=>{const t=e.target;if(t.matches&&t.matches("[data-mttok]"))S.mt.tok=t.value},true);
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-mtcon],[data-mttira]");if(!t)return;e.preventDefault();e.stopPropagation();const M=S.mt;
+ try{t.disabled=true;if(t.hasAttribute("data-mtcon")){if(!(M.tok||"").trim()){toast("Cole o token da Meta");return}
+   const r=await ngPost("meta_conecta",{token:M.tok});M.tok="";M.d=r;const g=r.teste&&r.teste.gasto7d!=null?" · gastou R$ "+r.teste.gasto7d.toFixed(2).replace(".",",")+" nos últimos 7 dias":"";
+   toast("✓ Meta conectada: "+(r.conta?r.conta.nome:"")+g)}
+  else{M.d=await ngPost("meta_tira",{});toast("Meta desconectada do app")}}
+ catch(er){toast(er.message)}finally{t.disabled=false;mpVai(false)}},true);
+
 // ---------- Integrações: conectores SellFlux e Metrito (cartões no topo de DIANA › Integrações) ----------
 S.cn=S.cn||{rasc:{}};
 const CN_INFO={sellflux:{nome:"SellFlux",cor:"#7E22CE",ic:"bolt",txt:"Manda para o SellFlux cada venda concluída (etiquetas compra-realizada, comprou-modelo, veio-do-anuncio) e o caminho no CRM (negócio novo, etapa, ganho, perdido + motivo). Lá você monta o remarketing por etiqueta.",onde:"No SellFlux: Integrações › Webhook personalizado (lead) › copie a URL."},

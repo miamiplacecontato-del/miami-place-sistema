@@ -86,6 +86,7 @@ async function chaveApi(tok) {
 // É async: quem chama TEM que usar await (sem await a promessa conta como "liberado").
 async function authed(req) {
   if (!process.env.APP_PASSWORD) return false;
+  await aplicaMeta();
   const s = leSessao(req);
   if (s && s.ger) { const u = await leUsuario(s.uid); return !!(u && u.tipo === "gerencia" && !u.bloqueado); } // acesso GERÊNCIA: vale só enquanto existir
   if (s) return s.papel === "user" ? !!(await leUsuario(s.uid)) : true; // acesso individual: vale só enquanto existir
@@ -166,6 +167,18 @@ function store() {
   return null;
 }
 
+// Token da Meta colado em DIANA › Integrações (api/_meta.js): vale no lugar do da Vercel. Confere o Redis a cada 60 s.
+let _metaAt = 0;
+const _ENV0 = { t: process.env.META_ACCESS_TOKEN, c: process.env.META_AD_ACCOUNT }; // o que veio da Vercel
+async function aplicaMeta(forca) {
+  if (!forca && Date.now() - _metaAt < 60000) return; _metaAt = Date.now();
+  try {
+    const db = store(); if (!db) return; const c = await db.hgetall("meta:cfg");
+    if (c && c.token) { process.env.META_ACCESS_TOKEN = c.token; if (c.conta) process.env.META_AD_ACCOUNT = c.conta; }
+    else { if (_ENV0.t) process.env.META_ACCESS_TOKEN = _ENV0.t; else delete process.env.META_ACCESS_TOKEN; if (_ENV0.c) process.env.META_AD_ACCOUNT = _ENV0.c; else delete process.env.META_AD_ACCOUNT; }
+  } catch (_) {}
+}
+
 // para o conector do Claude chamar as rotas do sistema por dentro, como o usuário logado
 const cookieInterno = () => COOKIE + "=" + sessionToken("gerente");
 // acesso de vendedor (tipo APP): vê só o que é dele
@@ -183,4 +196,4 @@ const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t
 // dono do sistema: Paulo / acesso GERÊNCIA (cookie de gerente) ou automação com Bearer. Equipe e vendedores não.
 const ehDono = req => ["gerente", "api"].includes(papelDe(req));
 async function soDono(req, res) { if (ehDono(req)) return false; send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } }); return true; }
-module.exports = { ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store };
+module.exports = { ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };
