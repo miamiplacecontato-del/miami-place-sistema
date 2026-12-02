@@ -6190,7 +6190,7 @@ const mktNome=o=>[mktModelo(o.modelo),o.gb,o.cor&&o.cor.charAt(0)+o.cor.slice(1)
 // moldura dourada vazia no centro). O app escreve dentro da moldura: modelo, estado, preço no Pix, 12x, kit e "Comente EU QUERO".
 const MKT_BG=new Image();MKT_BG.onload=()=>{S.mkt.arte={};if(S.dianaSub==="marketing")mpVai(false)};MKT_BG.src="/fundos/natal-oferta.jpg?v=1";
 // FOTO DO iPHONE (traseira, sem fundo, gerada no Canva): public/fundos/iphones/<modelo>-<cor>.png. Lista abaixo = as que existem.
-const MKT_FOTOS=new Set(window.MKT_FOTOS_LISTA||["16-pro-max-branco"]),MKT_FOTO={};
+const MKT_FOTOS=new Set(window.MKT_FOTOS_LISTA||["16-pro-max-branco","14-preto","14-branco","14-pro-branco","15-azul","15-pro-branco","15-pro-natural"]),MKT_FOTO={};
 const mktCorGrupo=c=>{c=String(c||"").toLowerCase();return /branc|white|silver|prata|starlight|estelar/.test(c)?"branco":/pret|black|midnight|meia|grafite|space|cinza/.test(c)?"preto":/azul|blue|deep/.test(c)?"azul":/desert|desert|dourad|gold/.test(c)?"desert":/natural/.test(c)?"natural":/rosa|pink/.test(c)?"rosa":/verde|green/.test(c)?"verde":/laranja|orange/.test(c)?"laranja":/bord|burgundy/.test(c)?"bordo":c.replace(/[^a-z]/g,"")};
 const mktSlug=o=>mktModelo(o.modelo).toLowerCase().replace(/iphone\s*/,"").trim().replace(/\s+/g,"-")+"-"+mktCorGrupo(o.cor);
 function mktFoto(o){const k=mktSlug(o);if(!MKT_FOTOS.has(k))return null;let im=MKT_FOTO[k];if(!im){im=new Image();im.onload=()=>{S.mkt.arte={};if(S.dianaSub==="marketing")mpVai(false)};im.src="/fundos/iphones/"+k+".png?v=1";MKT_FOTO[k]=im}return im.complete&&im.naturalWidth?im:null}
