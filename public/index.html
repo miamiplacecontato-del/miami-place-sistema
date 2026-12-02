@@ -6186,29 +6186,39 @@ const mktDiaBR=iso=>new Date(iso).toLocaleDateString("sv-SE",{timeZone:"America/
 const mktHora=iso=>new Date(iso).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
 const mktModelo=m=>String(m||"iPhone").toLowerCase().replace(/iphone/,"iPhone").replace(/\b(pro|max|plus|mini|air)\b/g,w=>w[0].toUpperCase()+w.slice(1));
 const mktNome=o=>[mktModelo(o.modelo),o.gb,o.cor&&o.cor.charAt(0)+o.cor.slice(1).toLowerCase()].filter(Boolean).join(" · ");
-// ARTE DE NATAL (1080×1350, formato do feed/grupo): noite verde, neve, enfeites, preço em dourado
-function mktArte(o){const c=document.createElement("canvas");c.width=1080;c.height=1350;const g=c.getContext("2d"),F="'Helvetica Neue',Helvetica,Arial,sans-serif";
+// ARTE DE NATAL (1080×1350): fundo feito no Canva (public/fundos/natal-oferta.jpg — pinheiro, laço dourado, enfeites e uma
+// moldura dourada vazia no centro). O app escreve dentro da moldura: modelo, estado, preço no Pix, 12x, kit e "Comente EU QUERO".
+const MKT_BG=new Image();MKT_BG.onload=()=>{S.mkt.arte={};if(S.dianaSub==="marketing")mpVai(false)};MKT_BG.src="/fundos/natal-oferta.jpg?v=1";
+function mktArte(o){const c=document.createElement("canvas");c.width=1080;c.height=1350;const g=c.getContext("2d"),F="'Helvetica Neue',Helvetica,Arial,sans-serif",CX=541;
  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
- const cabe=(t,px,peso,max)=>{let p=px;do{g.font=peso+" "+p+"px "+F;p-=4}while(g.measureText(t).width>max&&p>30)};
- let gr=g.createLinearGradient(0,0,0,1350);gr.addColorStop(0,"#0F4029");gr.addColorStop(.55,"#08281B");gr.addColorStop(1,"#03120C");g.fillStyle=gr;g.fillRect(0,0,1080,1350);
- let rg=g.createRadialGradient(540,560,40,540,560,640);rg.addColorStop(0,"rgba(229,185,79,.20)");rg.addColorStop(1,"rgba(229,185,79,0)");g.fillStyle=rg;g.fillRect(0,0,1080,1350);
- let s=11;const rnd=()=>(s=(s*9301+49297)%233280)/233280;for(let i=0;i<110;i++){g.fillStyle="rgba(255,255,255,"+(.25+rnd()*.5).toFixed(2)+")";g.beginPath();g.arc(rnd()*1080,rnd()*1350,rnd()*3.2+.8,0,7);g.fill()}
- const bola=(x,y,r,cor)=>{g.strokeStyle="rgba(229,185,79,.75)";g.lineWidth=2;g.beginPath();g.moveTo(x,0);g.lineTo(x,y-r-8);g.stroke();g.fillStyle="#E5B94F";g.fillRect(x-9,y-r-12,18,14);const b=g.createRadialGradient(x-r/3,y-r/3,r/8,x,y,r);b.addColorStop(0,"#FFFFFF");b.addColorStop(.22,cor);b.addColorStop(1,"#2A0309");g.fillStyle=b;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
- bola(96,150,48,"#D7263D");bola(206,92,32,"#E5B94F");bola(300,176,26,"#D7263D");bola(984,140,44,"#E5B94F");bola(880,86,28,"#D7263D");
- g.textAlign="center";g.fillStyle="#E5B94F";g.font="700 30px "+F;g.fillText("M I A M I   P L A C E",540,250);
- g.fillStyle="#FFFFFF";g.font="800 64px "+F;g.fillText("OFERTA DE NATAL",540,330);
- g.fillStyle="#D7263D";rr(380,356,320,52,26);g.fill();g.fillStyle="#FFFFFF";g.font="800 26px "+F;g.fillText("SÓ NO GRUPO VIP",540,391);
- const nome=mktModelo(o.modelo);g.fillStyle="#FFFFFF";cabe(nome,104,"800",960);g.fillText(nome,540,520);
- const novo=/^NOVO/i.test(o.estado||""),det=[o.gb,o.cor&&o.cor.charAt(0)+o.cor.slice(1).toLowerCase(),novo?"Lacrado":"Seminovo",!novo&&o.bateria?"bateria "+o.bateria+"%":""].filter(Boolean).join(" · ");
- g.fillStyle="#D5E6DC";cabe(det,42,"500",960);g.fillText(det,540,585);
- g.fillStyle="rgba(3,18,12,.78)";rr(90,640,900,360,40);g.fill();g.strokeStyle="#E5B94F";g.lineWidth=4;rr(90,640,900,360,40);g.stroke();
- g.fillStyle="#E5B94F";g.font="700 34px "+F;g.fillText("NO PIX",540,708);
- const pv=mktPreco(o.pix);cabe(pv,150,"900",820);g.fillText(pv,540,850);
- g.fillStyle="#FFFFFF";const pc="ou 12x de "+mktBr(o.parcela)+" no cartão";cabe(pc,46,"600",820);g.fillText(pc,540,935);
- let y=1060;if(o.kit){g.fillStyle="#B3122E";rr(150,y-50,780,74,37);g.fill();g.fillStyle="#FFFFFF";const kt="🎁 KIT 360 AMET INCLUSO NO CARTÃO";cabe(kt,34,"800",740);g.fillText(kt,540,y);y+=90}else y+=20;
- g.fillStyle="#D5E6DC";g.font="600 34px "+F;g.fillText("🛡️ "+(novo?"1 ano de garantia":"9 meses de garantia da loja")+" · "+(o.qtd>1?o.qtd+" unidades":"1 unidade"),540,y);
- g.fillStyle="#E5B94F";rr(240,y+36,600,76,38);g.fill();g.fillStyle="#141006";g.font="800 34px "+F;g.fillText("Comente EU QUERO 👉",540,y+86);
- g.fillStyle="rgba(213,230,220,.7)";g.font="500 26px "+F;g.fillText("Shopping Serramar · Caraguatatuba",540,1318);
+ const cabe=(t,px,peso,max)=>{let p=px;do{g.font=peso+" "+p+"px "+F;p-=3}while(g.measureText(t).width>max&&p>22)};
+ const sombra=(b,cor)=>{g.shadowColor=cor||"rgba(0,0,0,.55)";g.shadowBlur=b;g.shadowOffsetY=b?3:0};
+ if(MKT_BG.complete&&MKT_BG.naturalWidth)g.drawImage(MKT_BG,0,0,1080,1350);
+ else{g.fillStyle="#0B2A1C";g.fillRect(0,0,1080,1350);g.strokeStyle="#C9A24A";g.lineWidth=3;rr(192,152,698,1060,18);g.stroke()}
+ // brilho suave atrás do preço
+ const rg=g.createRadialGradient(CX,620,20,CX,620,380);rg.addColorStop(0,"rgba(229,185,79,.16)");rg.addColorStop(1,"rgba(229,185,79,0)");g.fillStyle=rg;g.fillRect(192,152,698,1060);
+ g.textAlign="center";
+ // selo vermelho
+ g.fillStyle="#B3122E";rr(CX-195,200,390,58,29);g.fill();g.strokeStyle="#E5B94F";g.lineWidth=2;rr(CX-195,200,390,58,29);g.stroke();g.fillStyle="#FFFFFF";g.font="800 28px "+F;g.fillText("🎄 OFERTA DE NATAL",CX,239);
+ // modelo
+ const nome=mktModelo(o.modelo),novo=/^NOVO/i.test(o.estado||"");sombra(12);g.fillStyle="#FFFFFF";cabe(nome,88,"800",640);g.fillText(nome,CX,352);sombra(0);
+ const det=[o.gb,o.cor&&o.cor.charAt(0)+o.cor.slice(1).toLowerCase(),novo?"Lacrado":"Seminovo",!novo&&o.bateria?"bateria "+o.bateria+"%":""].filter(Boolean).join(" · ");
+ g.fillStyle="#D9E8DF";cabe(det,34,"500",640);g.fillText(det,CX,404);
+ // linha dourada
+ const lg=g.createLinearGradient(CX-260,0,CX+260,0);lg.addColorStop(0,"rgba(229,185,79,0)");lg.addColorStop(.5,"#E5B94F");lg.addColorStop(1,"rgba(229,185,79,0)");g.fillStyle=lg;g.fillRect(CX-260,440,520,2);
+ // preço
+ g.fillStyle="#E5B94F";g.font="700 30px "+F;g.fillText("NO PIX",CX,500);
+ const pv=mktPreco(o.pix),ouro=g.createLinearGradient(0,520,0,650);ouro.addColorStop(0,"#FFE9A8");ouro.addColorStop(.55,"#E5B94F");ouro.addColorStop(1,"#B8862B");
+ sombra(18,"rgba(0,0,0,.6)");g.fillStyle=ouro;cabe(pv,132,"900",630);g.fillText(pv,CX,630);sombra(0);
+ g.fillStyle="#FFFFFF";const pc="ou 12x de "+mktBr(o.parcela)+" no cartão";cabe(pc,40,"700",640);g.fillText(pc,CX,700);
+ let y=790;
+ if(o.kit){g.fillStyle="rgba(179,18,46,.92)";rr(CX-300,y-46,600,70,35);g.fill();g.strokeStyle="#E5B94F";g.lineWidth=2;rr(CX-300,y-46,600,70,35);g.stroke();g.fillStyle="#FFFFFF";const kt="🎁 KIT 360 AMET INCLUSO NO CARTÃO";cabe(kt,30,"800",560);g.fillText(kt,CX,y);y+=86}else y+=16;
+ g.fillStyle="#D9E8DF";cabe("🛡️ "+(novo?"1 ano de garantia":"9 meses de garantia da loja"),32,"600",640);g.fillText("🛡️ "+(novo?"1 ano de garantia":"9 meses de garantia da loja"),CX,y+20);
+ g.fillStyle="#FFD978";g.font="700 28px "+F;g.fillText((o.qtd>1?o.qtd+" unidades":"Só 1 unidade")+" · estoque limitado",CX,y+66);
+ // chamada
+ const by=Math.max(y+120,1010);sombra(10);const bt=g.createLinearGradient(0,by,0,by+80);bt.addColorStop(0,"#FFE08A");bt.addColorStop(1,"#D9A93A");g.fillStyle=bt;rr(CX-250,by,500,80,40);g.fill();sombra(0);
+ g.fillStyle="#1A1206";g.font="900 34px "+F;g.fillText("Comente EU QUERO 👉",CX,by+52);
+ g.fillStyle="rgba(217,232,223,.85)";g.font="500 23px "+F;g.fillText("Shopping Serramar · Caraguatatuba",CX,Math.min(by+130,1190));
  return c}
 function mktArteUrl(o){const M=S.mkt,k=[o.id,o.pix,o.parcela,o.kit,o.estado,o.bateria,o.qtd].join("|");if(M.arte[o.id]&&M.arte[o.id].k===k)return M.arte[o.id].u;let u="";try{u=mktArte(o).toDataURL("image/jpeg",.88)}catch(_){}M.arte[o.id]={k,u};return u}
 function dianaMarketing(){const M=S.mkt;if(!M.d&&!M.carr&&!M.erro)mktCarrega();
@@ -6268,7 +6278,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="
  if(ds.mktbaixa){const o=ach(ds.mktbaixa);if(!o)return;const a=document.createElement("a");a.href=mktArteUrl(o);a.download="Oferta Natal "+mktNome(o).replace(/[^\w ]+/g," ").trim()+".jpg";document.body.appendChild(a);a.click();a.remove();return}
  if(ds.mktoculta||ds.mktmostra){try{await mktPost("mkt_salva",{id:ds.mktoculta||ds.mktmostra,oculta:!!ds.mktoculta});mktCarrega(true)}catch(er){toast("Não salvou: "+er.message)}return}
  if(ds.mktenvia){const o=ach(ds.mktenvia);if(!o||M.env[o.id])return;M.env[o.id]=1;mpVai(false);tique();
-  try{const r=await mktPost("mkt_envia",{id:o.id,img:mktArteUrl(o),texto:o.texto});toast("📤 Oferta enviada no Grupo VIP");o.enviado={em:r.em,por:r.por,msgId:r.msgId}}catch(er){toast("Não enviou: "+er.message)}
+  try{try{await MKT_BG.decode()}catch(_){}delete M.arte[o.id];const r=await mktPost("mkt_envia",{id:o.id,img:mktArteUrl(o),texto:o.texto});toast("📤 Oferta enviada no Grupo VIP");o.enviado={em:r.em,por:r.por,msgId:r.msgId}}catch(er){toast("Não enviou: "+er.message)}
   delete M.env[o.id];mpVai(false);return}
  if(ds.mktapaga){try{await mktPost("mkt_apaga",{id:ds.mktapaga});toast("🗑️ Apagada do grupo");const o=ach(ds.mktapaga);if(o)o.enviado=null;mpVai(false)}catch(er){toast("Não apagou: "+er.message)}return}
 },true);
