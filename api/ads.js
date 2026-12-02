@@ -718,6 +718,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("tendencias", 600000)) R.tendencias = await require("./_tendencias").tick(db); } catch (e) { R.tendencias = { erro: e.message }; } })(),
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
           (async () => { try { if (await vez("ligavendas", 600000)) R.ligavendas = await require("./_analise").ligaVendas(7); } catch (e) { R.ligavendas = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("vipsnap", 1500000)) R.vipsnap = await require("./_vipanalise").snapshot(db); } catch (e) { R.vipsnap = { erro: e.message }; } })(),
           (async () => { try { if (await vez("mya", 600000)) R.mya = await require("./_mya").tick(db); } catch (e) { R.mya = { erro: e.message }; } })(),
           (async () => { try { if (await vez("qualidade", 110000)) { const r = await qualidade(db, "mes", temMeta, { max: 10, maxMs: 40000 }); R.qualidade = { lidas: r.feitosAgora, faltam: r.pendentes }; } } catch (e) { R.qualidade = { erro: e.message }; } })()
         ]);
@@ -837,6 +838,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "ig") { const I = require("./_insta"); const [conta, posts] = await Promise.all([I.conta(db, q.get("fresca") === "1"), I.lista(db)]); const rel = JSON.parse((await db.hget("relogio", "ultimo").catch(() => null)) || "null"); return send(res, 200, { conta, posts, relogio: rel && rel.em }); }
     if (q.get("op") === "ana_fav") { const H = (await db.hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); }
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
+    if (q.get("op") === "vip_analise") return send(res, 200, await require("./_vipanalise").analise(db));
     if (q.get("op") === "placar") return send(res, 200, await require("./_placar").placar());
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     // MyA: avaliação dos vendedores (dia/semana/mês). GET lê o guardado (ou só os números); gerar=1 refaz com o texto da IA (só gerência)
