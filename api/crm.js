@@ -569,6 +569,7 @@ module.exports = async (req, res) => {
         if (acao === "qr") {
           await fetch(`${url}/api/sessions`, { method: "POST", headers: H, body: JSON.stringify({ name: sessao, start: true, config: require("./_wahahist").CONFIG_NOVA }) }).catch(() => {});
           await require("./_wahahist").garanteStore(url, sessao, H); // histórico ligado é o padrão (27/11)
+          await require("./_wahahist").garanteWebhook(db, url, sessao, H); // aviso de mensagem nova sempre ligado (02/12)
           const sr = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { headers: H });
           if (sr.status === 401) return send(res, 200, { erro: "Não consegui conectar (a chave do servidor não confere). Confira a configuração." });
           let sj = await sr.json().catch(() => ({}));

@@ -51,4 +51,20 @@ async function tick(db, maxMs) {
   return { ok: true, conversas: conv, mensagens: msgs, acabou };
 }
 
-module.exports = { garanteStore, CONFIG_NOVA, marca, tick };
+// AVISO DE MENSAGEM NOVA (webhook): ao reconectar pelo QR a sessão nasce sem ele e o sistema para de receber mensagens de clientes
+// (aconteceu em 02/12/2026, das 11:14 às 13:00). Aqui a sessão sempre fica com o webhook certo.
+async function garanteWebhook(db, url, sessao, H) {
+  try {
+    let chave = await db.hget("waha:status", "chave"); if (!chave) return { ok: false, erro: "sem chave" };
+    const alvo = "https://diana.miamiplace.com.br/api/dc?op=waha&k=" + chave;
+    const s = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { headers: H }).then(r => r.ok ? r.json() : null);
+    if (!s) return { ok: false, erro: "sessão não existe" };
+    const cfg = Object.assign({}, s.config || {});
+    if ((cfg.webhooks || []).some(w => w && w.url === alvo)) return { ok: true, ja: true };
+    cfg.webhooks = [{ url: alvo, events: ["message.any", "session.status"] }];
+    const r = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { method: "PUT", headers: H, body: JSON.stringify({ name: sessao, config: cfg }) });
+    return { ok: r.ok, ligou: true };
+  } catch (e) { return { ok: false, erro: e.message }; }
+}
+
+module.exports = { garanteStore, garanteWebhook, CONFIG_NOVA, marca, tick };
