@@ -60,7 +60,7 @@ module.exports = async (req, res) => {
     // responde "recebido" NA HORA e trabalha depois: o WAHA manda um aviso de cada vez e espera a resposta;
     // se o sistema demora (foto/áudio/vídeo sendo copiados), a fila do WhatsApp atrasa horas (aconteceu em 18–19/11)
     const trabalho = (async () => {
-      try { await require("./_mensagens").salvar(corpo); } catch (e) { await db.hset("waha:status", "erroMsg", JSON.stringify({ em: Date.now(), erro: String(e.message).slice(0, 200) })).catch(() => {}); }
+      try { const sv = await require("./_mensagens").salvar(corpo); if (sv && sv.salva && sv.tipo === "audio" && corpo.payload && corpo.payload.id) { try { await require("./_analise").transcreveChegada(corpo.payload.id); } catch (_) {} } } catch (e) { await db.hset("waha:status", "erroMsg", JSON.stringify({ em: Date.now(), erro: String(e.message).slice(0, 200) })).catch(() => {}); }
       // automações da DIANA: resposta de botão e gatilho "mensagem recebida"
       try { await require("./_dianaexec").recebida(corpo); } catch (_) {}
       try { await require("./_auto").wahaEvento(db, corpo); } catch (_) {}

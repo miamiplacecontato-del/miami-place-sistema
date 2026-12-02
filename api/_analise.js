@@ -583,4 +583,19 @@ async function refaz(db, id, o = {}) { const L = String(id).startsWith("w:") ? a
 // teste da transcrição (para conferir o acesso ao AI Gateway)
 async function testaTranscricao(url) { const k = await pg(); try { await k.query("delete from public.conv_audio where url=$1", [url]); return { texto: await transcreve(k, url, tokGateway()), token: tokGateway() ? (process.env.AI_GATEWAY_API_KEY ? "chave" : "oidc") : "nenhum" }; } finally { await k.end().catch(() => {}); } }
 
-module.exports = { fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+// transcreve 1 áudio assim que chega (webhook do WAHA): 10% dos áudios já sumiam do servidor do WhatsApp (02/12/2026)
+async function transcreveChegada(id) { if (!GK.tem() && !tokGateway()) return ""; const k = await pg(); try { return await transcreve(k, "waha:" + id, tokGateway()); } finally { await k.end().catch(() => {}); } }
+// liga cada venda à conversa do cliente (pelo telefone): a venda guarda o código da conversa em vendas.conv_id (02/12/2026)
+async function ligaVendas(dias) {
+  const k = await pg();
+  try {
+    await k.query("alter table public.vendas add column if not exists conv_id text");
+    const r = await k.query(`update public.vendas v set conv_id = x.conv_id from (
+        select v2.loja_id, v2.id_mf, (select a.conv_id from public.conv_analise a where length(regexp_replace(coalesce(a.tel,''),'\\D','','g'))>=8 and right(regexp_replace(a.tel,'\\D','','g'),8)=right(regexp_replace(c.telefone,'\\D','','g'),8) order by a.ultima_msg desc nulls last limit 1) conv_id
+        from public.vendas v2 join public.clientes c on c.loja_id=v2.loja_id and c.id_mf=v2.cliente_id_mf
+        where v2.conv_id is null and v2.data > now() - ($1 || ' days')::interval and length(regexp_replace(coalesce(c.telefone,''),'\\D','','g'))>=8) x
+      where v.loja_id=x.loja_id and v.id_mf=x.id_mf and x.conv_id is not null`, [String(dias || 7)]);
+    return { ligadas: r.rowCount };
+  } finally { await k.end().catch(() => {}); }
+}
+module.exports = { ligaVendas, transcreveChegada, fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };

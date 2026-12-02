@@ -4577,7 +4577,7 @@ function dianaAnalise(){
    <div style="font-size:.8rem;color:#C4C4CC">${esc(c.resumo)}<div style="margin-top:4px">${c.objecao&&c.objecao!=="nenhuma"?`<span style="display:inline-block;background:${DAN_COR[c.objecao]||"#888"}33;color:${DAN_COR[c.objecao]||"#ccc"};border-radius:6px;padding:1px 6px;font-size:.7rem;margin:0 4px 3px 0">${esc((N.OBJECOES||{})[c.objecao]||c.objecao)}</span>`:""}${(c.erros||[]).map(e=>`<span style="display:inline-block;background:#3a1d22;color:#F87171;border-radius:6px;padding:1px 6px;font-size:.7rem;margin:0 4px 3px 0">${esc((N.ERROS||{})[e]||e)}</span>`).join("")}</div></div>
    <div style="text-align:right"><b style="font-size:1.2rem;color:${c.nota>=7?"#22C55E":c.nota>=5?"#F59E0B":"#EF4444"}">${c.nota==null?"—":c.nota}</b><div style="color:#929299;font-size:.68rem">nota</div></div></div>`).join("")||'<div style="color:#929299;padding:10px 0">Nenhuma conversa nesse filtro.</div>'}
   ${C.length>(D.mais||60)?`<button type="button" data-danmais style="margin-top:8px;width:100%;border:1px solid #303034!important;background:#202024!important;color:#D4D4D8!important;-webkit-text-fill-color:#D4D4D8!important;border-radius:10px;padding:9px;cursor:pointer">Ver mais ${C.length-(D.mais||60)}</button>`:""}</div>`;
- return dianaShell("analise",`<div class="dmeta">`+topo+trocaPainel()+trav+kpis+objBox+rank+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 16px">`+erros+resBox+`</div>`+lista+(D.det?danDetHtml(D.det,N):"")+`</div>`);
+ return dianaShell("analise",`<div class="dmeta">`+topo+plHtml()+trocaPainel()+trav+kpis+objBox+rank+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 16px">`+erros+resBox+`</div>`+lista+(D.det?danDetHtml(D.det,N):"")+`</div>`);
 }
 function danDetHtml(X,N){N=X.nomes||N||{};const a=X.analise||{},d=a.dados||{},hora=t=>new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
  const anexo=x=>{const u=esc(x.url||"");if(!u)return"";if(x.audio)return`<audio controls preload="none" src="${u}" style="width:240px;max-width:100%;display:block;margin-bottom:4px"></audio>${x.transcricao?`<div style="font-size:.78rem;color:#cfe8ff;background:#0f2234;border-radius:8px;padding:6px 8px;margin-bottom:4px">🎤 “${esc(x.transcricao)}”</div>`:`<div style="font-size:.7rem;color:#929299">🎤 áudio ainda não transcrito</div>`}`;if(/image/i.test(x.type||x.mimeType||""))return`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="" style="max-width:220px;border-radius:10px;display:block;margin-bottom:4px"></a>`;if(/video/i.test(x.type||x.mimeType||""))return`<video controls preload="none" src="${u}" style="max-width:240px;border-radius:10px;display:block;margin-bottom:4px"></video>`;return`<a href="${u}" target="_blank" rel="noopener" style="color:#7f9cf5">📎 ${esc(x.fileName||"arquivo")}</a>`};
@@ -6341,6 +6341,35 @@ document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.dataset|
  if(t.dataset.mktcampo){const b={id:t.dataset.id};b[t.dataset.mktcampo]=t.type==="checkbox"?t.checked:t.value;try{await mktPost("mkt_salva",b);toast("✓ Salvo (vai para o segundo cérebro)");mktCarrega(true)}catch(er){toast("Não salvou: "+er.message)}return}
  if(t.dataset.mktcfg){const b={};b[t.dataset.mktcfg]=t.type==="checkbox"?t.checked:+t.value;try{await mktPost("mkt_cfg",b);toast("✓ Salvo");mktCarrega(true)}catch(er){toast("Não salvou: "+er.message)}}
 });
+
+// ---------- PLACAR DA SEMANA (aba Análise do atendimento) — servidor: api/_placar.js (op=placar) ----------
+// Últimos 7 dias contra os 7 anteriores: 1ª resposta, orçamentos e follow-ups respondidos, vendas por origem/gatilho, ticket por vendedor, dias até a venda.
+S.pl=S.pl||{d:null,carr:false,erro:""};
+function plCarrega(){const P=S.pl;if(P.carr)return;P.carr=true;fetch("/api/ads?op=placar",{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);P.d=j;P.em=Date.now();P.erro=""}).catch(e=>{P.erro=e.message}).finally(()=>{P.carr=false;if(S.dianaSub==="analise")mpVai(false)})}
+function plHtml(){
+ const P=S.pl;if(!P.d&&!P.carr&&!P.erro)plCarrega();else if(P.d&&Date.now()-(P.em||0)>600000&&!P.carr)plCarrega();
+ const box="background:#171719;border:1px solid #29292D;border-radius:16px;padding:18px;margin-bottom:16px";
+ if(P.erro&&!P.d)return`<div style="${box};color:#F87171">Placar da semana não carregou: ${esc(P.erro)}</div>`;
+ if(!P.d)return`<div style="${box};color:#A1A1AA;text-align:center"><i class="fa-solid fa-spinner fa-spin"></i> Montando o placar da semana…</div>`;
+ const A=P.d.atual,B=P.d.anterior,pc=v=>v==null?"—":Math.round(v*100)+"%",rs=v=>v==null?"—":"R$ "+Math.round(v).toLocaleString("pt-BR"),min=v=>v==null?"—":v<60?Math.round(v)+" min":(v/60).toFixed(1).replace(".",",")+" h",dd=v=>v==null?"—":v<1?"no mesmo dia":(Math.round(v*10)/10+"").replace(".",",")+" dias";
+ // seta: melhor = verde. menor=true quando número menor é melhor (tempo, dias)
+ const seta=(a,b,menor)=>{if(a==null||b==null||a===b)return"";const bom=menor?a<b:a>b;return`<span style="color:${bom?"#22C55E":"#EF4444"};font-size:.78rem">${a>b?"▲":"▼"}</span>`};
+ const card=(t,v,sub,s)=>`<div style="background:#1d1d20;border:1px solid #29292D;border-radius:14px;padding:14px"><div style="color:#929299;font-size:.74rem;font-weight:700;letter-spacing:.05em">${t}</div><div style="font-size:1.6rem;font-weight:900;color:#F4F4F5;-webkit-text-fill-color:#F4F4F5;margin:3px 0">${v} ${s||""}</div><div style="color:#A1A1AA;font-size:.76rem">${sub}</div></div>`;
+ const lin=(L,tot)=>L.length?L.slice(0,8).map(x=>`<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid #202024;padding:6px 0;font-size:.82rem"><span style="color:#E4E4E7">${esc(x.nome)}</span><span style="color:#A1A1AA">${x.vendas} venda${x.vendas>1?"s":""} · ${tot==="ticket"?"ticket "+rs(x.ticket):rs(x.total)}</span></div>`).join(""):`<div style="color:#6b6680;font-size:.8rem">Nada ainda.</div>`;
+ const V=A.vendas;
+ return`<div style="${box}"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px"><div><div style="color:#E5B94F;font-size:.75rem;font-weight:700;letter-spacing:.08em"><i class="fa-solid fa-trophy"></i> PLACAR DA SEMANA</div><div style="color:#929299;font-size:.8rem">Últimos 7 dias · seta = comparação com os 7 dias antes</div></div></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+ ${card("1ª RESPOSTA (mediana)",min(A.resposta.medianaMin),pc(A.resposta.ate15)+" em até 15 min · "+A.resposta.n+" conversas",seta(A.resposta.medianaMin,B.resposta.medianaMin,true))}
+ ${card("ORÇAMENTOS RESPONDIDOS",pc(A.orcamentos.pct),A.orcamentos.respondidos+" de "+A.orcamentos.n+" (em até 24 h)",seta(A.orcamentos.pct,B.orcamentos.pct))}
+ ${card("FOLLOW-UPS RESPONDIDOS",pc(A.followups.pct),A.followups.respondidos+" de "+A.followups.n+" (em até 48 h)",seta(A.followups.pct,B.followups.pct))}
+ ${card("DIAS DO 1º ORÇAMENTO À VENDA",dd(A.diasAteVenda.medianaDias),A.diasAteVenda.mesmoDia==null?"sem dado":pc(A.diasAteVenda.mesmoDia)+" fecham no mesmo dia · "+A.diasAteVenda.n+" vendas medidas",seta(A.diasAteVenda.medianaDias,B.diasAteVenda.medianaDias,true))}
+ ${card("VENDAS (acima de R$ 300)",V.n,rs(V.total)+" · ticket "+rs(V.ticket),seta(V.n,B.vendas.n))}
+ </div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:14px">
+ <div><div style="color:#929299;font-size:.74rem;font-weight:700;margin-bottom:4px">VENDAS POR ORIGEM</div>${lin(V.porOrigem)}</div>
+ <div><div style="color:#929299;font-size:.74rem;font-weight:700;margin-bottom:4px">TICKET POR VENDEDOR</div>${lin(V.porVendedor.slice().sort((a,b)=>b.ticket-a.ticket),"ticket")}</div>
+ <div><div style="color:#929299;font-size:.74rem;font-weight:700;margin-bottom:4px">VENDAS POR GATILHO</div>${V.porGatilho.length?lin(V.porGatilho):`<div style="color:#6b6680;font-size:.8rem">Ainda não marcado: ${V.semGatilho} venda${V.semGatilho===1?"":"s"} sem gatilho. Falta o campo "Motivo do fechamento" na venda.</div>`}</div>
+ </div></div>`}
 
 /* ===== DIANA · Automações (estilo Sellflux): lista por categoria + canvas de blocos ligáveis, salvo no servidor ===== */
 const DCAT=[["remarketing","Remarketing","#E5B94F","arrows-rotate"],["vendas","Vendas","#3B82F6","cart-shopping"],["grupo","Grupo VIP","#A855F7","users-rectangle"],["lancamento","Lançamento","#F59E0B","rocket"],["meta","Meta Ads","#C9A24A","chart-line"],["blindagem","Blindagem","#A1A1AA","shield-halved"]];
