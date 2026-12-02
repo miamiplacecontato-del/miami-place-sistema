@@ -8797,7 +8797,8 @@ function prTexto(C,msgs){
   const so=especifico?prSoSeminovo(especifico):false,tem=especifico?prNoEstoque(especifico):null;
   if(especifico&&(so||tem)&&!(cond==="lacrado"&&!so&&!tem.lac)){
     const est=tem?(so||cond==="seminovo"?" Tenho o "+especifico+" seminovo aqui no estoque, disponível pra venda ✅":" Tenho o "+especifico+" aqui no estoque, disponível pra venda ✅"):"";
-    const aviso=so?(tem?" Ele não é mais fabricado lacrado, então o que existe hoje é seminovo — e com garantia da loja.":" O "+especifico+" não é mais fabricado lacrado, hoje só existe seminovo — e eu consigo um pra você com garantia da loja."):"";
+    // "não é mais fabricado lacrado" só se o cliente pediu/perguntou de lacrado (regra do Paulo, 02/12)
+    const aviso=so&&(cond==="lacrado"||/lacrad/.test(txt2))?(tem?" Ele não é mais fabricado lacrado, então o que existe hoje é seminovo — e com garantia da loja.":" O "+especifico+" não é mais fabricado lacrado, hoje só existe seminovo — e eu consigo um pra você com garantia da loja."):"";
     const condP=!so&&tem&&!cond?" Você procura ele lacrado ou seminovo?":"";
     return ola+acao+est+aviso+condP+(condP?" E me conta: já usa iPhone ou vai ser o seu primeiro?":envolve)}
   // CLIENTE PEDE TABELA/LISTA (regra do dono, 27/11): a loja NÃO trabalha com tabela — atendimento personalizado pra escolher o modelo certo
