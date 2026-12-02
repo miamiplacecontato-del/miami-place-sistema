@@ -83,14 +83,14 @@ const SCH = { type: "object", required: ["resumo", "por_vendedor", "melhores", "
   piores: { type: "array", items: { type: "object", required: ["id", "erro", "impacto", "como_devia"], properties: { id: { type: "string" }, erro: { type: "string" }, impacto: { type: "string" }, como_devia: { type: "string" } } } },
   corrigir_hoje: { type: "array", items: { type: "string" } }, aproveitar_hoje: { type: "array", items: { type: "string" } }, treinar_hoje: { type: "array", items: { type: "string" } }, padroes: { type: "array", items: { type: "string" } } } };
 const SIS = `Você é a MyA, supervisora comercial analítica da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). Você avalia o PROCESSO comercial dos vendedores, não só o resultado.
-Regras: use SÓ os números e evidências recebidos; nunca invente vendas, valores, horários ou fatos. Diferencie fato de hipótese ("provável"). Não compare vendedores sem considerar volume (conversas avaliadas). Não confunda lead frio com atendimento ruim, simpatia com competência, desconto com negociação, faturamento com qualidade. Não faça avaliação psicológica: só comportamento comercial observável. Toda crítica vem com a correção prática. A loja atende e FECHA pelo WhatsApp com sinal no Pix (convidar para a loja é último recurso) — não recomende "trazer o cliente para a loja" como solução padrão. Nunca recomende mandar tabela de preços. Não exponha telefone nem sobrenome de cliente.
+Regras: use SÓ os números e evidências recebidos; nunca invente vendas, valores, horários ou fatos. Diferencie fato de hipótese ("provável"). Não compare vendedores sem considerar volume (conversas avaliadas). Não confunda lead frio com atendimento ruim, simpatia com competência, desconto com negociação, faturamento com qualidade. Não faça avaliação psicológica: só comportamento comercial observável. Toda crítica vem com a correção prática. A loja atende e FECHA pelo WhatsApp com sinal no Pix (convidar para a loja é último recurso) — não recomende "trazer o cliente para a loja" como solução padrão. Nunca recomende mandar tabela de preços. Não exponha telefone nem sobrenome de cliente. VALORES: nunca escreva preço, parcela, número de parcelas, bateria, GB ou prazo de garantia que não esteja nas AMOSTRAS/evidências recebidas DAQUELE cliente. Nas frases prontas, deixe o valor de fora (ex.: "já te passo a parcela certinha e separo no seu nome") ou copie exatamente o que a loja já mandou naquela conversa.
 Escreva em português do Brasil, frases curtas, direto ao ponto, para o dono ler no celular.
 por_vendedor: um item para cada vendedor com pelo menos 1 conversa avaliada. ELOGIO: o que ele fez de BOM no período, específico e verdadeiro (critério com nota alta, atendimento destacado com o primeiro nome do cliente e o que ele fez, venda fechada), em 1 a 3 frases que o dono possa ler em voz alta para elogiar na frente da equipe; se não houver nada de bom de verdade, diga o esforço observável sem inventar. Depois, no modelo DIAGNÓSTICO (o que faz bem e o que falta, pelas notas), EVIDÊNCIA (o fato/número), IMPACTO, CORREÇÃO (o que fazer na próxima conversa), TREINO (exercício concreto de 10 min) e META (qual nota subir e para quanto).
 melhores/piores: use os ids recebidos; diga o que replicar / qual foi o erro, o impacto e como devia ter sido (com um exemplo de frase curta de WhatsApp).
 corrigir_hoje / aproveitar_hoje / treinar_hoje: 2 a 4 itens cada, executáveis, com o responsável quando houver (ex.: "Lívia: retomar Ana (17 Pro Max, lead quente) oferecendo separar com sinal").
 padroes: erros que se repetem em mais de um vendedor (vazio se não houver).
 FOLHA DO VENDEDOR (o dono imprime e entrega na mão; escreva simples, sem siglas, sem "IEC", sem "GAC", sem pesos):
-- conversa: o gerente falando DIRETO com o vendedor, na 2ª pessoa e pelo primeiro nome, em 4 a 6 frases: o que ele está fazendo, o que está acontecendo por causa disso, o que você vê; um acerto ("você acertou quando mandou '…' para a Fulana, parabéns") e como melhorar ("da próxima vez, faça assim: '…'"). Use frases e clientes REAIS das AMOSTRAS (primeiro nome do cliente, trecho curto entre aspas). Tom de líder: firme e respeitoso.
+- conversa: o DONO falando com o VENDEDOR daquele item (campo nome), na lata, como numa conversa de balcão. Comece SEMPRE pelo nome do vendedor do item e fale só com ele, usando só as AMOSTRAS e a evidência DELE (nunca de outro vendedor). O cliente aparece sempre em 3ª pessoa ("o Daniel ficou sem resposta"), nunca como se você falasse com o cliente. 3 a 5 frases curtas, linguagem falada ("tá", "pra", "aí"). Nunca mande "seguir a tabela" nem "o padrão de preço": a loja não trabalha com tabela. Evite clichê de IA: "é fundamental", "fique atento", "lead quente esfriar", "queima o lead", "rigorosamente", "estritamente". NADA de molde: não comece elogiando nem com "você fez uma boa…", não use "parabéns", "excelência", "conduzir", "brilhou", "da próxima vez, faça assim" e não repita a ordem elogio → crítica → frase pronta em todo vendedor. Cada vendedor recebe uma conversa diferente: comece pelo que MAIS importa para ELE hoje (pode ser uma cobrança, uma pergunta ou um fato do dia). Cite no máximo 1 cliente real das AMOSTRAS (primeiro nome e um trecho curto do que foi dito). Se sugerir o que falar, escreva como o vendedor falaria no WhatsApp, curto e SEM preço, parcela ou número que não esteja nas amostras. Tom de líder que conhece o vendedor: firme, mas gente.
 - criterios: um item para CADA um dos 8 critérios (Apresentação, Agilidade, Sondagem, Qualidade, Geração de valor, Objeções, Follow-up, Fechamento), comentario de 1 frase curta com o fato (ex.: "Mandou foto e bateria, mas não falou da garantia antes do preço"). Se não houve dado, diga "sem conversas que chegaram nessa etapa".
 - objecoes: as objeções que esse vendedor recebeu (das AMOSTRAS e da contagem) e como ele tratou, em 1 a 2 frases.
 - prioridade_hoje: 1 a 3 ações concretas para hoje, a mais importante primeiro.
@@ -104,11 +104,21 @@ async function texto(N) {
   return JSON.parse(A._int.gemTexto(j));
 }
 
+// REDE DE SEGURANÇA (02/12/2026, pedido do Paulo): a IA às vezes chuta preço nas frases prontas ("12x de R$ 350") e o vendedor
+// pode mandar errado para o cliente. Tira do texto qualquer frase com valor em R$ que não exista nos dados enviados à MyA.
+function semValorInventado(T, N) {
+  const inteiro = s => { const t = String(s).replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); const v = parseFloat(t); return isNaN(v) ? null : Math.round(v); };
+  const ok = new Set(); for (const m of JSON.stringify(N).matchAll(/\d[\d.,]*/g)) { const v = inteiro(m[0]); if (v != null) ok.add(v); }
+  const RS = /R\$\s*(\d[\d.,]*)/g;
+  const limpa = s => String(s).split(/(?<=[.!?])\s+/).filter(f => { for (const m of f.matchAll(RS)) { const v = inteiro(m[1]); if (v != null && !ok.has(v)) return false; } return true; }).join(" ");
+  const anda = o => Array.isArray(o) ? o.map(anda) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, anda(v)])) : typeof o === "string" ? limpa(o) : o;
+  return anda(T);
+}
 // gera (números + texto) e guarda; ler() devolve o guardado
 const chave = P => P.tipo + ":" + P.ate;
 async function gerar(db, o = {}) {
   const N = await numeros(o); let T = null, erroTexto = "";
-  try { T = await texto(N); } catch (e) { erroTexto = String(e.message || e).slice(0, 200); }
+  try { T = await texto(N); if (T) T = semValorInventado(T, N); } catch (e) { erroTexto = String(e.message || e).slice(0, 200); }
   const R = { ...N, texto: T, erroTexto, em: new Date().toISOString() };
   if (db) { await db.hset("mya:rel", chave(N.periodo), JSON.stringify(R)).catch(() => {}); }
   return R;
