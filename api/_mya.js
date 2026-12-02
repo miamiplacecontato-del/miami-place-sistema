@@ -34,7 +34,7 @@ async function numeros(o = {}) {
   const C = rows.map(r => { const d = r.dados || {}, comp = V[String(r.tel || "").slice(-8)] || [], m = d.mya || null, x = iec(m);
     return { id: r.conv_id, cliente: primeiro(d.nome_cliente || r.nome), vend: r.atendente || "Sem vendedor", ultima: r.ultima_msg, msgs: r.n_msgs || 0, tResp: r.t_resp, mya: m, iec: x && x.nota, nCrit: x ? x.n : 0,
       comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0), resultado: comp.length ? "comprou" : d.resultado || "", fase: d.fase || "", lead: d.lead || "", perda: d.motivo_perda || "", produto: d.iphone_procurado || d.produto || "",
-      resumo: d.resumo || "", proximo: d.proximo_passo || "", risco: d.risco_perda || "", objecao: d.objecao_principal || "", erros: (d.erros || []).map(e => e.tipo || e).slice(0, 4), add: d.venda_adicional || "", vazio: !!d.vazio };
+      resumo: d.resumo || "", proximo: d.proximo_passo || "", risco: d.risco_perda || "", objecao: d.objecao_principal || "", objTrecho: String(d.objecao_trecho || "").slice(0, 160), acertos: (d.acertos || []).map(String).slice(0, 3), evid: String((m && m.evidencia) || "").slice(0, 300), erros: (d.erros || []).map(e => e.tipo || e).slice(0, 4), add: d.venda_adicional || "", vazio: !!d.vazio };
   }).filter(c => !c.vazio && c.resultado !== "nao_era_venda" && c.fase !== "nao_era_venda" && !GERENTES.includes(c.vend)); // Paulo é o gerente, não vendedor (pedido dele 01/12): fora da avaliação
   const aberta = c => !c.comprou && ["atendimento", "orcamento", "negociacao", "visita", "compra_futura"].includes(c.fase);
   const perdida = c => !c.comprou && (c.fase === "perdido" || (c.perda && c.perda !== "nao_perdeu" && c.fase !== "compra_futura"));
@@ -47,6 +47,7 @@ async function numeros(o = {}) {
     return { nome, conversas: L.length, avaliadas: av.length, iec: n == null ? null : Math.round(n), faixa: FAIXA(n == null ? null : Math.round(n)), criterios: crit, tResp: mediana(L.map(c => c.tResp)),
       orcamentos: L.filter(orc).length, retorno: L.filter(c => aberta(c) && orc(c)).length,
       vendas: L.filter(c => c.comprou).length, fat: L.reduce((s, c) => s + c.fat, 0), abertas: L.filter(aberta).length, perdidas: L.filter(perdida).length,
+      objecoes: conta(L, c => c.objecao && c.objecao !== "nenhuma" ? (A.OBJECOES[c.objecao] || c.objecao) : null).slice(0, 5),
       leads: Object.fromEntries(conta(L, c => c.lead)), perdas: conta(L.filter(perdida), c => PERDA[c.perda] || null).slice(0, 4), addOport: L.filter(c => c.add).length,
       forte: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => NOME[k]), fraco: Object.entries(crit).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([k]) => NOME[k]) };
   }).sort((a, b) => (b.iec || 0) - (a.iec || 0));
@@ -65,13 +66,17 @@ async function numeros(o = {}) {
     criterios: Object.fromEntries(Object.keys(PESOS).map(k => [k, media(C.map(c => c.mya && +c.mya[k] >= 0 ? +c.mya[k] * 10 : null))])), perdas: conta(C.filter(perdida), c => PERDA[c.perda] || null).slice(0, 5),
     addOport: conta(C, c => c.add ? c.add.split(/[,.;]| e /)[0].trim().toLowerCase().slice(0, 30) : null).slice(0, 5) };
   const ex = c => ({ id: c.id, vend: c.vend, cliente: c.cliente, produto: c.produto, iec: c.iec, notas: c.mya, resumo: c.resumo, resultado: c.resultado, erros: c.erros });
-  return { periodo: P, pesos: PESOS, nomes: NOME, tot, vendedores, melhores: melhores.map(ex), piores: piores.map(ex), acao };
+  // amostras para a MyA escrever a "conversa do gerente" com exemplos reais (as de nota mais alta e mais baixa de cada um)
+  const amostras = {}; for (const [nome, L] of Object.entries(G)) { const av2 = L.filter(c => c.iec != null && c.msgs >= 3).sort((a, b) => b.iec - a.iec), pega = [...av2.slice(0, 3), ...av2.slice(-3)].filter((c, i, a) => a.indexOf(c) === i);
+    amostras[nome] = pega.map(c => ({ cliente: c.cliente, produto: c.produto, nota10: Math.round(c.iec) / 10, notas: c.mya, evidencia: c.evid, resumo: String(c.resumo).slice(0, 300), objecao: A.OBJECOES[c.objecao] || c.objecao || "", objecao_trecho: c.objTrecho, acertos: c.acertos, erros: c.erros, comprou: c.comprou })); }
+  tot.objecoes = conta(C, c => c.objecao && c.objecao !== "nenhuma" ? (A.OBJECOES[c.objecao] || c.objecao) : null).slice(0, 6);
+  return { periodo: P, pesos: PESOS, nomes: NOME, tot, vendedores, melhores: melhores.map(ex), piores: piores.map(ex), acao, amostras };
 }
 
 // texto da MyA (Gemini): recebe só números e evidências, sem telefone; devolve JSON com o relatório pronto
 const SCH = { type: "object", required: ["resumo", "por_vendedor", "melhores", "piores", "corrigir_hoje", "aproveitar_hoje", "treinar_hoje", "padroes"], properties: {
   resumo: { type: "string" },
-  por_vendedor: { type: "array", items: { type: "object", required: ["nome", "elogio", "diagnostico", "evidencia", "impacto", "correcao", "treino", "meta"], properties: { nome: { type: "string" }, elogio: { type: "string" }, diagnostico: { type: "string" }, evidencia: { type: "string" }, impacto: { type: "string" }, correcao: { type: "string" }, treino: { type: "string" }, meta: { type: "string" } } } },
+  por_vendedor: { type: "array", items: { type: "object", required: ["nome", "elogio", "conversa", "criterios", "objecoes", "prioridade_hoje", "diagnostico", "evidencia", "impacto", "correcao", "treino", "meta"], properties: { nome: { type: "string" }, elogio: { type: "string" }, conversa: { type: "string" }, criterios: { type: "array", items: { type: "object", required: ["criterio", "comentario"], properties: { criterio: { type: "string" }, comentario: { type: "string" } } } }, objecoes: { type: "string" }, prioridade_hoje: { type: "array", items: { type: "string" } }, diagnostico: { type: "string" }, evidencia: { type: "string" }, impacto: { type: "string" }, correcao: { type: "string" }, treino: { type: "string" }, meta: { type: "string" } } } },
   melhores: { type: "array", items: { type: "object", required: ["id", "porque", "replicar"], properties: { id: { type: "string" }, porque: { type: "string" }, replicar: { type: "string" } } } },
   piores: { type: "array", items: { type: "object", required: ["id", "erro", "impacto", "como_devia"], properties: { id: { type: "string" }, erro: { type: "string" }, impacto: { type: "string" }, como_devia: { type: "string" } } } },
   corrigir_hoje: { type: "array", items: { type: "string" } }, aproveitar_hoje: { type: "array", items: { type: "string" } }, treinar_hoje: { type: "array", items: { type: "string" } }, padroes: { type: "array", items: { type: "string" } } } };
@@ -81,10 +86,16 @@ Escreva em português do Brasil, frases curtas, direto ao ponto, para o dono ler
 por_vendedor: um item para cada vendedor com pelo menos 1 conversa avaliada. ELOGIO: o que ele fez de BOM no período, específico e verdadeiro (critério com nota alta, atendimento destacado com o primeiro nome do cliente e o que ele fez, venda fechada), em 1 a 3 frases que o dono possa ler em voz alta para elogiar na frente da equipe; se não houver nada de bom de verdade, diga o esforço observável sem inventar. Depois, no modelo DIAGNÓSTICO (o que faz bem e o que falta, pelas notas), EVIDÊNCIA (o fato/número), IMPACTO, CORREÇÃO (o que fazer na próxima conversa), TREINO (exercício concreto de 10 min) e META (qual nota subir e para quanto).
 melhores/piores: use os ids recebidos; diga o que replicar / qual foi o erro, o impacto e como devia ter sido (com um exemplo de frase curta de WhatsApp).
 corrigir_hoje / aproveitar_hoje / treinar_hoje: 2 a 4 itens cada, executáveis, com o responsável quando houver (ex.: "Lívia: retomar Ana (17 Pro Max, lead quente) oferecendo separar com sinal").
-padroes: erros que se repetem em mais de um vendedor (vazio se não houver).`;
+padroes: erros que se repetem em mais de um vendedor (vazio se não houver).
+FOLHA DO VENDEDOR (o dono imprime e entrega na mão; escreva simples, sem siglas, sem "IEC", sem "GAC", sem pesos):
+- conversa: o gerente falando DIRETO com o vendedor, na 2ª pessoa e pelo primeiro nome, em 4 a 6 frases: o que ele está fazendo, o que está acontecendo por causa disso, o que você vê; um acerto ("você acertou quando mandou '…' para a Fulana, parabéns") e como melhorar ("da próxima vez, faça assim: '…'"). Use frases e clientes REAIS das AMOSTRAS (primeiro nome do cliente, trecho curto entre aspas). Tom de líder: firme e respeitoso.
+- criterios: um item para CADA um dos 8 critérios (Apresentação, Agilidade, Sondagem, Qualidade, Geração de valor, Objeções, Follow-up, Fechamento), comentario de 1 frase curta com o fato (ex.: "Mandou foto e bateria, mas não falou da garantia antes do preço"). Se não houve dado, diga "sem conversas que chegaram nessa etapa".
+- objecoes: as objeções que esse vendedor recebeu (das AMOSTRAS e da contagem) e como ele tratou, em 1 a 2 frases.
+- prioridade_hoje: 1 a 3 ações concretas para hoje, a mais importante primeiro.
+- NUNCA escreva números de nota nos textos (nada de "nota 50", "nota 40", "IEC"): o papel já mostra cada nota de 0 a 10 ao lado. NUNCA use marcadores como "X", "[valor]" ou "Fulana": use o valor e o nome reais das amostras, ou escreva a frase sem o número.`;
 async function texto(N) {
   if (!N.tot.avaliadas) return null;
-  const corpo = { systemInstruction: { parts: [{ text: SIS }] }, contents: [{ role: "user", parts: [{ text: "PERÍODO: " + JSON.stringify(N.periodo) + "\nPESOS (IEC 0-100): " + JSON.stringify(N.pesos) + "\nTOTAIS: " + JSON.stringify(N.tot) + "\nVENDEDORES: " + JSON.stringify(N.vendedores) + "\nMELHORES ATENDIMENTOS: " + JSON.stringify(N.melhores) + "\nATENDIMENTOS QUE PRECISAM MELHORAR: " + JSON.stringify(N.piores) + "\nOPORTUNIDADES QUE PRECISAM DE AÇÃO: " + JSON.stringify(N.acao) }] }],
+  const corpo = { systemInstruction: { parts: [{ text: SIS }] }, contents: [{ role: "user", parts: [{ text: "PERÍODO: " + JSON.stringify(N.periodo) + "\nPESOS (IEC 0-100): " + JSON.stringify(N.pesos) + "\nTOTAIS: " + JSON.stringify(N.tot) + "\nVENDEDORES: " + JSON.stringify(N.vendedores) + "\nMELHORES ATENDIMENTOS: " + JSON.stringify(N.melhores) + "\nATENDIMENTOS QUE PRECISAM MELHORAR: " + JSON.stringify(N.piores) + "\nOPORTUNIDADES QUE PRECISAM DE AÇÃO: " + JSON.stringify(N.acao) + "\nAMOSTRAS DE CONVERSAS POR VENDEDOR (use para citar exemplos reais): " + JSON.stringify(N.amostras || {}) }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: SCH, temperature: 0.3 } };
   const j = await A._int.gemini(A._int.GEM_ANALISE, corpo);
   return JSON.parse(A._int.gemTexto(j));
@@ -124,6 +135,7 @@ async function folha(db, o = {}) {
   if (!D.texto && D.tot.avaliadas && o.gerar) D = await gerar(db, { tipo: "dia", dia: P.ate });
   const M = await numeros({ tipo: "mes", dia: P.ate });
   let metas = []; try { metas = ((await require("./_miami").miami({ v: "comissao", mes: P.ate.slice(0, 7) })).linhas || []).map(x => ({ vendedor: x.vendedor, vendas: x.vendas, vendido: (x.apar || 0) + (x.acc || 0), meta: x.meta || null, ating: x.ating == null ? null : x.ating, faixa: x.faixa || "" })); } catch (e) { metas = [{ erro: e.message }]; }
-  return { dia: P.ate, d: D, mes: { periodo: M.periodo, tot: M.tot, vendedores: M.vendedores }, metas };
+  let vendasDia = []; try { const k = await require("./_mensagens").conecta(); try { vendasDia = (await k.query("select upper(coalesce(nullif(e.vendedor_local,''), v.vendedor)) vend, count(*)::int n, coalesce(sum(v.total),0)::float8 fat from public.vendas v left join public.venda_extra e on e.id_mf=v.id_mf where v.status='concluido' and v.data::date = $1::date group by 1", [P.ate])).rows; } finally { await k.end().catch(() => {}); } } catch (_) {}
+  return { dia: P.ate, d: D, mes: { periodo: M.periodo, tot: M.tot, vendedores: M.vendedores }, metas, vendasDia };
 }
 module.exports = { numeros, gerar, ler, tick, folha, iec, PESOS, NOME };
