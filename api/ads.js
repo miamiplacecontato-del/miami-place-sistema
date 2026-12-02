@@ -688,11 +688,13 @@ module.exports = async (req, res) => {
       }
     }
   }
-  if (!temMeta && !temWindsor) return send(res, 200, { configurado: false });
+  // o relógio (op=relogio) roda mesmo sem a chave do Meta — antes ficava parado inteiro sem ela (descoberto na mudança de conta, 02/12/2026)
+  const ehRelogio = req.method === "POST" && (await readBody(req).catch(() => ({}))).op === "relogio";
+  if (!temMeta && !temWindsor && !ehRelogio) return send(res, 200, { configurado: false });
   const db = store(), limpa = () => db && db.hdel("ads:cache", "ads:" + per).catch(() => {});
   try {
     if (req.method === "POST") {
-      if (!temMeta) return send(res, 400, { error: { code: "so_meta", message: "Mexer nos anúncios precisa da chave do Facebook" } });
+      if (!temMeta && !ehRelogio) return send(res, 400, { error: { code: "so_meta", message: "Mexer nos anúncios precisa da chave do Facebook" } });
       const b = await readBody(req).catch(() => ({})), id = String(b.id || "").replace(/\D/g, "");
       // apaga as origens recuperadas do histórico (só via "historico"; as do WhatsApp ficam)
       // relógio geral (o banco chama a cada 2 min): Instagram, automações da DIANA, análise das conversas e qualidade dos leads
