@@ -80,6 +80,7 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
  // onde melhorar: critérios abaixo de 70, do que mais pesa no IEC para o que menos pesa
  const melhorar=c=>crits.filter(k=>c&&c[k]!=null&&c[k]<70).map(k=>({k,n:c[k],perda:(100-c[k])*(PE[k]||10)})).sort((a,b)=>b.perda-a.perda).slice(0,3);
  const vDia={},vMes={},meta={};(P.vendedores||[]).forEach(v=>vDia[myaChave(v.nome)]=v);(MS.vendedores||[]).forEach(v=>vMes[myaChave(v.nome)]=v);(F.metas||[]).forEach(m=>{if(m.vendedor)meta[myaChave(m.vendedor)]=m});
+ MYA_PRIO.forEach(k=>{const m=meta[k]||{};if(!m.meta)meta[k]={...m,vendedor:k,meta:122000,vendido:m.vendido||0,ating:(m.vendido||0)/122000}}); // Gabriel, Luiz e Lívia sempre com a meta individual padrão
  const outros=[...new Set([...Object.keys(vDia),...Object.keys(vMes)])].filter(k=>k&&!MYA_PRIO.includes(k)&&!MYA_FORA.includes(k));
  const ordem=[...MYA_PRIO,...outros],nomeDe=k=>myaNomeBonito[k]||((vDia[k]||vMes[k]||{}).nome)||k;
  const taxa=v=>v&&v.orcamentos?v.vendas/v.orcamentos*100:null;
@@ -99,6 +100,12 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
  f(7.5,"bold");doc.setTextColor(110);cols.forEach(([n,x])=>tx(n,x,y,x===X1?{align:"right"}:{}));doc.setTextColor(0);y+=5;doc.setDrawColor(220);doc.line(X0,y,X1,y);y+=12;
  ordem.forEach(k=>{const v=vDia[k]||{},m=meta[k]||{},vd=vendDia[k]||{n:0,fat:0},md=metaDia(m);f(9,MYA_PRIO.includes(k)?"bold":"normal");tx(nomeDe(k),X0,y);doc.setTextColor(...cor(v.iec));f(9,"bold");tx(n10(v.iec),X0+92,y);doc.setTextColor(0);f(9);tx(v.conversas||0,X0+165,y);tx(v.orcamentos||0,X0+218,y);tx(v.vendas||0,X0+278,y);tx(br(vd.fat),X0+322,y);tx(md?br(md):"—",X0+405,y);f(9,"bold");doc.setTextColor(...(md==null?[150,150,150]:vd.fat>=md?[34,160,80]:[210,50,50]));tx(md==null?"—":vd.fat>=md?"SIM":"NÃO",X1,y,{align:"right"});doc.setTextColor(0);y+=14});
  y+=2;f(7);doc.setTextColor(120);tx("Meta do dia = meta do mês ÷ "+ultimoDia+" dias. \"Vendeu (sistema)\" = vendas lançadas no Miami Phone nesse dia.",X0,y);doc.setTextColor(0);y+=14;
+ {const quem=ordem.filter(k=>vDia[k]&&vDia[k].avaliadas);if(quem.length){sec("AS 8 NOTAS DE CADA UM (0 A 10)");const cx=k=>X0+150+k*((W-150)/(quem.length+1));
+  f(7.8,"bold");doc.setTextColor(110);tx("Critério",X0,y);quem.forEach((k,i)=>tx(nomeDe(k),cx(i),y));tx("Equipe",cx(quem.length),y);doc.setTextColor(0);y+=4;doc.setDrawColor(220);doc.line(X0,y,X1,y);y+=11;
+  crits.forEach(c=>{f(8.8,"bold");tx(NM[c]||c,X0,y);quem.forEach((k,i)=>{const n=(vDia[k].criterios||{})[c];doc.setTextColor(...cor(n));tx(n10(n),cx(i),y)});const ne=(t.criterios||{})[c];doc.setTextColor(...cor(ne));tx(n10(ne),cx(quem.length),y);doc.setTextColor(0);y+=12.5});
+  f(9,"bold");tx("Nota do atendimento",X0,y+2);quem.forEach((k,i)=>{doc.setTextColor(...cor(vDia[k].iec));tx(n10(vDia[k].iec),cx(i),y+2)});doc.setTextColor(...cor(t.iec));tx(n10(t.iec),cx(quem.length),y+2);doc.setTextColor(0);y+=16}}
+ {const ld={quente:0,morno:0,frio:0};(P.vendedores||[]).forEach(v=>{for(const k in ld)ld[k]+=((v.leads||{})[k]||0)});const pd=(t.perdas||[]).map(([a,b])=>a+" ("+b+")").join(" · ");
+  sec("CLIENTES DO DIA");par("Leads quentes: "+ld.quente+"   ·   mornos: "+ld.morno+"   ·   frios: "+ld.frio+"   ·   ficaram para retornar: "+(g.retornoPendente||0),8.8,"bold");if(pd)par("Motivos de perda: "+pd,8.6);if((t.addOport||[]).length)par("Venda de acessório que dava para fazer: "+t.addOport.map(([a,b])=>a+" ("+b+")").join(" · "),8.6)}
  const bomL=c=>crits.filter(k=>c&&c[k]!=null&&c[k]>=80).sort((a,b)=>c[b]-c[a]).slice(0,3);
  const mPor={};(P.melhores||[]).forEach(x=>mPor[x.id]=x);
  sec("O QUE A EQUIPE FEZ DE BOM — ELOGIAR");{const B=bomL(t.criterios),ML=((T&&T.melhores)||[]).map(m=>({...m,...(mPor[m.id]||{})})).filter(m=>!MYA_FORA.includes(myaChave(m.vend)));
@@ -109,7 +116,7 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
  sec("ONDE A EQUIPE PRECISA MELHORAR");
  const tm=melhorar(t.criterios);if(!tm.length)par(t.avaliadas?"Nenhuma nota da equipe abaixo de 7. Manter o padrão.":"Ainda sem conversas avaliadas neste dia.");
  tm.forEach((x,i)=>{quebra(30);f(9.2,"bold");doc.setTextColor(...cor(x.n));tx((i+1)+". "+(NM[x.k]||x.k)+" — nota "+n10(x.n)+" de 10",X0,y);doc.setTextColor(0);y+=11;par(MYA_DICA[x.k]||"",8.6,"normal",12);y+=3});
- if(T){const lst=(tt,L)=>{if(!L||!L.length)return;quebra(24);f(9.2,"bold");tx(tt,X0,y);y+=11;L.forEach(z=>par("•  "+z,8.6,"normal",8));y+=3};
+ if(T){const lst=(tt,L)=>{if(!L||!L.length)return;quebra(24);f(9.2,"bold");tx(tt,X0,y);y+=11;L.slice(0,3).forEach(z=>par("•  "+z,8.6,"normal",8));y+=3};
   sec("PLANO DE HOJE");lst("Corrigir",T.corrigir_hoje);lst("Aproveitar",T.aproveitar_hoje);lst("Treinar (10 min no Boa tarde em pé)",T.treinar_hoje);
   if((T.padroes||[]).length)lst("Erros que se repetem na equipe",T.padroes)}
  // ===== UMA PÁGINA POR VENDEDOR =====
@@ -120,7 +127,8 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
   [["META DO DIA",md?br(md):"—",m.meta?"meta do mês "+br(m.meta)+" · no mês: "+br(m.vendido)+" ("+pc(m.ating*100)+")":"sem meta individual"],
    ["VENDEU NO DIA",br(vd.fat),(vd.n||0)+" venda(s) no sistema"+(md?(vd.fat>=md?" · bateu a meta do dia":" · faltou "+br(md-vd.fat)):""),md==null?null:vd.fat>=md?[34,160,80]:[210,50,50]],
    ["CONVERSAS",(v&&v.conversas)||0,"clientes atendidos"+(v&&v.tResp!=null?" · respondeu em "+v.tResp+" min (metade)":"")],
-   ["ORÇAMENTOS / VENDAS",((v&&v.orcamentos)||0)+" / "+((v&&v.vendas)||0),"conversão "+pc(tx2)+" (meta "+metaC+"%)",tx2==null?null:tx2>=metaC?[34,160,80]:[210,50,50]]].forEach((c,i)=>caixa2(X0+i*(c4+6),c4,...c));y+=68;
+   ["ORÇAMENTOS / VENDAS",((v&&v.orcamentos)||0)+" / "+((v&&v.vendas)||0),"conversão "+pc(tx2)+" (meta "+metaC+"%)",tx2==null?null:tx2>=metaC?[34,160,80]:[210,50,50]]].forEach((c,i)=>caixa2(X0+i*(c4+6),c4,...c));y+=66;
+  if(v){const ld=v.leads||{};f(8.4,"bold");doc.setTextColor(80);tx("Leads: "+(ld.quente||0)+" quentes · "+(ld.morno||0)+" mornos · "+(ld.frio||0)+" frios   ·   para retornar: "+(v.retorno||0)+"   ·   perdidos: "+(v.perdidas||0)+(v.tResp!=null?"   ·   resposta (metade dos clientes): "+v.tResp+" min":""),X0,y);doc.setTextColor(0);y+=14}
   if(!v||!v.avaliadas){sec("CONVERSA DO GERENTE");par("Ainda sem conversas avaliadas neste dia. Para entrar aqui, o atendimento precisa estar no WhatsApp da loja com você como atendente (ou você se apresentar pelo nome na conversa).",9,"italic")}
   else{
    sec("CONVERSA DO GERENTE COM "+nome.toUpperCase());
@@ -129,8 +137,17 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
    sec("AS 8 NOTAS (0 A 10)");
    const CM={};((PV&&PV.criterios)||[]).forEach(c=>{CM[semAc(c.criterio).replace(/[^a-z]/g,"")]=c.comentario});
    const chave={apresentacao:"apresentacao",agilidade:"agilidade",sondagem:"sondagem",qualidade:"qualidade",valor:"geracaodevalor",objecoes:"objecoes",followup:"followup",fechamento:"fechamento"};
-   crits.forEach(c=>{const nn=v.criterios?v.criterios[c]:null,com=CM[chave[c]]||CM[semAc(NM[c]||c).replace(/[^a-z]/g,"")]||"";const Lc=doc.splitTextToSize(com,W-150);quebra(Math.max(1,Lc.length)*10.4+4);
-    f(9,"bold");tx(NM[c]||c,X0,y);doc.setTextColor(...cor(nn));f(11,"bold");tx(n10(nn),X0+108,y,{align:"right"});doc.setTextColor(0);f(8.4);Lc.forEach((l,i)=>tx(l,X0+122,y+i*10.4));y+=Math.max(1,Lc.length)*10.4+3.2});
+   f(7,"bold");doc.setTextColor(120);tx("no dia",X0+108,y-2,{align:"right"});tx("no mês",X0+150,y-2,{align:"right"});doc.setTextColor(0);y+=9;
+   crits.forEach(c=>{const nn=v.criterios?v.criterios[c]:null,nm=vm&&vm.criterios?vm.criterios[c]:null,com=CM[chave[c]]||CM[semAc(NM[c]||c).replace(/[^a-z]/g,"")]||"";const Lc=doc.splitTextToSize(com,W-170);quebra(Math.max(1,Lc.length)*10.4+4);
+    f(9,"bold");tx(NM[c]||c,X0,y);doc.setTextColor(...cor(nn));f(11,"bold");tx(n10(nn),X0+108,y,{align:"right"});doc.setTextColor(140);f(9);tx(n10(nm),X0+150,y,{align:"right"});doc.setTextColor(0);f(8.4);Lc.forEach((l,i)=>tx(l,X0+164,y+i*10.4));y+=Math.max(1,Lc.length)*10.4+3.2});
+   if(PV&&(PV.melhor||PV.pior)){sec("MELHOR E PIOR ATENDIMENTO DO DIA");
+    if(PV.melhor&&PV.melhor.o_que_fez){quebra(24);f(9,"bold");doc.setTextColor(34,130,70);tx("Melhor: "+(PV.melhor.cliente||""),X0,y);doc.setTextColor(0);y+=11;par(PV.melhor.o_que_fez,8.6,"normal",10)}
+    if(PV.pior&&PV.pior.o_que_aconteceu&&!/sem outro atendimento/i.test(PV.pior.o_que_aconteceu)){quebra(24);f(9,"bold");doc.setTextColor(200,50,50);tx("Precisava melhorar: "+(PV.pior.cliente||""),X0,y);doc.setTextColor(0);y+=11;par(PV.pior.o_que_aconteceu,8.6,"normal",10);if(PV.pior.como_devia)par("Como devia ser: "+PV.pior.como_devia,8.6,"italic",10)}}
+   if((v.lista||[]).length){sec("SEUS ATENDIMENTOS DO DIA ("+v.conversas+")");const C2=[["Cliente",X0,70],["Aparelho",X0+72,92],["Nota",X0+168,24],["Resultado",X0+196,72],["Objeção",X0+270,86],["Próximo passo",X0+358,W-358]];
+    f(7.2,"bold");doc.setTextColor(110);C2.forEach(([n,x])=>tx(n,x,y));doc.setTextColor(0);y+=3;doc.setDrawColor(225);doc.line(X0,y,X1,y);y+=9;
+    v.lista.slice(0,10).forEach(r=>{quebra(11);const cel=(txt,x,w)=>{let z=String(txt||"—");while(z.length>2&&doc.getTextWidth(z)>w)z=z.slice(0,-2);if(z!==String(txt||"—"))z=z.replace(/\s*\S*$/,"")+"…";tx(z,x,y)};
+     f(7.6,"bold");cel(r.cliente,X0,68);f(7.6);cel(r.produto,X0+72,90);doc.setTextColor(...cor(r.nota));f(7.6,"bold");tx(n10(r.nota),X0+168,y);doc.setTextColor(...(r.comprou?[34,140,70]:[0,0,0]));f(7.6,r.comprou?"bold":"normal");cel(r.comprou?"Comprou":r.fase,X0+196,70);doc.setTextColor(0);f(7.6);cel(r.objecao,X0+270,84);cel(r.proximo,X0+358,W-360);y+=10.6})}
+   if((v.addLista||[]).length){f(8.4,"bold");doc.setTextColor(150,110,20);par("Acessório que dava para vender junto: "+v.addLista.join(" · "),8.4,"bold");doc.setTextColor(0)}
    if((v.objecoes||[]).length||(PV&&PV.objecoes)){sec("OBJEÇÕES QUE VOCÊ RECEBEU");if((v.objecoes||[]).length)par(v.objecoes.map(([a,b])=>a+" ("+b+")").join("   ·   "),8.8,"bold");if(PV&&PV.objecoes)par(PV.objecoes,8.8)}
    sec("O QUE PRIORIZAR HOJE");
    const pr=(PV&&PV.prioridade_hoje&&PV.prioridade_hoje.length)?PV.prioridade_hoje:melhorar(v.criterios).map(x=>(NM[x.k]||x.k)+": "+(MYA_DICA[x.k]||""));
