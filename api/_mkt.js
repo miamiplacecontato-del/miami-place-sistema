@@ -45,7 +45,7 @@ async function ofertas(db) {
     it.texto = texto(it, !!c.roleta);
     return it;
   }).sort((a, b) => (a.oculta - b.oculta) || ((b.dias || 0) - (a.dias || 0)));
-  return { itens, kit, roleta: !!c.roleta, grupo: GRUPO, em: new Date().toISOString() };
+  return { itens, kit, roleta: !!c.roleta, fotos: c.fotos || {}, grupo: GRUPO, em: new Date().toISOString() };
 }
 // painel = ofertas + números de ontem e do mês (para o "O que olhar hoje")
 async function painel(db) {
@@ -69,6 +69,8 @@ async function cfgSalva(db, b) {
   if ("roleta" in b) c.roleta = !!b.roleta;
   if ("kit" in b) { const v = +b.kit; if (v > 0 && v < 5000) c.kit = v; }
   if ("metaMes" in b) { const v = +b.metaMes; if (v > 0) c.metaMes = v; }
+  // foto própria do aparelho (tirada na loja) para um modelo+cor: substitui a foto do Canva na arte
+  if (b.foto && /^[a-z0-9-]{3,40}$/.test(String(b.foto.slug || ""))) { c.fotos = c.fotos || {}; const u = String(b.foto.url || ""); if (/^\/api\/midia\?op=libarq&id=[a-f0-9]{24}$/.test(u)) c.fotos[b.foto.slug] = u; else delete c.fotos[b.foto.slug]; }
   await db.hset("mkt:cfg", "v", JSON.stringify(c));
   return { ok: true, cfg: c };
 }
