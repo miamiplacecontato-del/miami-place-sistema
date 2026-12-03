@@ -566,7 +566,7 @@ function dianaEmBreve(key){const m=DMENU.find(x=>x[0]===key)||[key,key,"circle"]
  return dianaShell(key,main);
 }
 function mpDiana(){
- if(mpEhCrm())return dianaAtendimento();
+ if(mpEhCrm()&&S.dianaSub!=="followup")return dianaAtendimento();
  if(mpEhMidias()){if(S.dianaSub!=="tendencias")S.dianaSub="instagram";return S.dianaSub==="tendencias"?dianaTendencias():dianaInstagram();}
  if(S.dianaAutos===undefined){if(!S.dianaCarregando)dCarrega();return dianaWrap('<div style="color:#A1A1AA;padding:40px;text-align:center"><i class="fa-solid fa-spinner fa-spin"></i> Carregando automações…</div>');}
  if(S.dianaAutoId&&S.dianaAutos.some(x=>x.id===S.dianaAutoId))return dianaFlow();

@@ -105,8 +105,8 @@ async function boot(){
   await mpSessao();
   if(mpEhCrm()&&!/^#crm/.test(location.hash))history.replaceState({},"","#crm/conversas");
   renderTabs();route();setSrc();
-  if(MP_SITE&&mpEhCrm()){setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);return}
   const mcp=await claude.use("mcp").catch(()=>null);S.mcp=mcp;
+  if(MP_SITE&&mpEhCrm()){setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);return} // vendedor só CRM: sem as pré-cargas de vendas/estoque
   if(MP_SITE){setSrc();if(S.tab==="crm")setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);mpGaranteEstoque().catch(()=>{});mpPreCarrega();mpAbreDoApp();setInterval(()=>{if(document.visibilityState==="visible")mpPreCarrega(true)},300000);return}
   if(!mcp){S.vendasErr=S.estoqueErr=S.crmErr="Conexões indisponíveis agora.";setSrc();render();}
   else{
@@ -194,9 +194,8 @@ async function loadPreVenda(fresh){if(!S.mcp)return;
 let crmLoading=false;
 async function loadCRM(force){if(!S.mcp||crmLoading)return;crmLoading=true;S.crmErr=null;setSrc();
   const errs=[];
-  await Promise.all(STAGES.map(async st=>{try{const r=await S.mcp.callTool(DC,"DATACRAZY_business_list_by_stage",{stageId:st.id,limit:50},{cache:{staleTime:force?0:300000,gcTime:86400000,refresh:!!force}});
-    const p=parsePayload(r)||{};S.crm[st.id]={data:p.data||[],count:p.count??(p.data||[]).length,total:p.total??0};}catch(e){errs.push(e)}}));
-  if(errs.length){S.crmErr=errText(errs[0],"DataCrazy")+(errs.length<STAGES.length?" ("+errs.length+" etapas falharam)":"")}
+  await Promise.all(STAGES.map(async st=>{try{const p=await dcCall("DATACRAZY_business_list_by_stage",{stageId:st.id,limit:50})||{};S.crm[st.id]={data:p.data||[],count:p.count??(p.data||[]).length,total:p.total??0};}catch(e){errs.push(e)}}));
+  if(errs.length){S.crmErr=errText(errs[0],"CRM")+(errs.length<STAGES.length?" ("+errs.length+" etapas falharam)":"")}
   S.crmAt=Date.now();crmLoading=false;setSrc();render();}
 async function refreshAll(){if(!S.mcp)return;try{await S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}loadCRM(true);if(!MP_SITE){S.aoVivo=false;setSrc();await (abrindo||Promise.resolve());await miamiAtualiza(120);return atualizaAoAbrir()}loadVendas(false,true);loadFluxo(true);loadPreVenda(true)}
 /* o banco copia do sistema de vendas enquanto o app está aberto; o servidor segura para não repetir antes do tempo */

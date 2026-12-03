@@ -1631,8 +1631,8 @@ async function boot(){
   await mpSessao();
   if(mpEhCrm()&&!/^#crm/.test(location.hash))history.replaceState({},"","#crm/conversas");
   renderTabs();route();setSrc();
-  if(MP_SITE&&mpEhCrm()){setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);return}
   const mcp=await claude.use("mcp").catch(()=>null);S.mcp=mcp;
+  if(MP_SITE&&mpEhCrm()){setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);return} // vendedor só CRM: sem as pré-cargas de vendas/estoque
   if(MP_SITE){setSrc();if(S.tab==="crm")setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);mpGaranteEstoque().catch(()=>{});mpPreCarrega();mpAbreDoApp();setInterval(()=>{if(document.visibilityState==="visible")mpPreCarrega(true)},300000);return}
   if(!mcp){S.vendasErr=S.estoqueErr=S.crmErr="Conexões indisponíveis agora.";setSrc();render();}
   else{
@@ -1720,9 +1720,8 @@ async function loadPreVenda(fresh){if(!S.mcp)return;
 let crmLoading=false;
 async function loadCRM(force){if(!S.mcp||crmLoading)return;crmLoading=true;S.crmErr=null;setSrc();
   const errs=[];
-  await Promise.all(STAGES.map(async st=>{try{const r=await S.mcp.callTool(DC,"DATACRAZY_business_list_by_stage",{stageId:st.id,limit:50},{cache:{staleTime:force?0:300000,gcTime:86400000,refresh:!!force}});
-    const p=parsePayload(r)||{};S.crm[st.id]={data:p.data||[],count:p.count??(p.data||[]).length,total:p.total??0};}catch(e){errs.push(e)}}));
-  if(errs.length){S.crmErr=errText(errs[0],"DataCrazy")+(errs.length<STAGES.length?" ("+errs.length+" etapas falharam)":"")}
+  await Promise.all(STAGES.map(async st=>{try{const p=await dcCall("DATACRAZY_business_list_by_stage",{stageId:st.id,limit:50})||{};S.crm[st.id]={data:p.data||[],count:p.count??(p.data||[]).length,total:p.total??0};}catch(e){errs.push(e)}}));
+  if(errs.length){S.crmErr=errText(errs[0],"CRM")+(errs.length<STAGES.length?" ("+errs.length+" etapas falharam)":"")}
   S.crmAt=Date.now();crmLoading=false;setSrc();render();}
 async function refreshAll(){if(!S.mcp)return;try{await S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}loadCRM(true);if(!MP_SITE){S.aoVivo=false;setSrc();await (abrindo||Promise.resolve());await miamiAtualiza(120);return atualizaAoAbrir()}loadVendas(false,true);loadFluxo(true);loadPreVenda(true)}
 /* o banco copia do sistema de vendas enquanto o app está aberto; o servidor segura para não repetir antes do tempo */
@@ -4255,7 +4254,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const ad
  if(add){const ta=document.querySelector("[data-anotatexto]"),txt=ta&&ta.value.trim();if(!txt)return toast("Escreva algo primeiro.");add.disabled=true;try{const r=await fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"anota",acao:"add",texto:txt})}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"erro");delete m.dados[k];tique();toast("✓ Anotado");render(true)}catch(x){add.disabled=false;alert("Não salvou: "+x.message)}return}
  if(del){const id=del.dataset.anotadel;del.disabled=true;try{await fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"anota",acao:"del",id})});delete m.dados[k];toast("Observação apagada");render(true)}catch(x){del.disabled=false;alert("Não apagou: "+x.message)}return}
 },true);
-function mpCorpo(){const m=mpS();if(mpEhCrm()){m.sub="diana";S.dianaSub="analise"}if(mpEhMidias()){m.sub="diana";if(!["instagram","tendencias"].includes(S.dianaSub))S.dianaSub="instagram";S.dianaAutoId=null}if(MP_DIANA&&m.sub!=="diana"){m.sub="diana";S.dianaSub=S.dianaSub||"dashboard"}if(m.sub==="acesso")return mpAcesso();if(m.sub==="diana")return mpDiana();if(m.sub==="comparativo")return cmpTela();if(m.sub==="artes")return artesAbre();if(m.sub==="cupons")return cupTela();if(m.sub==="grupovip")return mpGrupoVip();if(m.sub==="artesprontas"){S.art=S.art||{};S.art.tela="prontas";return artesAbre()}const r=mpReq(),k=mpChave(r.v,r.b),d=m.dados[k],e=m.erro[k];if(r.v==="termos")return mpTermos();if(r.v==="metas")return mpMetasSite();if(r.v==="fidel")return mpFidel();if(r.v==="calc")return mpCalcSite();if(r.v==="em")return`<div class="card"><h3>${esc(m.emNome||"Em construção")}</h3><div class="small" style="margin-top:6px">Esta parte ainda não foi construída no Miami Phone. Enquanto isso, use o Mercado Fone para esta função.</div></div>`;if(e&&!d)return mpFalha(e);if(!d){mpBusca(r.v,r.b);return mpEspera()}
+function mpCorpo(){const m=mpS();if(mpEhCrm()){m.sub="diana";if(S.dianaSub!=="followup")S.dianaSub="analise"}if(mpEhMidias()){m.sub="diana";if(!["instagram","tendencias"].includes(S.dianaSub))S.dianaSub="instagram";S.dianaAutoId=null}if(MP_DIANA&&m.sub!=="diana"){m.sub="diana";S.dianaSub=S.dianaSub||"dashboard"}if(m.sub==="acesso")return mpAcesso();if(m.sub==="diana")return mpDiana();if(m.sub==="comparativo")return cmpTela();if(m.sub==="artes")return artesAbre();if(m.sub==="cupons")return cupTela();if(m.sub==="grupovip")return mpGrupoVip();if(m.sub==="artesprontas"){S.art=S.art||{};S.art.tela="prontas";return artesAbre()}const r=mpReq(),k=mpChave(r.v,r.b),d=m.dados[k],e=m.erro[k];if(r.v==="termos")return mpTermos();if(r.v==="metas")return mpMetasSite();if(r.v==="fidel")return mpFidel();if(r.v==="calc")return mpCalcSite();if(r.v==="em")return`<div class="card"><h3>${esc(m.emNome||"Em construção")}</h3><div class="small" style="margin-top:6px">Esta parte ainda não foi construída no Miami Phone. Enquanto isso, use o Mercado Fone para esta função.</div></div>`;if(e&&!d)return mpFalha(e);if(!d){mpBusca(r.v,r.b);return mpEspera()}
   return({painel:mpPainel,estoque:mpEstoque,vendas:mpVendas,clientes:mpClientes,caixa:mpCaixa,venda:mpVenda,cliente:mpCliente,os:m.sub==="kanban"?mpKanban:mpOs,os1:mpOs1,mkt:mpMkt,vendaslista:mpVendasLista,clienteslista:mpClientesLista,rastreio:mpRastreio,pecas:mpPecas,despesaslista:mpDespesas,lucrolimpo:mpLucro,comissao:mpComissao,retorno:mpRetorno,osdash:mpOsDash,cfgcat:mpCfg,pdvr:mpPdvR,formas:mpFormas,vendedores:mpVendedores,lista:mpLista,trocas:mpTrocas,rel:mpRel,vendidos:mpVendidos,imei:mpImei,financeiro:mpFin,anota:mpAnota,vendapp:mpVendApp})[r.v](d)}
 // ---------- DIANA · SISTEMA DE DESIGN (redesign premium: preto profundo, dourado metálico, cinza) ----------
 // Paleta oficial, fonte Inter, ícones Lucide e componentes padrão (botões, cartões, campos, badges, skeleton).
@@ -4945,7 +4944,7 @@ function dianaEmBreve(key){const m=DMENU.find(x=>x[0]===key)||[key,key,"circle"]
  return dianaShell(key,main);
 }
 function mpDiana(){
- if(mpEhCrm())return dianaAtendimento();
+ if(mpEhCrm()&&S.dianaSub!=="followup")return dianaAtendimento();
  if(mpEhMidias()){if(S.dianaSub!=="tendencias")S.dianaSub="instagram";return S.dianaSub==="tendencias"?dianaTendencias():dianaInstagram();}
  if(S.dianaAutos===undefined){if(!S.dianaCarregando)dCarrega();return dianaWrap('<div style="color:#A1A1AA;padding:40px;text-align:center"><i class="fa-solid fa-spinner fa-spin"></i> Carregando automações…</div>');}
  if(S.dianaAutoId&&S.dianaAutos.some(x=>x.id===S.dianaAutoId))return dianaFlow();
@@ -8145,8 +8144,10 @@ const DC_INST="6a6cc719c9e62c85f261f39a"; // WhatsApp da loja no DataCrazy
 const DC_ORDEM=["Vendas Loja","Lia","Luiz GDS","PAULO","Renovação","BLINDAGEM"];
 S.crmChat=null;S.crmSub=MP_DIANA?"conversas":"hoje";S.crmPessoa=null;S.crmPipe=null;S.crmStage=null;S.crmLead=null;S.crmBusca="";S.crmNovo=false;S.crmConvTodas=false;
 S.dc={pipes:null,counts:{},stageBiz:{},atend:null,perdas:null,conv:null,convAt:0,busca:null,lead:{},erro:null};
-async function dcCall(tool,args,cacheMs){const r=await S.mcp.callTool(DC,tool,args||{},{cache:cacheMs?{staleTime:cacheMs,gcTime:86400000}:{}});return parsePayload(r)}
-async function dcLimpa(...tools){for(const t of tools){try{await S.mcp.invalidate(DC,t)}catch(_){}}}
+async function dcCall(tool,args){const r=await fetch("/api/dc?op=nativo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tool,args:args||{}})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+// manda texto pelo WhatsApp da DIANA (conversa "w:…" ou grupo "g:…")
+async function wEnvia(id,texto){const r=await fetch("/api/dc?op="+(String(id).startsWith("g:")?"gsend":"wsend")+"&chat="+encodeURIComponent(id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+async function dcLimpa(){} // sem cache do DataCrazy: não há o que limpar
 // limite de leituras por minuto: não incomoda ninguém — a tela fica com o que já tem e tenta de novo sozinha em 15 s
 const dcErro=e=>{const m=String(e&&e.message||e);if(/limite|esperar|429|rate/i.test(m)){if(!S.dc._limTm)S.dc._limTm=setTimeout(()=>{S.dc._limTm=null;if(S.tab==="crm"&&S.crmSub==="conversas"&&!S.crmChat)dcConv(true)},15000);return}
   S.dc.erro=errText(e,"Conversas");toast(S.dc.erro);render()};
@@ -8594,7 +8595,7 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
       const pinta=()=>{const x=document.getElementById("env-"+e.id);if(x)x.outerHTML=envioHTML(e)};
       (async()=>{try{
         if(/^[gw]:/.test(String(C.id))){const ehW=String(C.id).startsWith("w:");const r=await fetch("/api/dc?op="+(ehW?"wsend":"gsend")+"&chat="+encodeURIComponent(C.id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status)}
-        else{await dcCall("DATACRAZY_conversation_send_message",{id:C.id,body:txt});dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_list")}
+        else{await wEnvia(C.id,txt)}
         e.fase="enviada ✓";pinta();setTimeout(()=>{S.envios=(S.envios||[]).filter(x=>x!==e);if(S.crmChat&&S.crmChat.id===C.id){S.dc.chat.rolar=true;dcChat(true)}},1200)
       }catch(er){e.erro=String(er.message||er).slice(0,120);pinta();toast("Não enviou: "+e.erro);const t2=$("#chatMsg");if(t2&&!t2.value&&S.crmChat&&String(S.crmChat.id)===String(C.id)){t2.value=txt;t2.dispatchEvent(new Event("input"))}}})();
       return}
@@ -8619,7 +8620,7 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
     if(a.crm==="salvanotas"){const nt=$("#crmNotas");if(nt)nt.blur();await dcCall("DATACRAZY_lead_update_notes",{id:S.crmLead,notes:v("crmNotas")});await dcLimpa("DATACRAZY_lead_get");toast("Notas salvas");return}
     if(a.crm==="enviar"){const txt=v("crmMsg").trim();if(!txt)return;el.disabled=true;let conv=F&&F.conv;
       if(!conv){const tel=String(F.lead.phone||"").replace(/\D/g,"");if(!tel)throw new Error("cliente sem telefone");const c=await dcCall("DATACRAZY_conversation_find_or_create_by_phone",{phone:tel,instanceId:DC_INST,contactName:F.lead.name||""});conv=c.data||c;F.conv=conv}
-      await dcCall("DATACRAZY_conversation_send_message",{id:conv.id,body:txt});const box=$("#crmMsg");if(box){box.value="";box.blur()}toast("Mensagem enviada");
+      await wEnvia(conv.id,txt);const box=$("#crmMsg");if(box){box.value="";box.blur()}toast("Mensagem enviada");
       await dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_get_by_lead","DATACRAZY_conversation_list");dcFicha(S.crmLead,true);return}
     if(a.crm==="novonegocio"){const stg=v("crmNovoNeg");const b=await dcCall("DATACRAZY_business_create",{leadId:S.crmLead,stageId:stg});const bid=b.id||(b.data&&b.data.id);
       if(bid&&F.lead.attendant)await dcCall("DATACRAZY_business_update_attendant",{id:bid,userId:F.lead.attendant.userId});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Negócio criado");dcFicha(S.crmLead,true);return}

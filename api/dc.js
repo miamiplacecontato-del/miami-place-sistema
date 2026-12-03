@@ -288,45 +288,19 @@ module.exports = async (req, res) => {
     }
     // ficha do cliente direto no DataCrazy (0,1–0,5 s; pelo n8n levava vários segundos ou travava).
     // id do lead, ou o telefone da conversa (as conversas não trazem o lead); conv = conversa já conhecida
+    // ⛔ DataCrazy desligado (03/12/2026): ficha, funis e ferramentas do CRM agora vêm do banco da DIANA (api/_nativo.js)
     if (q.get("op") === "ficha") {
-      const id = q.get("id"), tel = String(q.get("tel") || "").replace(/\D/g, "");
-      let lead = null;
-      if (id) { try { lead = await dc.dcGet("/leads/" + encodeURIComponent(id)); } catch (e) { if (e.status !== 404) throw e; } }
-      if (!lead && tel) {
-        for (const t of [tel, tel.length === 13 ? tel.slice(0, 4) + tel.slice(5) : null, tel.slice(-8)].filter(Boolean)) {
-          const L = (await dc.dcGet("/leads?take=5&search=" + t)).data || [];
-          lead = L.find(x => String(x.phone || x.rawPhone || "").replace(/\D/g, "").endsWith(tel.slice(-8))) || null;
-          if (lead) break;
-        }
-      }
-      // contato novo (só conversou no WhatsApp): criar=1 cadastra no CRM com o nome e o telefone da conversa
-      if (!lead && q.get("criar") === "1" && tel.length >= 10) { lead = await dc.dcGet("/leads", { name: String(q.get("nome") || "").trim().slice(0, 80) || "Cliente " + tel.slice(-4), phone: tel }); lead.criado = true; }
-      if (!lead || !lead.id) return send(res, 404, { error: { code: "nao_achado", message: "Cliente não achado no CRM" } });
-      const fone8 = String(lead.phone || lead.rawPhone || tel).replace(/\D/g, "").slice(-8);
-      const [biz, conv] = await Promise.all([
-        dc.dcGet(`/leads/${encodeURIComponent(lead.id)}/businesses?take=50`).then(r => r.data || []).catch(() => []),
-        q.get("conv") ? Promise.resolve({ id: q.get("conv") }) : (fone8 ? dc.conversas({ status: "all", take: 1, search: fone8 }).then(r => r.data[0] || null).catch(() => null) : null)
-      ]);
-      const db = store(), o = db ? await db.hget("lead:origem", lead.id).catch(() => null) : null;
-      return send(res, 200, { lead, biz, conv, origem: o ? JSON.parse(o) : null });
+      try { return send(res, 200, await require("./_nativo").ficha(store(), { id: q.get("id"), tel: q.get("tel"), conv: q.get("conv"), criar: q.get("criar"), nome: q.get("nome") })); }
+      catch (e) { return send(res, e.status || 500, { error: { code: e.code || "ficha", message: String(e.message || e).slice(0, 200) } }); }
     }
-    // quadro do CRM (estilo Trello): funis, ou um funil inteiro com as etapas (cor e ordem) e os negócios em andamento
-    // todos os funis com as etapas (nomes na ficha do cliente e no "mover etapa"); guardado 6 h no Redis
-    if (q.get("op") === "pipes") {
-      const db = store(), raw = db && !q.get("fresco") ? await db.hget("dc:pipes", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
-      if (c && Date.now() - c.em < 6 * 3600e3) return send(res, 200, c.lista);
-      const P = (await dc.dcGet("/pipelines?take=100")).data || [];
-      const lista = await Promise.all(P.map(async p => {
-        const st = await dc.dcGet(`/pipelines/${p.id}/stages`);
-        return { id: p.id, name: p.name, stages: ((st.data || st) || []).sort((a, b) => a.index - b.index).map(s => ({ id: s.id, name: s.name, index: s.index, color: s.color || "" })) };
-      }));
-      if (db) await db.hset("dc:pipes", "v", JSON.stringify({ em: Date.now(), lista })).catch(() => {});
-      return send(res, 200, lista);
+    if (q.get("op") === "pipes") { try { return send(res, 200, await require("./_nativo").pipes()); } catch (e) { return send(res, e.status || 500, { error: { code: "pipes", message: String(e.message || e).slice(0, 200) } }); } }
+    if (q.get("op") === "nativo") {
+      if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+      const b = await readBody(req).catch(() => ({})), L = require("./_lib"), por = (await L.nomeAssinatura(req).catch(() => "")) || "Gerência";
+      try { return send(res, 200, await require("./_nativo").ferramenta(store(), String(b.tool || ""), b.args || {}, por)); }
+      catch (e) { return send(res, e.status || 500, { error: { code: e.code || "nativo", message: String(e.message || e).slice(0, 200) } }); }
     }
-    if (q.get("op") === "funis") {
-      const j = await dc.dcGet("/pipelines?take=100");
-      return send(res, 200, (j.data || []).map(p => ({ id: p.id, nome: p.name, grupo: p.group || "", etapas: p.stagesCount || 0 })));
-    }
+    if (q.get("op") === "funis") { return send(res, 200, (await require("./_nativo").pipes()).map(p => ({ id: p.id, nome: p.name, grupo: "", etapas: p.stages.length }))); }
     if (q.get("op") === "quadro" && q.get("pipe")) {
       const pid = String(q.get("pipe")).replace(/[^a-f0-9-]/gi, "");
       const st = await dc.dcGet(`/pipelines/${pid}/stages`), etapas = ((st.data || st) || []).sort((a, b) => a.index - b.index).map(s => ({ id: s.id, nome: s.name, cor: s.color || "", ordem: s.index }));

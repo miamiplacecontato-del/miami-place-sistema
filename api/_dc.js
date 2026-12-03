@@ -6,7 +6,7 @@ const tok = () => (process.env.DATACRAZY_API_TOKEN || "").trim();
 class DcErro extends Error { constructor(status, msg, espera) { super(msg); this.status = status; this.espera = espera || 0; } }
 
 async function dcGet(path, corpo) {
-  if (!tok()) throw new DcErro(503, "Chave da API do DataCrazy não configurada no servidor");
+  if (!tok()) throw new DcErro(410, "DataCrazy desligado: o sistema agora é só da DIANA");
   const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 25000);
   try {
     const r = await fetch(API() + path, corpo ? { method: "POST", headers: { Authorization: "Bearer " + tok(), "Content-Type": "application/json" }, body: JSON.stringify(corpo), signal: ctrl.signal } : { headers: { Authorization: "Bearer " + tok() }, signal: ctrl.signal });

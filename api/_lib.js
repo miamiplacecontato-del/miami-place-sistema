@@ -1,3 +1,7 @@
+// ⛔ DATACRAZY DESLIGADO (03/12/2026, pedido do Paulo: "ter um sistema independente"). O sistema é só da DIANA (WAHA + Supabase).
+// Esquecer as variáveis aqui, no módulo que todos carregam, desliga de uma vez toda chamada ao DataCrazy (API direta e MCP).
+// Para religar (não recomendado): apague estas 3 linhas e confira DATACRAZY_API_TOKEN / MCP_DATACRAZY na Vercel.
+delete process.env.DATACRAZY_API_TOKEN; delete process.env.MCP_DATACRAZY; delete process.env.DATACRAZY_API_URL;
 // Utilidades compartilhadas pelas rotas /api (login, banco e ferramentas).
 const crypto = require("crypto");
 const fs = require("fs");
@@ -101,7 +105,7 @@ async function authed(req) {
   return !!(cron && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && safeEq(h.slice(7), cron));
 }
 // o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
-const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "wfollow_auto", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move"]);
+const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "wfollow_auto", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo"]);
 const CRM_ADS = new Set(["ana_fav", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos"]);
 function crmPode(pathname, op) {
   if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;

@@ -5,8 +5,10 @@ const DC_INST="6a6cc719c9e62c85f261f39a"; // WhatsApp da loja no DataCrazy
 const DC_ORDEM=["Vendas Loja","Lia","Luiz GDS","PAULO","Renovação","BLINDAGEM"];
 S.crmChat=null;S.crmSub=MP_DIANA?"conversas":"hoje";S.crmPessoa=null;S.crmPipe=null;S.crmStage=null;S.crmLead=null;S.crmBusca="";S.crmNovo=false;S.crmConvTodas=false;
 S.dc={pipes:null,counts:{},stageBiz:{},atend:null,perdas:null,conv:null,convAt:0,busca:null,lead:{},erro:null};
-async function dcCall(tool,args,cacheMs){const r=await S.mcp.callTool(DC,tool,args||{},{cache:cacheMs?{staleTime:cacheMs,gcTime:86400000}:{}});return parsePayload(r)}
-async function dcLimpa(...tools){for(const t of tools){try{await S.mcp.invalidate(DC,t)}catch(_){}}}
+async function dcCall(tool,args){const r=await fetch("/api/dc?op=nativo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({tool,args:args||{}})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+// manda texto pelo WhatsApp da DIANA (conversa "w:…" ou grupo "g:…")
+async function wEnvia(id,texto){const r=await fetch("/api/dc?op="+(String(id).startsWith("g:")?"gsend":"wsend")+"&chat="+encodeURIComponent(id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+async function dcLimpa(){} // sem cache do DataCrazy: não há o que limpar
 // limite de leituras por minuto: não incomoda ninguém — a tela fica com o que já tem e tenta de novo sozinha em 15 s
 const dcErro=e=>{const m=String(e&&e.message||e);if(/limite|esperar|429|rate/i.test(m)){if(!S.dc._limTm)S.dc._limTm=setTimeout(()=>{S.dc._limTm=null;if(S.tab==="crm"&&S.crmSub==="conversas"&&!S.crmChat)dcConv(true)},15000);return}
   S.dc.erro=errText(e,"Conversas");toast(S.dc.erro);render()};
@@ -454,7 +456,7 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
       const pinta=()=>{const x=document.getElementById("env-"+e.id);if(x)x.outerHTML=envioHTML(e)};
       (async()=>{try{
         if(/^[gw]:/.test(String(C.id))){const ehW=String(C.id).startsWith("w:");const r=await fetch("/api/dc?op="+(ehW?"wsend":"gsend")+"&chat="+encodeURIComponent(C.id),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status)}
-        else{await dcCall("DATACRAZY_conversation_send_message",{id:C.id,body:txt});dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_list")}
+        else{await wEnvia(C.id,txt)}
         e.fase="enviada ✓";pinta();setTimeout(()=>{S.envios=(S.envios||[]).filter(x=>x!==e);if(S.crmChat&&S.crmChat.id===C.id){S.dc.chat.rolar=true;dcChat(true)}},1200)
       }catch(er){e.erro=String(er.message||er).slice(0,120);pinta();toast("Não enviou: "+e.erro);const t2=$("#chatMsg");if(t2&&!t2.value&&S.crmChat&&String(S.crmChat.id)===String(C.id)){t2.value=txt;t2.dispatchEvent(new Event("input"))}}})();
       return}
@@ -479,7 +481,7 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
     if(a.crm==="salvanotas"){const nt=$("#crmNotas");if(nt)nt.blur();await dcCall("DATACRAZY_lead_update_notes",{id:S.crmLead,notes:v("crmNotas")});await dcLimpa("DATACRAZY_lead_get");toast("Notas salvas");return}
     if(a.crm==="enviar"){const txt=v("crmMsg").trim();if(!txt)return;el.disabled=true;let conv=F&&F.conv;
       if(!conv){const tel=String(F.lead.phone||"").replace(/\D/g,"");if(!tel)throw new Error("cliente sem telefone");const c=await dcCall("DATACRAZY_conversation_find_or_create_by_phone",{phone:tel,instanceId:DC_INST,contactName:F.lead.name||""});conv=c.data||c;F.conv=conv}
-      await dcCall("DATACRAZY_conversation_send_message",{id:conv.id,body:txt});const box=$("#crmMsg");if(box){box.value="";box.blur()}toast("Mensagem enviada");
+      await wEnvia(conv.id,txt);const box=$("#crmMsg");if(box){box.value="";box.blur()}toast("Mensagem enviada");
       await dcLimpa("DATACRAZY_conversation_messages_list","DATACRAZY_conversation_get_by_lead","DATACRAZY_conversation_list");dcFicha(S.crmLead,true);return}
     if(a.crm==="novonegocio"){const stg=v("crmNovoNeg");const b=await dcCall("DATACRAZY_business_create",{leadId:S.crmLead,stageId:stg});const bid=b.id||(b.data&&b.data.id);
       if(bid&&F.lead.attendant)await dcCall("DATACRAZY_business_update_attendant",{id:bid,userId:F.lead.attendant.userId});await dcLimpa("DATACRAZY_lead_list_businesses","DATACRAZY_business_list_by_stage");S.dc.counts={};S.dc.stageBiz={};toast("Negócio criado");dcFicha(S.crmLead,true);return}

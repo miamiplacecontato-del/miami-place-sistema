@@ -33,7 +33,7 @@ const ok = (c, nome, extra) => { if (c) console.log("✓ " + nome); else { falha
   }
   // o que PODE (qualquer coisa MENOS 401/403: pode dar erro de dado no ambiente de teste, mas não pode ser bloqueado)
   const SIM = [["GET", "/api/conversas"], ["GET", "/api/dc?op=wconvs&take=5"], ["GET", "/api/dc?op=pulso"], ["GET", "/api/dc?op=pipes"], ["GET", "/api/dc?op=ficha&tel=5512999999999"],
-    ["GET", "/api/ads?op=ia_sugestao&id=x"], ["GET", "/api/ads?op=ia_fases&ids=x"], ["GET", "/api/ads?op=precos"], ["GET", "/api/midia?op=blob"], ["POST", "/api/dc?op=wsend&chat=000@c.us", { texto: "" }]];
+    ["GET", "/api/ads?op=ia_sugestao&id=x"], ["GET", "/api/ads?op=ia_fases&ids=x"], ["GET", "/api/ads?op=precos"], ["GET", "/api/midia?op=blob"], ["POST", "/api/dc?op=wsend&chat=000@c.us", { texto: "" }], ["POST", "/api/dc?op=nativo", { tool: "DATACRAZY_pipeline_list" }], ["GET", "/api/dc?op=ficha&tel=5512999999999"]];
   for (const [m, u, b] of SIM) {
     const r = m === "GET" ? await get(u, ck) : await post(u, ck, b);
     ok(r.status !== 403 && r.status !== 401, "LIBERA " + m + " " + u, "status " + r.status);
