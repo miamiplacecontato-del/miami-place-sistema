@@ -16,6 +16,11 @@ function prCampo(txt,rot){const m=String(txt||"").match(new RegExp("(?:^|\\n)\\s
 const PR_SEM_LAC="iPhone 11, 12, 13, 14, 14 Plus, 14 Pro, 14 Pro Max, 15, 15 Plus, 15 Pro, 15 Pro Max, 16 Pro, 16 Pro Max";
 function prModNorm(t){return String(t||"").toLowerCase().replace(/iphone/g,"").replace(/\s+/g," ").trim()}
 function prSoSeminovo(mod){const lista=String((S.precosSemL!=null?S.precosSemL:PR_SEM_LAC)).split(",").map(prModNorm).filter(Boolean),m=prModNorm(mod);return lista.includes(m)}
+// LANÇAMENTO ATUAL: ainda não existe seminovo no mercado (regra do Paulo, 03/12: "o iPhone 18 Pro Max não tem semi ainda") → nunca perguntar "lacrado ou seminovo".
+// Quando o seminovo do 18 chegar (estoque com seminovo dele), a regra se desliga sozinha; no lançamento do 19, subir PR_GER_NOVA para 19.
+const PR_GER_NOVA=18;
+function prSoLacrado(mod){const n=+((String(mod||"").match(/\d{1,2}/)||[])[0]||0);if(!n||n<PR_GER_NOVA)return false;
+  const m=prModNorm(mod),semi=(S.estoque||[]).some(x=>x.tipoProdutoDescricao==="IPHONE"&&prModNorm(x.aparelhoDescricao)===m&&/semi/i.test(x.estadoProdutoDescricao||""));return !semi}
 if(S.precosSemL==null)fetch("/api/ads?op=precos",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&typeof j.semLacrado==="string")S.precosSemL=j.semLacrado}).catch(()=>{});
 // tem esse modelo no estoque disponível para venda (Laboratório não conta)? {n, lac:tem lacrado}
 function prNoEstoque(mod){if(!S.estoque){if(typeof mpGaranteEstoque==="function"&&!S._prEst){S._prEst=1;mpGaranteEstoque().then(()=>{try{render()}catch(_){}}).catch(()=>{})}return null}
@@ -72,6 +77,11 @@ function prTexto(C,msgs){
   // depois uma pergunta pessoal para envolver o cliente (de onde é, se já usa iPhone) — o preço vem depois
   const envolve=[" Me conta: você é aqui de Caraguá? Já usa iPhone ou vai ser o seu primeiro?"," Você é aqui da região? E já usa iPhone hoje ou vai ser o seu primeiro?"," Me conta uma coisa: você já usa iPhone ou vai ser o seu primeiro? É aqui de Caraguá?"][v];
   const so=especifico?prSoSeminovo(especifico):false,tem=especifico?prNoEstoque(especifico):null;
+  // lançamento atual (só lacrado): não pergunta "lacrado ou seminovo"; se ele pediu seminovo, explica que ainda não existe
+  if(especifico&&!so&&prSoLacrado(especifico)){
+    const avisoSemi=(cond==="seminovo"||/seminov/.test(txt2))?" O "+especifico+" é lançamento, então ainda não existe seminovo dele: ele é vendido lacrado, com a garantia Apple.":"";
+    const est2=tem?" Tenho o "+especifico+" aqui no estoque, disponível pra venda ✅":"";
+    return ola+acao+est2+avisoSemi+(est2||avisoSemi?"":" Vou te ajudar com o "+especifico+" 📲")+envolve}
   if(especifico&&(so||tem)&&!(cond==="lacrado"&&!so&&!tem.lac)){
     const est=tem?(so||cond==="seminovo"?" Tenho o "+especifico+" seminovo aqui no estoque, disponível pra venda ✅":" Tenho o "+especifico+" aqui no estoque, disponível pra venda ✅"):"";
     // "não é mais fabricado lacrado" só se o cliente pediu/perguntou de lacrado (regra do Paulo, 02/12)
