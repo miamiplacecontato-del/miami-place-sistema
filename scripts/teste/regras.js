@@ -7,9 +7,9 @@ const APP = path.join(__dirname, "..", "..");
 const ler = f => fs.readFileSync(path.join(APP, f), "utf8");
 
 // carrega a pré-resposta do app (código de navegador) num ambiente falso
-function carrega(estoque) {
+function carrega(estoque, eu) {
   const ctx = { document: { addEventListener() {} }, window: {}, setInterval() {}, setTimeout() {}, console: { log() {} },
-    S: { nome: "Paulo", estoque: estoque || [] }, fetch: () => ({ then: () => ({ then: () => ({ catch() {} }) }) }) };
+    S: { nome: (eu && eu.nome) || "Paulo", papel: (eu && eu.papel) || "gerente", estoque: estoque || [] }, fetch: () => ({ then: () => ({ then: () => ({ catch() {} }) }) }) };
   vm.createContext(ctx);
   try { vm.runInContext(ler("src/22b-pre-resposta.js"), ctx); } catch (e) { if (!/is not defined/.test(e.message)) throw e; }
   return ctx;
@@ -38,6 +38,14 @@ const CASOS = [
 ];
 
 let falhas = 0;
+// APRESENTAÇÃO POR VENDEDOR (03/12): cada login se apresenta com o próprio nome, sem artigo errado ("o Lia") e sem se apresentar duas vezes
+{ const msgs = conv("Nome: Rafa\nProcuro: iPhone 17 Pro Max");
+  const lia = carrega([], { nome: "Lia", papel: "user" }).prTexto({ id: "t1", nome: "Rafa" }, msgs) || "";
+  const pau = carrega([], { nome: "Paulo", papel: "gerente" }).prTexto({ id: "t1", nome: "Rafa" }, msgs) || "";
+  const jaDisse = [...msgs, { received: false, body: "Rafa, prazer! Aqui é Lia, da Miami Place", createdAt: new Date(Date.now() + 5000).toISOString() }, { received: true, body: "oi", createdAt: new Date(Date.now() + 9000).toISOString() }];
+  const repete = carrega([], { nome: "Lia", papel: "user" }).prTexto({ id: "t1", nome: "Rafa" }, jaDisse);
+  const T = [["vendedora Lia se apresenta com o nome dela, sem \"o Lia\"", /Lia/.test(lia) && !/o Lia/i.test(lia)], ["Paulo continua com \"o Paulo\"", /o Paulo/.test(pau)], ["quem já se apresentou não se apresenta de novo", repete === ""]];
+  for (const [n, c] of T) { if (c) console.log("✓ " + n); else { falhas++; console.error("✗ " + n + " → Lia: " + lia + " | Paulo: " + pau + " | repete: " + repete); } } }
 for (const [nome, estoque, msgs, deve, naoDeve] of CASOS) {
   const ctx = carrega(estoque);
   let r = "";

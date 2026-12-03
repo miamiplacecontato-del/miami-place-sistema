@@ -37,7 +37,7 @@ function prTexto(C,msgs){
   const anterior=env.some(m=>!PR_AUTO.test(String(m.body||""))&&Date.parse(m.createdAt)<Date.parse(primRec.createdAt));
   // eu (o vendedor logado) já falei com esse cliente — mensagem assinada "*Paulo…:*" ou "meu nome é/sou o Paulo" — → não me apresento de novo
   const euP=prSemAc(prPrimeiro(S.nome)||"Paulo");
-  if(env.some(m=>{const b=prSemAc(m.body);return !PR_AUTO.test(String(m.body||""))&&(b.startsWith("*"+euP)||new RegExp("(meu nome e|me chamo|sou o|sou a|aqui e o|aqui e a)\\s+"+euP).test(b))}))return"";
+  if(env.some(m=>{const b=prSemAc(m.body);return !PR_AUTO.test(String(m.body||""))&&(b.startsWith("*"+euP)||new RegExp("(meu nome e|me chamo|sou|aqui e)\\s+(o\\s+|a\\s+)?"+euP).test(b))}))return"";
   const cli=prNomeCli(C,msgs);
   const eu=prPrimeiro(S.nome)||"Paulo";
   let quer=prCampo(tudo,"Procuro")||prCampo(tudo,"Modelo")||"";
@@ -48,7 +48,9 @@ function prTexto(C,msgs){
   const v=[...String(C.id||"")].reduce((a,c)=>a+c.charCodeAt(0),0)%3,txt2=prSemAc(tudo);
   const cond=/lacrad/.test(txt2)?"lacrado":/semi ?nov|usad/.test(txt2)?"seminovo":"";
   const temTroca=/entrada|troca|meu (iphone|aparelho|celular)/.test(txt2)&&!/nao (tenho|vou dar)|sem (troca|entrada)/.test(txt2);
-  const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é o "+eu+", da Miami Place 😊",(cli?cli+", tudo bem? ":"Tudo bem? ")+"Sou o "+eu+", especialista aqui da Miami Place 😊",(cli?cli+", que bom falar com você! ":"Que bom falar com você! ")+"Sou o "+eu+" da Miami Place 😊"][v];
+  // artigo "o" só para o Paulo (gerente); os vendedores se apresentam sem artigo ("Aqui é Lia…") para não errar o gênero de ninguém
+  const art=S.papel==="user"?"":"o ";
+  const ola=[(cli?cli+", prazer! ":"Oi, prazer! ")+"Aqui é "+art+eu+", da Miami Place 😊",(cli?cli+", tudo bem? ":"Tudo bem? ")+"Sou "+art+eu+", especialista aqui da Miami Place 😊",(cli?cli+", que bom falar com você! ":"Que bom falar com você! ")+"Sou "+art+eu+" da Miami Place 😊"][v];
   const acao=anterior?" Vou dar continuidade no seu atendimento por aqui.":[" Vou te ajudar a escolher o iPhone certo pra você."," Vou cuidar do seu atendimento e te ajudar a achar o melhor iPhone pra você."," Vou dar início no seu atendimento."][v];
   // CLIENTE OFERECE O APARELHO DELE NA TROCA ("Tenho um iPhone 17 Pro Max… Procuro um iPhone 16 lacrado"): o 1º iPhone do texto é o DELE, não o que ele quer
   const fmtM=x=>x?x.replace(/\s+/g," ").replace(/^(\d)/,"iPhone $1").replace(/iphone/i,"iPhone").replace(/\b(pro|max|plus|mini)\b/gi,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).trim():"";
@@ -109,7 +111,7 @@ function prTroca(C,msgs,sug){const u=msgs[msgs.length-1];if(!u||!u.received)retu
   if(!ass.length||ass.some(a=>prSemAc(a).split(/\s+/)[0]===prSemAc(eu)))return"";
   // JÁ ME APRESENTEI? (regra do Paulo, 27/11): se eu já disse meu nome ("meu nome é/sou o/aqui é o Paulo") ou já falei com o cliente
   // depois do outro atendente — inclusive por ÁUDIO/foto, que não levam assinatura — não me apresento de novo: só continuo o atendimento
-  const meApresentei=loja.some(m=>new RegExp("(meu nome e|me chamo|sou o|sou a|aqui e o|aqui e a)\\s+"+prSemAc(eu)).test(prSemAc(m.body)));
+  const meApresentei=loja.some(m=>new RegExp("(meu nome e|me chamo|sou|aqui e)\\s+(o\\s+|a\\s+)?"+prSemAc(eu)).test(prSemAc(m.body)));
   const assDe=m=>(String(m.body||"").match(/^\s*\*([^*:\n]{2,40})(?::\*|\*:)/)||[])[1]||"";
   let ultOutro=-1;msgs.forEach((m,i)=>{const a=!m.received&&assDe(m);if(a&&prSemAc(a).split(/\s+/)[0]!==prSemAc(eu))ultOutro=i});
   const faleiDepois=ultOutro>=0&&msgs.slice(ultOutro+1).some(m=>!m.received&&!PR_AUTO.test(String(m.body||""))&&!assDe(m));
