@@ -17,7 +17,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const cmd = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; sock.send(JSON.stringify({ id: i, method, params })); });
   await cmd("Runtime.enable"); await cmd("Page.enable"); await cmd("Network.enable");
   const W = +process.argv[4] || 1280; await cmd("Emulation.setDeviceMetricsOverride", { width: W, height: 900, deviceScaleFactor: 1, mobile: W < 600 });
-  await cmd("Network.setCookie", { name: "gs_sess", value: ck, domain: "diana.teste", path: "/", httpOnly: true });
+  let valorCk = ck;
+  // COMO_CRM=Nome: entra como vendedor do tipo "crm" (cria o acesso e faz o login de verdade) em vez de gerente
+  if (process.env.COMO_CRM) {
+    const base = "http://127.0.0.1:" + PORT, J = (u, m, b, c) => fetch(base + u, { method: m, headers: { "Content-Type": "application/json", cookie: c || "" }, body: b ? JSON.stringify(b) : undefined });
+    const pega = r => (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map(x => x.split(";")[0]).join("; ");
+    for (let i = 0; i < 40; i++) { try { await fetch(base + "/api/auth"); break; } catch (_) { await sleep(500); } }
+    const gc = pega(await J("/api/auth", "POST", { senha: "teste" })), cr = await (await J("/api/auth?acesso=1", "POST", { op: "criar", nome: process.env.COMO_CRM, tipo: "crm" }, gc)).json();
+    const lr = await J("/api/auth", "POST", { senha: cr.senha }); valorCk = pega(lr).replace(/^gs_sess=/, "");
+    console.log("entrou como vendedor crm:", process.env.COMO_CRM);
+  }
+  await cmd("Network.setCookie", { name: "gs_sess", value: valorCk, domain: "diana.teste", path: "/", httpOnly: true });
   const ev = async x => { const r = await cmd("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true }); return r.result.result ? r.result.result.value : r.result; };
   await cmd("Page.navigate", { url: `http://diana.teste:${PORT}/` }); await sleep(6000);
   await ev(`try{document.getElementById("splash")&&document.getElementById("splash").remove()}catch(_){}; ${process.argv[2]}; 1`);

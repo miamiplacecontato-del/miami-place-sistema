@@ -94,6 +94,8 @@ function mpEhVendApp(){return S.papel==="user"&&S.vtipo==="app";}
 const VEND_SUBS=[["painel","Início"],["pdvrapido","Vender"],["clientes","Clientes"],["calc","Calc"],["estoque","Estoque"],["meurel","Relatório"]];
 // Papéis: gerente/equipe/api veem tudo; só "user" (acesso individual) é limitado às telas escolhidas.
 function mpEhMidias(){return S.papel==="user"&&S.vtipo==="midias";}
+// acesso "CRM": vendedor que só enxerga as Conversas da DIANA (o servidor também recusa tudo o que não for do CRM)
+function mpEhCrm(){return S.papel==="user"&&S.vtipo==="crm";}
 function mpTelas(){return S.papel==="user"&&Array.isArray(S.telas)?S.telas:null;}
 function mpEhGerente(){return S.papel==="gerente";}
 function mpMenuVis(){const t=mpTelas(),G=t?MP_MENU.filter(g=>t.includes(g.n)):MP_MENU;return mpEhGerente()?G:G.map(g=>({...g,g:g.g.filter(([k])=>k!=="comparativo"&&k!=="artes")}));}
@@ -101,7 +103,9 @@ function mpMenuVis(){const t=mpTelas(),G=t?MP_MENU.filter(g=>t.includes(g.n)):MP
 function mpPodeSub(k){if(k==="artesprontas"||k==="grupovip"||k==="cupons")return mpEhGerente();if(k==="artes")return mpEhGerente()&&!MP_SITE;if(k==="comparativo")return mpEhGerente();if(mpEhVendApp())return ["painel","pdvrapido","clientes","calc","estoque","meurel","cliente","venda"].includes(k);const t=mpTelas();if(!t)return true;if(k==="painel")return true;if(k==="acesso"||k==="diana")return false;const secs=MP_MENU.filter(g=>g.g.some(i=>i[0]===k));return secs.length?secs.some(g=>t.includes(g.n)):true;}
 async function boot(){
   await mpSessao();
+  if(mpEhCrm()&&!/^#crm/.test(location.hash))history.replaceState({},"","#crm/conversas");
   renderTabs();route();setSrc();
+  if(MP_SITE&&mpEhCrm()){setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);return}
   const mcp=await claude.use("mcp").catch(()=>null);S.mcp=mcp;
   if(MP_SITE){setSrc();if(S.tab==="crm")setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);mpGaranteEstoque().catch(()=>{});mpPreCarrega();mpAbreDoApp();setInterval(()=>{if(document.visibilityState==="visible")mpPreCarrega(true)},300000);return}
   if(!mcp){S.vendasErr=S.estoqueErr=S.crmErr="Conexões indisponíveis agora.";setSrc();render();}

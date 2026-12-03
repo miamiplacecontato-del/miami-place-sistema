@@ -100,6 +100,15 @@ async function authed(req) {
   const cron = process.env.CRON_SECRET, u = new URL(req.url || "/", "http://x");
   return !!(cron && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && safeEq(h.slice(7), cron));
 }
+// o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
+const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "wfollow_auto", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move"]);
+const CRM_ADS = new Set(["ana_fav", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos"]);
+function crmPode(pathname, op) {
+  if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;
+  if (/^\/api\/dc$/.test(pathname)) return CRM_DC.has(op);
+  if (/^\/api\/ads$/.test(pathname)) return CRM_ADS.has(op);
+  return false;
+}
 async function requireAuth(req, res) {
   if (!process.env.APP_PASSWORD) { send(res, 500, { error: { code: "not_configured", message: "APP_PASSWORD não configurada no servidor." } }); return false; }
   if (!(await authed(req))) { send(res, 401, { error: { code: "unauthorized", message: "Faça login." } }); return false; }
@@ -110,6 +119,15 @@ async function requireAuth(req, res) {
       const url = new URL(req.url, "http://x"); let op = url.searchParams.get("op") || "";
       if (!op && req.method === "POST" && /\/api\/ads/.test(url.pathname)) { const b = await readBody(req).catch(() => ({})); req.body = b; op = String((b && b.op) || ""); }
       if (!(/\/api\/ads/.test(url.pathname) && /^(ig_|tend)/.test(op))) { send(res, 403, { error: { code: "so_midias", message: "Seu acesso é só do Instagram e das Tendências." } }); return false; }
+    } }
+  } catch (_) {}
+  // ACESSO "CRM" (vendedor só no CRM da DIANA, 03/12/2026): só as rotas das conversas — o servidor recusa todo o resto
+  try {
+    const se = leSessao(req);
+    if (se && se.papel === "user") { const u = await leUsuario(se.uid); if (u && u.tipo === "crm") {
+      const url = new URL(req.url, "http://x"); let op = url.searchParams.get("op") || "";
+      if (!op && req.method === "POST" && /\/api\/(ads|tool)/.test(url.pathname)) { const b = await readBody(req).catch(() => ({})); req.body = b; op = String((b && b.op) || ""); }
+      if (!crmPode(url.pathname, op)) { send(res, 403, { error: { code: "so_crm", message: "Seu acesso é só do CRM (conversas)." } }); return false; }
     } }
   } catch (_) {}
   return true;
@@ -196,4 +214,4 @@ const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t
 // dono do sistema: Paulo / acesso GERÊNCIA (cookie de gerente) ou automação com Bearer. Equipe e vendedores não.
 const ehDono = req => ["gerente", "api"].includes(papelDe(req));
 async function soDono(req, res) { if (ehDono(req)) return false; send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } }); return true; }
-module.exports = { ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };
+module.exports = { crmPode, ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };

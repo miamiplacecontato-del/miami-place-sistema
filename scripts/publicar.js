@@ -14,12 +14,13 @@ const nova = "v" + (atual + 1);
   for (const f of fs.readdirSync(path.join(APP, "api")).filter(f => f.endsWith(".js"))) { try { require(path.join(APP, "api", f)); } catch (e) { if (!/Cannot find module '@vercel|SUPABASE|env/i.test(e.message)) { console.error("ERRO em api/" + f + ":", e.message); process.exit(1); } } }
   // 1b) regras da loja (lacrado/seminovo, garantia 9 meses, tabela, troca…): se alguma quebrar, NÃO publica
   run("node scripts/teste/regras.js");
+  run("node scripts/teste/acesso-crm.js");
   // 2) versão + montar + conferir
   fs.writeFileSync(sw, fs.readFileSync(sw, "utf8").replace(/gs-shell-v\d+/, "gs-shell-" + nova));
   run("node scripts/montar.js"); run("node scripts/montar.js --conferir");
   // 3) commit + tag
   run("git add api src public scripts vercel.json package.json");
-  const corpo = `${nova}: ${msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`;
+  const corpo = `${nova}: ${msg}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`;
   spawnSync("git", ["commit", "-q", "-m", corpo], { cwd: APP, stdio: "inherit" }); run(`git tag ${nova}`);
   // 4) deploy
   const dep = spawnSync("npx -y vercel@latest deploy --prod --yes --scope miami-phone", { cwd: APP, shell: true, encoding: "utf8" });
