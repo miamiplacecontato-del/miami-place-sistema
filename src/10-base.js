@@ -103,6 +103,7 @@ function mpMenuVis(){const t=mpTelas(),G=t?MP_MENU.filter(g=>t.includes(g.n)):MP
 function mpPodeSub(k){if(k==="artesprontas"||k==="grupovip"||k==="cupons")return mpEhGerente();if(k==="artes")return mpEhGerente()&&!MP_SITE;if(k==="comparativo")return mpEhGerente();if(mpEhVendApp())return ["painel","pdvrapido","clientes","calc","estoque","meurel","cliente","venda"].includes(k);const t=mpTelas();if(!t)return true;if(k==="painel")return true;if(k==="acesso"||k==="diana")return false;const secs=MP_MENU.filter(g=>g.g.some(i=>i[0]===k));return secs.length?secs.some(g=>t.includes(g.n)):true;}
 async function boot(){
   await mpSessao();
+  if(mpEhCrm())document.documentElement.classList.add("mpcrm"); // vendedor SÓ CRM: telas compactas no celular
   if(mpEhCrm()&&!/^#crm/.test(location.hash))history.replaceState({},"","#crm/conversas");
   renderTabs();route();setSrc();
   const mcp=await claude.use("mcp").catch(()=>null);S.mcp=mcp;

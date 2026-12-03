@@ -1331,6 +1331,47 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 }
 @media (max-width:760px){html.mpsite #btnImprime{display:none!important}}
 
+/* ===== SÓ CRM NO CELULAR — apertado e de borda a borda (03/12, pedido do Paulo: "preencha a tela toda, menos espaço entre as coisas") ===== */
+@media (max-width:760px){
+ html.mpcrm .dshell>div>header,html.mpcrm .dshell header{height:44px!important;min-height:0!important;padding:0 10px!important}
+ html.mpcrm #dianaConteudo{padding:6px 6px 10px!important}
+ html.mpcrm #dianaConteudo>.dabasg{gap:5px!important;margin-bottom:6px!important}
+ html.mpcrm #dianaConteudo>.dabasg [data-ddnav]{padding:5px 10px!important;font-size:.76rem!important;border-radius:9px!important}
+ html.mpcrm .dcrm,html.mpcrm .dcrm .sitecrm{padding:0!important;margin:0!important}
+ html.mpcrm .dcrm .card{padding:8px!important;margin:0 0 6px!important}
+ html.mpcrm .sitecrm>div,html.mpcrm .sitecrm>section{margin-top:0!important}
+ html.mpcrm #exBt{margin:0 6px 4px 0!important;padding:3px 10px!important;font-size:.72rem!important;min-height:0!important;height:auto!important;display:inline-flex!important}
+ html.mpcrm .convbusca{margin:0 0 5px!important;height:38px!important;min-height:0!important;padding:0 8px!important}
+ html.mpcrm .convbusca input{height:34px!important;font-size:.9rem!important;padding:0 6px!important}
+ html.mpcrm .lseg{margin:0 0 5px!important;height:36px!important;min-height:0!important;padding:2px!important}
+ html.mpcrm .lseg button{min-height:0!important;height:32px!important;font-size:.82rem!important;padding:0 8px!important}
+ html.mpcrm .convitem{padding:7px 9px!important;gap:9px!important;margin:0 0 4px!important;border-radius:12px!important}
+ html.mpcrm .convitem .avatar,html.mpcrm .convitem [class*=av]{width:38px!important;height:38px!important;min-width:38px!important;font-size:.9rem!important}
+ html.mpcrm .convl1 b{font-size:.9rem!important}html.mpcrm .convitem small,html.mpcrm .crmprev{font-size:.74rem!important}
+ html.mpcrm .convtx{gap:1px!important}
+ html.mpcrm .dcrm h2,html.mpcrm .dcrm h3{margin:4px 0!important}
+ /* conversa aberta: borda a borda, sem moldura */
+ html.mpcrm.mpsite body.chatcheio #dianaConteudo{padding:0!important}
+ html.mpcrm body.chatcheio .sitecrm{padding:0!important}
+ html.mpcrm body.chatcheio .sitecrm>.chattopo,html.mpcrm body.chatcheio .sitecrm>#chatBox,html.mpcrm body.chatcheio .sitecrm>.crmenvia,html.mpcrm body.chatcheio .sitecrm>#iaSug{margin-left:0!important;margin-right:0!important;border-radius:0!important;width:auto!important}
+ html.mpcrm body.chatcheio .sitecrm>.crmenvia{padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px)!important}
+}
+@media (max-width:760px){
+ html.mpcrm #convLista{gap:4px!important;display:flex!important;flex-direction:column!important}
+ html.mpcrm #convLista .convitem{margin:0!important;padding:6px 9px!important;line-height:1.15!important}
+ html.mpcrm #convLista .convtx>*{line-height:1.2!important;margin:0!important}
+ html.mpcrm body.chatcheio .sitecrm>.crmenvia textarea{max-height:84px!important;min-height:40px!important}
+}
+
+/* ===== cartão do PRÉ-CADASTRO dentro da conversa ===== */
+.precad{flex:none;margin:6px 8px 0;padding:8px 10px;border:1px solid #3b5bdb;border-radius:12px;background:linear-gradient(180deg,#14183a,#101330);font-size:.8rem}
+.precad.ok{display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:#1f7a4d;background:#0f2118;color:#bff0d4}
+.pctop{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}.pctop b{font-size:.84rem}.pcres{color:#aab3e8;font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}.pcgrid .pcf:first-child,.pcgrid .pcf:nth-child(7){grid-column:1/-1}
+.pcf small{display:block;color:#8d92bd;font-size:.64rem;margin-bottom:1px}.pcf input{width:100%;min-height:34px!important;height:34px;padding:0 8px!important;font-size:.84rem!important;border-radius:8px!important}
+.pcbts{display:flex;gap:6px;flex-wrap:wrap}.pcbts .pri{flex:1 1 140px;min-height:40px;font-weight:700}.pcbts .sm{min-height:40px}
+.pcerr{margin-top:6px;color:#ff9b9b;font-size:.76rem}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -1644,6 +1685,7 @@ function mpMenuVis(){const t=mpTelas(),G=t?MP_MENU.filter(g=>t.includes(g.n)):MP
 function mpPodeSub(k){if(k==="artesprontas"||k==="grupovip"||k==="cupons")return mpEhGerente();if(k==="artes")return mpEhGerente()&&!MP_SITE;if(k==="comparativo")return mpEhGerente();if(mpEhVendApp())return ["painel","pdvrapido","clientes","calc","estoque","meurel","cliente","venda"].includes(k);const t=mpTelas();if(!t)return true;if(k==="painel")return true;if(k==="acesso"||k==="diana")return false;const secs=MP_MENU.filter(g=>g.g.some(i=>i[0]===k));return secs.length?secs.some(g=>t.includes(g.n)):true;}
 async function boot(){
   await mpSessao();
+  if(mpEhCrm())document.documentElement.classList.add("mpcrm"); // vendedor SÓ CRM: telas compactas no celular
   if(mpEhCrm()&&!/^#crm/.test(location.hash))history.replaceState({},"","#crm/conversas");
   renderTabs();route();setSrc();
   const mcp=await claude.use("mcp").catch(()=>null);S.mcp=mcp;
@@ -2329,7 +2371,7 @@ function accDaLinha(acc,k){return k===AMET?acc.filter(ehAmet):acc.filter(x=>linh
   const cabe=()=>{fila=0;document.querySelectorAll(SEL).forEach(e=>{if(e.dataset.fs===undefined)e.dataset.fs=e.style.fontSize;e.style.removeProperty("font-size");if(e.dataset.fs)e.style.fontSize=e.dataset.fs;const p=e.closest(".kpi,.opg>div,.vntot>div,.metaind,.op,.card")||e.parentElement,c=getComputedStyle(p),lim=p.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight);if(lim<=0)return;const r=document.createRange();r.selectNodeContents(e);const w=r.getBoundingClientRect().width;if(w>lim)e.style.setProperty("font-size",Math.max(11,parseFloat(getComputedStyle(e).fontSize)*lim/w*.97)+"px","important")})};
   const pede=()=>{if(!fila)fila=requestAnimationFrame(cabe)};
   document.addEventListener("DOMContentLoaded",pede);window.addEventListener("resize",pede);window.addEventListener("load",pede);
-  const liga=()=>{const m=document.getElementById("main");if(!m)return setTimeout(liga,200);new MutationObserver(L=>{if(!L.some(r=>r.target===m||(r.target.nodeType===3?r.target.parentElement:r.target).closest(SEL)||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches(SEL)||n.querySelector(SEL)))))return;if(fila)cancelAnimationFrame(fila);cabe()}).observe(m,{childList:true,subtree:true,characterData:true});cabe()};liga();
+  const liga=()=>{const m=document.getElementById("main");if(!m)return setTimeout(liga,200);new MutationObserver(L=>{if(!L.some(r=>r.target===m||(r.target.nodeType===3?r.target.parentElement:r.target)?.closest(SEL)||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches(SEL)||n.querySelector(SEL)))))return;if(fila)cancelAnimationFrame(fila);cabe()}).observe(m,{childList:true,subtree:true,characterData:true});cabe()};liga();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(pede)})();
 S.accPend={};S.accQ="";
 const accTodos=()=>(S.estoque||[]).filter(x=>!x.excluido&&x.tipoProdutoDescricao!=="IPHONE"&&!x.imei&&!/ASSIST/i.test(x.tipoProdutoDescricao||""));
@@ -8402,7 +8444,7 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
   return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" ${C.lead||C.tel?'data-crm="chatficha"':""}>${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"WhatsApp da DIANA · desde 18/11":C.lead||C.tel?"toque para ver o contato":esc(C.quem||"")}</small></span></button></div>
   ${S._c3?c3Etapas(C):""}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${S._c3?c3Barra(C):iaSugHTML(C)}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":"all")+"|"+S.crmConvQ.trim();
@@ -9112,7 +9154,7 @@ let abaEra=null;
 function abaMarca(){const naDiana=MP_DIANA||(!/^miamiphone\./.test(location.hostname)&&!!document.querySelector(".dshell"));if(naDiana===abaEra)return;abaEra=naDiana;
   let l=document.querySelector('link[rel="icon"]');if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l)}
   if(!l.dataset.orig)l.dataset.orig=l.getAttribute("href")||"/icon-192.png";
-  if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
+  if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA CRM"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
 {const _r2=render;render=function(){const x=_r2.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{abaMarca()}catch(_){}}));return x}}
 setTimeout(()=>{try{abaMarca()}catch(_){}},1500);
 // TELAS DA DIANA NO MESMO PADRÃO DA TELA DE CONVERSAS (computador): bordas mínimas e tudo um pouco mais compacto,
@@ -9511,6 +9553,47 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.da
 {const _c=midCard;midCard=function(x){const h=_c.apply(this,arguments);return x.legenda&&x.tipo!=="audio"?h.replace('<div class="midbts">','<div class="midleg" title="'+esc(x.legenda)+'">📝 '+esc(x.legenda)+'</div><div class="midbts">'):h}}
 (()=>{const st=document.createElement("style");st.textContent=`#mgModal textarea.mgleg{display:block;width:calc(100% - 14px)!important;box-sizing:border-box;margin:0 7px!important;background:#16161D!important;border:1px solid #34343F!important;border-radius:7px!important;color:#E4E4E7!important;font-size:.74rem!important;padding:6px 8px!important;resize:vertical;min-height:44px}
 #mgModal textarea.mgleg:focus{border-color:#E5B94F!important;outline:none}.c3mid .midleg{font-size:.64rem;color:#8A8A92;padding:2px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;document.head.appendChild(st)})();
+
+/* PRÉ-CADASTRO DE FECHAMENTO (03/12/2026): o cliente responde o formulário (Nome completo, Data de nascimento, CEP e número, CPF, Telefone, Email)
+   e aparece, dentro da conversa, um cartão com os dados já separados: 1 toque cadastra o cliente no Mercado Fone e outro cola o Pix do sinal. */
+const PIX_SINAL="*Pix Miami Place*\n57303483000110\nCNPJ\nC. SILVA COSTA";
+const PRECAD_FORM="Nome completo :\nData de nascimento:\ncep e número da casa :\nCPF:\nTelefone:\nEmail:";
+S.precad=S.precad||{};
+function precadLe(msgs,tel){
+  const R=(msgs||[]).filter(m=>m.received&&m.body).slice(-10).map(m=>String(m.body)).join("\n"),D=s=>String(s||"").replace(/\D/g,"");
+  const ult=(re,g)=>{let r="",m;const rg=new RegExp(re.source,re.flags.includes("g")?re.flags:re.flags+"g");while((m=rg.exec(R)))r=(m[g||1]||"").trim();return r};
+  const d={nome:ult(/nome\s*completo\s*[:\-]\s*([^\n]+)/i),nasc:"",cep:"",numero:"",cpf:"",tel:"",email:""};
+  const nasc=ult(/nascimento\s*[:\-]?\s*([^\n]+)/i),mN=(nasc||R).match(/(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})/);if(mN)d.nasc=mN[1].padStart(2,"0")+"/"+mN[2].padStart(2,"0")+"/"+(mN[3].length===2?(+mN[3]>30?"19":"20")+mN[3]:mN[3]);
+  const cl=ult(/cep[^:\n]*[:\-]\s*([^\n]+)/i),mC=cl?cl.match(/(?<!\d)(\d{5})\s*-?\s*(\d{3})(?!\d)\s*[,\-]?\s*(?:n[ºo°.]*\s*)?([^\n]*)/i):R.match(/(?<!\d)(\d{5})-(\d{3})(?!\d)/);if(mC){d.cep=mC[1]+mC[2];d.numero=(mC[3]||"").replace(/^[,\s\-]+/,"").trim()}
+  const cp=ult(/cpf\s*[:\-]?\s*([\d.\-\s]{11,18})/i),mP=(cp||R).match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/);if(mP)d.cpf=D(mP[0]);
+  const tl=ult(/telefone\s*[:\-]?\s*([^\n]+)/i);d.tel=D(tl).slice(-11)||D(tel).slice(-11);
+  if(!d.nome){const ls=R.split(/\n/).map(x=>x.trim()).filter(x=>/^[A-Za-zÀ-ÿ'. ]{5,}$/.test(x)&&x.split(/\s+/).length>=2&&!/cpf|e-?mail|cep|nascimento|telefone/i.test(x));if(ls.length)d.nome=ls[ls.length-1]}
+  const mE=R.match(/[\w.+\-]+@[\w\-]+\.[\w.\-]+/);if(mE)d.email=mE[0].toLowerCase();
+  return d}
+const precadOk=d=>d.cpf&&d.cpf.length===11&&(d.nome||"").trim().split(/\s+/).length>=2;
+function precadHTML(C,M){
+  if(!C||String(C.id).startsWith("g:")||!M||!M.length)return"";
+  const st=S.precad[C.id]||(S.precad[C.id]={});
+  if(st.feito===undefined&&!st._ler){st._ler=true;fetch("/api/dc?op=precad&chat="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&j.feito){Object.assign(st,j);render()}else st.feito=false}).catch(()=>{st.feito=false})}
+  if(st.feito)return`<div class="precad ok"><span>✓ <b>${esc(st.nome||"")}</b> ${st.existe?"já estava no Miami Phone":"cadastrado no Miami Phone"} (#${esc(st.id)})${st.por?" · "+esc(st.por):""}</span><button type="button" class="sm" data-pcpix>Colar Pix do sinal</button></div>`;
+  const d=Object.assign(precadLe(M,C.tel||C.contactId),st.ed||{});if(!precadOk(d)&&!st.ab)return"";
+  const f=(k,l,ph)=>`<label class="pcf"><small>${l}</small><input data-pcf="${k}" value="${esc(d[k]||"")}" placeholder="${ph||""}" inputmode="${/cpf|tel|cep|nasc/.test(k)?"numeric":"text"}"></label>`;
+  return`<div class="precad" data-pcchat="${esc(C.id)}"><div class="pctop"><b>📋 Pré-cadastro recebido</b><span class="pcres">${esc(d.nome||"sem nome")} · CPF ${esc(d.cpf?d.cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):"—")}</span></div>
+   ${st.ab?`<div class="pcgrid">${f("nome","Nome completo")}${f("nasc","Nascimento","dd/mm/aaaa")}${f("cep","CEP")}${f("numero","Número")}${f("cpf","CPF")}${f("tel","Telefone")}${f("email","E-mail")}</div>`:""}
+   <div class="pcbts"><button type="button" class="pri" data-pcsalva ${st.salvando?"disabled":""}>${st.salvando?"Cadastrando…":"✓ Cadastrar cliente"}</button><button type="button" class="sm" data-pcedita>${st.ab?"Recolher":"Conferir/editar"}</button><button type="button" class="sm" data-pcpix>Pix do sinal</button></div>${st.erro?`<div class="pcerr">${esc(st.erro)}</div>`:""}</div>`}
+document.addEventListener("click",async e=>{
+  const t=e.target,b=t&&t.closest&&t.closest("[data-pcsalva],[data-pcedita],[data-pcpix]");if(!b)return;const C=S.crmChat;if(!C)return;const st=S.precad[C.id]||(S.precad[C.id]={});
+  if(b.hasAttribute("data-pcpix")){const ta=$("#chatMsg");if(ta){ta.value=(ta.value?ta.value+"\n":"")+PIX_SINAL;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus();toast("Pix do sinal colado: confira e envie")}return}
+  const caixa=b.closest(".precad");
+  const lerCampos=()=>{const o={};caixa.querySelectorAll("[data-pcf]").forEach(i=>o[i.dataset.pcf]=i.value.trim());return o};
+  if(b.hasAttribute("data-pcedita")){if(st.ab)st.ed=Object.assign(st.ed||{},lerCampos());st.ab=!st.ab;render();return}
+  if(st.salvando)return;const M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:[],d=Object.assign(precadLe(M,C.tel||C.contactId),st.ed||{},st.ab?lerCampos():{});
+  st.salvando=true;st.erro="";render();
+  try{const r=await fetch("/api/dc?op=precad",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({chat:C.id},d))});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error((j.error&&j.error.message)||"Erro "+r.status);
+    Object.assign(st,j,{salvando:false,erro:""});toast(j.existe?"Esse CPF já está no Miami Phone":"✓ Cliente cadastrado no Miami Phone"+(j.aviso?" (veja o aviso)":""));if(j.aviso)console.info("aviso:",j.aviso)}
+  catch(err){st.salvando=false;st.erro=err.message;st.ab=true;st.ed=d}
+  render()});
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};

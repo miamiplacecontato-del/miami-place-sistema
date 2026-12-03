@@ -9,13 +9,14 @@ const crypto = require("crypto");
 
 // conversas do WhatsApp próprio (WAHA → Supabase), no mesmo formato das do DataCrazy; o vendedor vem de public.conv_vendedor
 const PREV = { audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 Figurinha" };
-async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0 } = {}) {
+async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "" } = {}) {
   const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
             t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc)
             select u.*, n.contato, t.telefone, v.vendedor from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat)
             where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
-            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip])).rows;
+            and ($6 = '' or coalesce(trim(v.vendedor),'') = '' or lower(trim(v.vendedor)) = 'miami place' or exists (select 1 from unnest(string_to_array(lower(v.vendedor), ',')) x where split_part(trim(x), ' ', 1) in ($6, $7)))
+            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], String(process.env.NOME_GERENTE || "Paulo Cesar").trim().toLowerCase().split(" ")[0]])).rows;
   const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {};
   return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
             waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
@@ -72,6 +73,8 @@ module.exports = async (req, res) => {
   }
   if (!(await requireAuth(req, res))) return;
   if (await require("./_lib").bloqueiaVendApp(req, res)) return; // CRM/conversas: só gerência
+  const euCrm = await require("./_lib").vendedorCrm(req); // vendedor SÓ CRM: só vê os leads dele e os sem dono (gerente = vazio, vê tudo)
+  const paraMim = o => euCrm && o && Array.isArray(o.l) ? { ...o, l: o.l.filter(x => !x.d || require("./_lib").vendedorVe(x.d.attendants, euCrm)) } : o;
   // áudio/foto/vídeo de uma mensagem do WhatsApp próprio, buscado no WAHA (01/12/2026, Blob suspenso).
   // A Vercel só devolve ~4,5 MB por resposta: vídeo grande vai em pedaços de 4 MB (o navegador pede por partes, "Range").
   if (q.get("op") === "wamidia") {
@@ -146,7 +149,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "wfollow" || q.get("op") === "wfollow_envia" || q.get("op") === "wfollow_pula" || q.get("op") === "wfollow_auto") {
       const F = require("./_followup"), k = await require("./_mensagens").conecta();
       try {
-        if (q.get("op") === "wfollow") { const dbf = store(); return send(res, 200, { itens: await F.lista(k), passos: F.PASSOS, auto: await F.cfgAuto(dbf), autoHoje: await F.hoje(dbf) }); }
+        if (q.get("op") === "wfollow") { const dbf = store(); return send(res, 200, { itens: (await F.lista(k)).filter(i => require("./_lib").vendedorVe(i.vendedor, euCrm)), passos: F.PASSOS, auto: await F.cfgAuto(dbf), autoHoje: await F.hoje(dbf) }); }
         if (q.get("op") === "wfollow_auto") { if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } }); const b = await readBody(req).catch(() => ({})); return send(res, 200, { auto: await F.cfgSalva(store(), b) }); }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, ""), passo = Math.max(0, Math.min(9, +b.passo || 0));
@@ -202,7 +205,7 @@ module.exports = async (req, res) => {
         if (q.get("op") === "wconvs") {
           const espera = q.get("status") === "waiting", busca = String(q.get("q") || "").trim(), dig = busca.replace(/\D/g, "");
           const take = Math.min(100, +q.get("take") || 50), skip = Math.max(0, +q.get("skip") || 0);
-          const data = await wConvs(k, { espera, busca, dig, take, skip });
+          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm });
           const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
           return send(res, 200, { data, count: tot });
         }
@@ -270,14 +273,14 @@ module.exports = async (req, res) => {
     // Guardado 4 s no Redis para várias telas abertas não estourarem o limite do DataCrazy.
     if (q.get("op") === "pulso") {
       const db = store(), raw = db ? await db.hget("dc:pulso", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
-      if (c && Date.now() - c.em < 3000) return send(res, 200, c);
+      if (c && Date.now() - c.em < 3000) return send(res, 200, paraMim(c));
       // 26/11: tudo pelo WhatsApp próprio (WAHA → Supabase). O DataCrazy só volta se CRM_FONTE=datacrazy na Vercel.
       if (process.env.CRM_FONTE !== "datacrazy") {
         const k = await require("./_mensagens").conecta(); let W = [];
-        try { W = await wConvs(k, { take: 25 }); } catch (e) { if (c) return send(res, 200, c); throw e; } finally { await k.end().catch(() => {}); }
+        try { W = await wConvs(k, { take: 25 }); } catch (e) { if (c) return send(res, 200, paraMim(c)); throw e; } finally { await k.end().catch(() => {}); }
         const out = { em: Date.now(), l: W.map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient, d: x })) };
         if (db) db.hset("dc:pulso", "v", JSON.stringify(out)).catch(() => {});
-        return send(res, 200, out);
+        return send(res, 200, paraMim(out));
       }
       const [r, W] = await Promise.all([dc.conversas({ status: "all", take: 25 }).catch(() => (c ? null : { data: [] })), (async () => { const k = await require("./_mensagens").conecta();
         try { return (await k.query("select distinct on (chat) chat, de_mim, criado_em from public.wa_mensagens where criado_em > now() - interval '7 days' and chat ~ '@(c\.us|lid|s\.whatsapp\.net)$' order by chat, criado_em desc")).rows.sort((x, y) => y.criado_em - x.criado_em).slice(0, 25); } finally { await k.end().catch(() => {}); } })().catch(() => [])]);
@@ -289,6 +292,17 @@ module.exports = async (req, res) => {
     // ficha do cliente direto no DataCrazy (0,1–0,5 s; pelo n8n levava vários segundos ou travava).
     // id do lead, ou o telefone da conversa (as conversas não trazem o lead); conv = conversa já conhecida
     // ⛔ DataCrazy desligado (03/12/2026): ficha, funis e ferramentas do CRM agora vêm do banco da DIANA (api/_nativo.js)
+    // PRÉ-CADASTRO de fechamento: GET = já foi cadastrado nesta conversa?  POST = cadastra o cliente no Mercado Fone
+    if (q.get("op") === "precad") {
+      const db = store(), chave = "precad:" + String(q.get("chat") || "").slice(0, 80);
+      try {
+        if (req.method === "GET") { const v = await db.hget("precad", chave).catch(() => null); return send(res, 200, v ? JSON.parse(v) : { feito: false }); }
+        const b = await readBody(req).catch(() => ({})), L = require("./_lib"), por = (await L.nomeAssinatura(req).catch(() => "")) || "Gerência";
+        const r = await require("./_precad").cadastra(b, por), out = { feito: true, existe: !!r.existe, id: r.id, nome: r.nome, por, em: Date.now(), aviso: r.aviso || "" };
+        const ch = "precad:" + String(b.chat || "").slice(0, 80); await db.hset("precad", ch, JSON.stringify(out)).catch(() => {});
+        return send(res, 200, out);
+      } catch (e) { return send(res, e.status || 500, { error: { code: "precad", message: String(e.message || e).slice(0, 250) } }); }
+    }
     if (q.get("op") === "ficha") {
       try { return send(res, 200, await require("./_nativo").ficha(store(), { id: q.get("id"), tel: q.get("tel"), conv: q.get("conv"), criar: q.get("criar"), nome: q.get("nome") })); }
       catch (e) { return send(res, e.status || 500, { error: { code: e.code || "ficha", message: String(e.message || e).slice(0, 200) } }); }

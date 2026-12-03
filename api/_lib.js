@@ -105,7 +105,7 @@ async function authed(req) {
   return !!(cron && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && safeEq(h.slice(7), cron));
 }
 // o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
-const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo"]);
+const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "precad", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo"]);
 const CRM_ADS = new Set(["ana_fav", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos"]);
 function crmPode(pathname, op) {
   if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;
@@ -214,8 +214,23 @@ async function nomeAssinatura(req) {
   if (se.papel === "gerente") return process.env.NOME_GERENTE || "Paulo Cesar";
   return null;
 }
+// VENDEDOR SÓ CRM (03/12/2026, regra do Paulo): cada lead aparece para quem atende; o vendedor que respondeu primeiro "fica com" a conversa e ela
+// some da lista dos outros. Sem vendedor ("MIAMI PLACE" também conta como sem dono) = todos veem. O gerente não filtra nada e as conversas
+// que o Paulo atende continuam visíveis para todos.
+async function vendedorCrm(req) {
+  const se = leSessao(req); if (!se || se.papel !== "user") return "";
+  const u = await leUsuario(se.uid).catch(() => null); return u && u.tipo === "crm" && u.nome ? tituloNome(u.nome) : "";
+}
+const primeiroNome = s => String(s || "").trim().toLowerCase().split(/\s+/)[0];
+function vendedorVe(donos, eu) {
+  if (!eu) return true;
+  const L = (Array.isArray(donos) ? donos.map(d => (d && d.name) || d) : String(donos || "").split(/,/)).map(s => String(s || "").trim()).filter(s => s && s.toLowerCase() !== "miami place");
+  if (!L.length) return true;
+  const me = primeiroNome(eu), ger = primeiroNome(process.env.NOME_GERENTE || "Paulo Cesar");
+  return L.some(n => { const p = primeiroNome(n); return p === me || p === ger; });
+}
 const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t.trim()) return t; const cab = "*" + nome + ":*"; return t.startsWith(cab) ? t : cab + "\n" + t; };
 // dono do sistema: Paulo / acesso GERÊNCIA (cookie de gerente) ou automação com Bearer. Equipe e vendedores não.
 const ehDono = req => ["gerente", "api"].includes(papelDe(req));
 async function soDono(req, res) { if (ehDono(req)) return false; send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } }); return true; }
-module.exports = { crmPode, ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };
+module.exports = { crmPode, vendedorCrm, vendedorVe, ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };

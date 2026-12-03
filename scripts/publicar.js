@@ -16,6 +16,7 @@ const nova = "v" + (atual + 1);
   run("node scripts/teste/regras.js");
   run("node scripts/teste/acesso-crm.js");
   run("node scripts/teste/nativo.js");
+  run("node scripts/teste/vendedores.js");
   // 2) versão + montar + conferir
   fs.writeFileSync(sw, fs.readFileSync(sw, "utf8").replace(/gs-shell-v\d+/, "gs-shell-" + nova));
   run("node scripts/montar.js"); run("node scripts/montar.js --conferir");

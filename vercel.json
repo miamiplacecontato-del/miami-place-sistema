@@ -2,6 +2,26 @@
   "framework": null,
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "diana.miamiplace.com.br"
+        }
+      ],
+      "destination": "/diana.html"
+    },
+    {
+      "source": "/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "diana.miamiplace.com.br"
+        }
+      ],
+      "destination": "/diana.html"
+    },
+    {
       "source": "/mcp/:k",
       "destination": "/api/tool?mcp=1&k=:k"
     }

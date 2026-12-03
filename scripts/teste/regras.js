@@ -57,6 +57,7 @@ for (const [nome, estoque, msgs, deve, naoDeve] of CASOS) {
 // REGRAS DE TEXTO ESPALHADAS PELO CÓDIGO (prompt da IA, artes, texto de venda)
 const TEXTO = [
   ["Pix do sinal exato no prompt, só no fechamento", () => { const t = ler("api/_analise.js"); return t.includes("*Pix Miami Place*\\n57303483000110\\nCNPJ\\nC. SILVA COSTA") && /SÓ no momento do fechamento/.test(t); }],
+  ["pré-cadastro do fechamento no prompt, exato", () => ler("api/_analise.js").includes("Nome completo :\\nData de nascimento:\\ncep e número da casa :\\nCPF:\\nTelefone:\\nEmail:")],
   ["garantia do seminovo é 9 meses no prompt da IA", () => /garantia da loja de 9 MESES/.test(ler("api/_analise.js"))],
   ["garantia do seminovo é 9 meses no texto de venda", () => /gar:"9 meses"/.test(ler("src/19-acesso-site-os.js")) && !/g\.gar\|\|"6 meses"/.test(ler("src/19-acesso-site-os.js"))],
   ["garantia do seminovo é 9 meses nas artes", () => /9 MESES DE GARANTIA DA LOJA/.test(ler("api/_mkt.js")) && /9 meses de garantia/.test(ler("src/17j-diana-marketing.js"))],

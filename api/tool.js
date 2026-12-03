@@ -1140,5 +1140,7 @@ async function despacha(res, b, vendNome) {
 
 // Usado também pelo aviso de venda (api/push.js), que consulta o Mercado Fone direto do servidor
 module.exports.cfg = cfg;
+module.exports.clienteNovo = clienteNovo;
+module.exports.comEspelho = comEspelho;
 module.exports.filaMf = filaMf;
 module.exports.session = session;

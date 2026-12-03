@@ -8,5 +8,8 @@ if(process.argv.includes("--conferir")){console.log(atual===html?"igual":"DIFERE
 // confere o JavaScript antes de gravar: erro de digitação não chega ao ar
 const js=ordem.filter(n=>n.endsWith(".js")).map(n=>fs.readFileSync(path.join(R,"src",n),"utf8")).join("\n");
 try{new Function(js)}catch(e){console.error("ERRO no JavaScript, nada gravado:",e.message);process.exit(1)}
-if(atual===html){console.log("sem mudança");process.exit(0)}
-fs.writeFileSync(alvo,html);console.log("public/index.html montado ("+ordem.length+" partes, "+Math.round(html.length/1024)+" KB)");
+if(atual===html&&fs.existsSync(path.join(R,"public/diana.html"))){console.log("sem mudança");process.exit(0)}
+fs.writeFileSync(alvo,html);
+// cópia para diana.miamiplace.com.br: o iPhone lê o nome do app do HTML ("Adicionar à Tela de Início"), então o nome tem que estar fixo na página desse endereço
+{const d=html.split('apple-mobile-web-app-title" content="Gerência"').join('apple-mobile-web-app-title" content="DIANA CRM"').split('document.title="Miami Phone"').join('document.title="DIANA CRM"').split("/manifest-miami.webmanifest").join("/manifest-diana.webmanifest").split('mt.content="Miami Phone"').join('mt.content="DIANA CRM"').replace("<title>Gerência de Sucesso","<title>DIANA CRM");fs.writeFileSync(require("path").join(require("path").dirname(alvo),"diana.html"),d)}
+console.log("public/index.html montado ("+ordem.length+" partes, "+Math.round(html.length/1024)+" KB)");

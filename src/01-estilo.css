@@ -1313,3 +1313,44 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  body.chatcheio .sitecrm>#iaSug:not(.ab)::after{content:"▾ abrir";position:absolute;right:10px;top:12px;font-size:.7rem;color:#8EA2FF;background:#15151B;padding-left:8px}
 }
 @media (max-width:760px){html.mpsite #btnImprime{display:none!important}}
+
+/* ===== SÓ CRM NO CELULAR — apertado e de borda a borda (03/12, pedido do Paulo: "preencha a tela toda, menos espaço entre as coisas") ===== */
+@media (max-width:760px){
+ html.mpcrm .dshell>div>header,html.mpcrm .dshell header{height:44px!important;min-height:0!important;padding:0 10px!important}
+ html.mpcrm #dianaConteudo{padding:6px 6px 10px!important}
+ html.mpcrm #dianaConteudo>.dabasg{gap:5px!important;margin-bottom:6px!important}
+ html.mpcrm #dianaConteudo>.dabasg [data-ddnav]{padding:5px 10px!important;font-size:.76rem!important;border-radius:9px!important}
+ html.mpcrm .dcrm,html.mpcrm .dcrm .sitecrm{padding:0!important;margin:0!important}
+ html.mpcrm .dcrm .card{padding:8px!important;margin:0 0 6px!important}
+ html.mpcrm .sitecrm>div,html.mpcrm .sitecrm>section{margin-top:0!important}
+ html.mpcrm #exBt{margin:0 6px 4px 0!important;padding:3px 10px!important;font-size:.72rem!important;min-height:0!important;height:auto!important;display:inline-flex!important}
+ html.mpcrm .convbusca{margin:0 0 5px!important;height:38px!important;min-height:0!important;padding:0 8px!important}
+ html.mpcrm .convbusca input{height:34px!important;font-size:.9rem!important;padding:0 6px!important}
+ html.mpcrm .lseg{margin:0 0 5px!important;height:36px!important;min-height:0!important;padding:2px!important}
+ html.mpcrm .lseg button{min-height:0!important;height:32px!important;font-size:.82rem!important;padding:0 8px!important}
+ html.mpcrm .convitem{padding:7px 9px!important;gap:9px!important;margin:0 0 4px!important;border-radius:12px!important}
+ html.mpcrm .convitem .avatar,html.mpcrm .convitem [class*=av]{width:38px!important;height:38px!important;min-width:38px!important;font-size:.9rem!important}
+ html.mpcrm .convl1 b{font-size:.9rem!important}html.mpcrm .convitem small,html.mpcrm .crmprev{font-size:.74rem!important}
+ html.mpcrm .convtx{gap:1px!important}
+ html.mpcrm .dcrm h2,html.mpcrm .dcrm h3{margin:4px 0!important}
+ /* conversa aberta: borda a borda, sem moldura */
+ html.mpcrm.mpsite body.chatcheio #dianaConteudo{padding:0!important}
+ html.mpcrm body.chatcheio .sitecrm{padding:0!important}
+ html.mpcrm body.chatcheio .sitecrm>.chattopo,html.mpcrm body.chatcheio .sitecrm>#chatBox,html.mpcrm body.chatcheio .sitecrm>.crmenvia,html.mpcrm body.chatcheio .sitecrm>#iaSug{margin-left:0!important;margin-right:0!important;border-radius:0!important;width:auto!important}
+ html.mpcrm body.chatcheio .sitecrm>.crmenvia{padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px)!important}
+}
+@media (max-width:760px){
+ html.mpcrm #convLista{gap:4px!important;display:flex!important;flex-direction:column!important}
+ html.mpcrm #convLista .convitem{margin:0!important;padding:6px 9px!important;line-height:1.15!important}
+ html.mpcrm #convLista .convtx>*{line-height:1.2!important;margin:0!important}
+ html.mpcrm body.chatcheio .sitecrm>.crmenvia textarea{max-height:84px!important;min-height:40px!important}
+}
+
+/* ===== cartão do PRÉ-CADASTRO dentro da conversa ===== */
+.precad{flex:none;margin:6px 8px 0;padding:8px 10px;border:1px solid #3b5bdb;border-radius:12px;background:linear-gradient(180deg,#14183a,#101330);font-size:.8rem}
+.precad.ok{display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:#1f7a4d;background:#0f2118;color:#bff0d4}
+.pctop{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}.pctop b{font-size:.84rem}.pcres{color:#aab3e8;font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}.pcgrid .pcf:first-child,.pcgrid .pcf:nth-child(7){grid-column:1/-1}
+.pcf small{display:block;color:#8d92bd;font-size:.64rem;margin-bottom:1px}.pcf input{width:100%;min-height:34px!important;height:34px;padding:0 8px!important;font-size:.84rem!important;border-radius:8px!important}
+.pcbts{display:flex;gap:6px;flex-wrap:wrap}.pcbts .pri{flex:1 1 140px;min-height:40px;font-weight:700}.pcbts .sm{min-height:40px}
+.pcerr{margin-top:6px;color:#ff9b9b;font-size:.76rem}
