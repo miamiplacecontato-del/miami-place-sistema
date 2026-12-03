@@ -72,11 +72,9 @@ async function mandar(db, a, filtrar) {
   return ok;
 }
 
-// Clientes esperando resposta no WhatsApp (DataCrazy): avisa cada mensagem nova uma vez
+// Clientes esperando resposta no WhatsApp da DIANA (WAHA → Supabase; o DataCrazy foi desligado em 03/12/2026): avisa cada mensagem nova uma vez
 async function mensagensNovas(db, agora) {
-  const c = mcp.cfg("DATACRAZY"); if (!c) return { msgs: 0 };
-  const s = await mcp.session(c);
-  const r = parse(await s.call("DATACRAZY_conversation_list", { status: "waiting", limit: 40 }));
+  const r = await require("./_espera").esperandoWaha();
   const lista = (r && r.data) || [];
   const vistas = await db.hgetall("p:conv"), iniciado = await db.hget("p:meta", "convIniciado");
   let avisadas = 0;
