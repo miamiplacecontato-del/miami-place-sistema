@@ -8255,13 +8255,15 @@ const wavCache=new Map();let wavAtual=null;
 const tempoTxt2=s=>!isFinite(s)||s<=0?"":Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
 function wavLiga(root){(root||document).querySelectorAll(".wav[data-src]").forEach(w=>{const url=w.dataset.src;let au=wavCache.get(url);
   if(!au){au=new Audio();au.preload="metadata";au.src=url;wavCache.set(url,au);
+    // arquivo que ainda não estava pronto no WhatsApp: tenta de novo sozinho (3x) em vez de ficar com erro até recarregar
+    au.addEventListener("error",()=>{if(au.__medindo)return;au.__tent=(au.__tent||0)+1;if(au.__tent<=3)setTimeout(()=>{au.src=url+(url.includes("?")?"&":"?")+"r="+au.__tent;au.load()},2000*au.__tent)});
     // áudio de WhatsApp (ogg) às vezes não diz a duração: pula para o fim e volta, aí o navegador descobre
     au.addEventListener("loadedmetadata",()=>{if(!isFinite(au.duration)){au.__medindo=true;au.currentTime=1e7;au.addEventListener("durationchange",function v(){if(isFinite(au.duration)){au.removeEventListener("durationchange",v);au.currentTime=0;au.__medindo=false}})}},{once:true})}
   const t=w.querySelector(".wavt"),f=w.querySelector(".wb.fill"),mostra=()=>{const d=au.duration;if(f)f.style.width=(d>0&&isFinite(d)?au.currentTime/d*100:0)+"%";if(t)t.textContent=tempoTxt2(au.currentTime>0&&!au.__medindo?au.currentTime:d)||"0:00";w.classList.toggle("tocando",!au.paused)};
   au.onloadedmetadata=au.ontimeupdate=au.onplay=au.onpause=()=>document.querySelectorAll(`.wav[data-src="${CSS.escape(url)}"]`).forEach(x=>x.__mostra&&x.__mostra());
   au.onended=()=>{au.currentTime=0;document.querySelectorAll(`.wav[data-src="${CSS.escape(url)}"]`).forEach(x=>x.__mostra&&x.__mostra())};
   w.__mostra=mostra;mostra();
-  w.querySelector(".wavplay").onclick=e=>{e.stopPropagation();if(!au.paused){au.pause();return}if(wavAtual&&wavAtual!==au)wavAtual.pause();wavAtual=au;au.play().catch(()=>toast("Não consegui tocar este áudio"))};
+  w.querySelector(".wavplay").onclick=e=>{e.stopPropagation();if(!au.paused){au.pause();return}if(wavAtual&&wavAtual!==au)wavAtual.pause();wavAtual=au;if(au.error){au.src=url+(url.includes("?")?"&":"?")+"r="+Date.now();au.load()}au.play().catch(()=>toast("Não consegui tocar este áudio"))};
   // arrastar/tocar nas ondinhas pula para aquele ponto
   const bars=w.querySelector(".wavbars");if(bars)bars.onclick=e=>{const r=bars.getBoundingClientRect(),d=au.duration;if(d>0&&isFinite(d)){au.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d;mostra()}}})}
 // papel de parede do chat: desenhos de loja de iPhone na praia (palmeira, sol, iPhone, onda, estrela, coração, balão de conversa)

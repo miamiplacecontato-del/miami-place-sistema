@@ -62,23 +62,31 @@ async function wahaCfg(db) {
 // links antigos deram 403. Agora o app pede /api/dc?op=wamidia&id=<mensagem> e o servidor busca o arquivo no WAHA, que guarda tudo.
 // 1º tenta o nome previsível (<id curto>.<ext>); se não existir, pede a mensagem com downloadMedia=true (o WAHA baixa na hora).
 const MIDIA_EXT = { "audio/ogg": "oga", "image/jpeg": "jpeg", "video/mp4": "mp4", "image/webp": "webp", "image/png": "png", "application/pdf": "pdf", "audio/mpeg": "mp3", "audio/mp4": "m4a" };
+const esperaMs = ms => new Promise(r => setTimeout(r, ms));
 async function arquivo(id, range) {
   const db = store(), w = await wahaCfg(db), H = { "X-Api-Key": w.key.trim() };
-  let caminho = db ? await db.hget("wa:arq", id).catch(() => null) : null;
+  let caminho = db ? await db.hget("wa:arq", id).catch(() => null) : null, recemAchado = false;
+  const veioDoCache = !!caminho;
   if (!caminho) {
     const k = await conecta(); let r; try { r = (await k.query("select chat, midia_tipo from public.wa_mensagens where id=$1", [id])).rows[0]; } finally { await k.end().catch(() => {}); }
     if (!r) return null;
     const curto = String(id).split("_").pop().replace(/[^\w-]/g, ""), ext = MIDIA_EXT[String(r.midia_tipo || "").split(";")[0].trim()];
     if (ext) { const t = await fetch(`${w.url}/api/files/${encodeURIComponent(w.sessao)}/${curto}.${ext}`, { method: "HEAD", headers: H }).catch(() => null); if (t && t.ok) caminho = `/api/files/${encodeURIComponent(w.sessao)}/${curto}.${ext}`; }
     if (!caminho) {
-      const m = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/chats/${encodeURIComponent(r.chat)}/messages/${encodeURIComponent(id)}?downloadMedia=true`, { headers: H }).then(x => x.ok ? x.json() : null).catch(() => null);
-      const u = m && m.media && m.media.url; if (!u) return null; caminho = String(u).replace(/^https?:\/\/[^/]+/, "");
+      // o WAHA baixa a mídia na hora do pedido e às vezes ainda não terminou: pergunta até 3 vezes
+      for (let t = 0; t < 3 && !caminho; t++) {
+        const m = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/chats/${encodeURIComponent(r.chat)}/messages/${encodeURIComponent(id)}?downloadMedia=true`, { headers: H }).then(x => x.ok ? x.json() : null).catch(() => null);
+        const u = m && m.media && m.media.url; if (u) caminho = String(u).replace(/^https?:\/\/[^/]+/, ""); else if (t < 2) await esperaMs(900);
+      }
+      if (!caminho) return null; recemAchado = true;
     }
-    if (db) await db.hset("wa:arq", id, caminho).catch(() => {});
   }
   const h = { ...H }; if (range) h.Range = range;
-  const x = await fetch(w.url + caminho, { headers: h });
-  if (!x.ok) { if (db) await db.hdel("wa:arq", id).catch(() => {}); return null; }
+  // arquivo recém-pedido ao WAHA: tenta ler até 6 vezes (o arquivo aparece alguns instantes depois)
+  let x = await fetch(w.url + caminho, { headers: h });
+  for (let t = 0; recemAchado && !x.ok && t < 6; t++) { await esperaMs(700); x = await fetch(w.url + caminho, { headers: h }); }
+  if (x.ok && !veioDoCache && db) await db.hset("wa:arq", id, caminho).catch(() => {});
+  if (!x.ok) { if (db) await db.hdel("wa:arq", id).catch(() => {}); if (veioDoCache) return arquivo(id, range); return null; } // endereço guardado ficou velho: refaz a busca na hora
   return x;
 }
 // endereço que o app usa para mostrar a mídia de uma mensagem (nunca mais o link do Blob, que está bloqueado)
