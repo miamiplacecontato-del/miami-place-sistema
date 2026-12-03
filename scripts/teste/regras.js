@@ -57,6 +57,7 @@ for (const [nome, estoque, msgs, deve, naoDeve] of CASOS) {
 // REGRAS DE TEXTO ESPALHADAS PELO CÓDIGO (prompt da IA, artes, texto de venda)
 const TEXTO = [
   ["Pix do sinal exato no prompt, só no fechamento", () => { const t = ler("api/_analise.js"); return t.includes("*Pix Miami Place*\\n57303483000110\\nCNPJ\\nC. SILVA COSTA") && /SÓ no momento do fechamento/.test(t); }],
+  ["relatório do Instagram: mesmo período do mês passado (virada de ano, mês curto, dia 1)", () => { const R = require("../../api/_igrelatorio"); return R.mesAnterior("2026-12-03") === "2026-11-03" && R.mesAnterior("2026-01-15") === "2025-12-15" && R.mesAnterior("2026-03-31") === "2026-02-28" && R.mesAnterior("2026-12-01") === "2026-11-01" && R.periodo({ de: "2026-12-01", ate: "2026-12-03" }).ateAnt === "2026-11-03"; }],
   ["pré-cadastro do fechamento no prompt, exato", () => ler("api/_analise.js").includes("Nome completo :\\nData de nascimento:\\ncep e número da casa :\\nCPF:\\nTelefone:\\nEmail:")],
   ["garantia do seminovo é 9 meses no prompt da IA", () => /garantia da loja de 9 MESES/.test(ler("api/_analise.js"))],
   ["garantia do seminovo é 9 meses no texto de venda", () => /gar:"9 meses"/.test(ler("src/19-acesso-site-os.js")) && !/g\.gar\|\|"6 meses"/.test(ler("src/19-acesso-site-os.js"))],

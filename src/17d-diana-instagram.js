@@ -6,7 +6,7 @@ const igN=x=>(Math.round(+x||0)).toLocaleString("pt-BR");
 const igK=x=>{x=+x||0;return x>=1e6?(Math.round(x/1e5)/10).toLocaleString("pt-BR")+" mi":x>=1e4?(Math.round(x/100)/10).toLocaleString("pt-BR")+" mil":igN(x)};
 const igBtn=(attr,txt,on)=>`<button type="button" ${attr} style="border:1px solid ${on?"#E5B94F":"#303034"}!important;background:${on?"#2a2410":"#202024"}!important;color:${on?"#FFD978":"#D4D4D8"}!important;-webkit-text-fill-color:${on?"#FFD978":"#D4D4D8"}!important;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:.8rem">${txt}</button>`;
 function igAbas(at){S._subAbas=[["analise","📊 Análise"],["agenda","🗓 Agenda de posts"],["auto","⚡ Automações"]].map(([k,n])=>igBtn(`data-igaba="${k}"`,n,at===k)).join("");return""}
-function igOutraAba(){const aba=S.ig.aba;return dianaShell("instagram",`<div class="dmeta">${igAbas(aba)}${aba==="auto"?igAuto():igAnalise()}</div>`)}
+function igOutraAba(){const aba=S.ig.aba;return dianaShell("instagram",`<div class="dmeta">${igAbas(aba)}${aba==="auto"?igAuto():igRelBox()+igAnalise()}</div>`)}
 const igPega=(url)=>fetch(url,{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j});
 
 /* ============ ANÁLISE ============ */

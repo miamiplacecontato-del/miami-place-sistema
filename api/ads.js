@@ -822,6 +822,8 @@ module.exports = async (req, res) => {
     }
     if (q.get("op") === "anuncios_retorno") return send(res, 200, await anunciosRetorno(db, q.get("p"), temMeta));
     if (q.get("op") === "ig_analise") return send(res, 200, await require("./_instaanalise").analise(db, { dias: q.get("dias"), fresca: q.get("fresca") === "1" }));
+    // relatório para o marketing: período (padrão: dia 1 até hoje) × mesmo período do mês passado; texto de WhatsApp + dados para o PDF
+    if (q.get("op") === "ig_relatorio") return send(res, 200, await require("./_igrelatorio").relatorio(db, { de: q.get("de"), ate: q.get("ate"), fresca: q.get("fresca") === "1", semIa: q.get("ia") === "0" }));
     if (q.get("op") === "ig_auto") return send(res, 200, await require("./_instaauto").painel(db));
     if (q.get("op") === "ig_midias") return send(res, 200, await require("./_instaauto").midias(db));
     // perfil da loja: todas as fotos e vídeos (guarda 20 min)

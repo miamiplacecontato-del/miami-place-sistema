@@ -38,14 +38,14 @@ async function serie(igId, metric, ini, fim, avisos) {
 
 // posts recentes (até 90 dias / 60 posts) com os números de cada um
 const MI = { REELS: ["reach", "views", "saved", "shares", "total_interactions", "ig_reels_avg_watch_time"], FEED: ["reach", "views", "saved", "shares", "total_interactions"] };
-async function posts(igId, desde, avisos) {
+async function posts(igId, desde, avisos, o = {}) {
   const L = []; let after = "";
-  for (let i = 0; i < 3 && L.length < 60; i++) {
+  for (let i = 0; i < (o.paginas || 3) && L.length < (o.max || 60); i++) {
     const j = await g(igId + "/media", { fields: "id,caption,media_type,media_product_type,timestamp,like_count,comments_count,permalink,thumbnail_url,media_url", limit: "30", ...(after ? { after } : {}) });
     L.push(...(j.data || [])); after = (j.paging && j.paging.cursors && j.paging.next && j.paging.cursors.after) || "";
     if (!after || Date.parse((L[L.length - 1] || {}).timestamp) < desde) break;
   }
-  const alvo = L.filter((p, i) => i < 12 || Date.parse(p.timestamp) >= desde);
+  const alvo = o.so ? L.filter(p => o.so(Date.parse(p.timestamp))) : L.filter((p, i) => i < 12 || Date.parse(p.timestamp) >= desde); // o.so: só lê os números dos posts das janelas pedidas (relatório)
   for (let i = 0; i < alvo.length; i += 8) await Promise.all(alvo.slice(i, i + 8).map(async p => {
     const lista = p.media_product_type === "REELS" ? MI.REELS : MI.FEED;
     const le = j => { for (const m of j.data || []) p["_" + m.name] = (m.values && m.values[0] && m.values[0].value) || (m.total_value && m.total_value.value) || 0; };
@@ -196,4 +196,4 @@ PLANO DA PRÓXIMA SEMANA (5 ações práticas com dia e formato: ex. "Terça 19h
   return out;
 }
 
-module.exports = { stories, analise, analiseIA };
+module.exports = { stories, analise, analiseIA, totais, posts };
