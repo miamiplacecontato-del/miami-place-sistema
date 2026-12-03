@@ -37,7 +37,7 @@ let abaEra=null;
 function abaMarca(){const naDiana=MP_DIANA||(!/^miamiphone\./.test(location.hostname)&&!!document.querySelector(".dshell"));if(naDiana===abaEra)return;abaEra=naDiana;
   let l=document.querySelector('link[rel="icon"]');if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l)}
   if(!l.dataset.orig)l.dataset.orig=l.getAttribute("href")||"/icon-192.png";
-  if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA · Miami Place"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
+  if(naDiana){l.type="image/svg+xml";l.href=DIANA_ICO;document.title="DIANA"}else{l.type="image/png";l.href=l.dataset.orig;document.title=MP_SITE?"Miami Phone":"Gerência"}}
 {const _r2=render;render=function(){const x=_r2.apply(this,arguments);requestAnimationFrame(()=>requestAnimationFrame(()=>{try{abaMarca()}catch(_){}}));return x}}
 setTimeout(()=>{try{abaMarca()}catch(_){}},1500);
 // TELAS DA DIANA NO MESMO PADRÃO DA TELA DE CONVERSAS (computador): bordas mínimas e tudo um pouco mais compacto,
