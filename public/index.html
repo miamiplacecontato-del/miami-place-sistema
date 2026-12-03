@@ -1316,6 +1316,21 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3):hover{color:#E4E4E7!important;-webkit-text-fill-color:#E4E4E7!important}
 html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3)[aria-pressed="true"]{border-bottom-color:#E5B94F!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important}
 
+/* ===== CELULAR DOS VENDEDORES (03/12): conversa encaixada na tela — topo, conversa que rola, Copiloto recolhido e caixa de escrever SEMPRE visível embaixo ===== */
+@media (max-width:760px){
+ body.chatcheio #dianaConteudo{display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0!important;height:100dvh!important;min-height:0!important}
+ body.chatcheio #dianaConteudo>.dabasg,body.chatcheio #dianaConteudo>div[data-noprint]{display:none!important}
+ body.chatcheio #dianaConteudo>.dcrm,body.chatcheio #dianaConteudo .dcrm>.sitecrm{flex:1 1 auto!important;min-height:0!important;height:auto!important;display:flex!important;flex-direction:column!important;margin:0!important}
+ body.chatcheio .sitecrm>#chatBox{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important}
+ body.chatcheio .sitecrm>.chattopo{flex:none!important}
+ body.chatcheio .sitecrm>.crmenvia{flex:none!important;position:static!important}
+ /* Copiloto: uma linha só; toque para abrir/fechar */
+ body.chatcheio .sitecrm>#iaSug{flex:none!important;margin:0!important;border-radius:0!important;border-left:0!important;border-right:0!important;max-height:44px!important;overflow:hidden!important;cursor:pointer;position:relative}
+ body.chatcheio .sitecrm>#iaSug.ab{max-height:52dvh!important;overflow:auto!important}
+ body.chatcheio .sitecrm>#iaSug:not(.ab)::after{content:"▾ abrir";position:absolute;right:10px;top:12px;font-size:.7rem;color:#8EA2FF;background:#15151B;padding-left:8px}
+}
+@media (max-width:760px){html.mpsite #btnImprime{display:none!important}}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -5714,7 +5729,8 @@ S.fu=S.fu||{d:null,carr:false,erro:"",passo:"",vend:"",mais:false,env:{}};
 function fuCarrega(forca){const F=S.fu;if(F.carr||(!forca&&F.d&&Date.now()-F.em<60000))return;F.carr=true;F.erro="";
  fetch("/api/dc?op=wfollow",{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);F.d=j;F.em=Date.now()}).catch(e=>{F.erro=e.message}).finally(()=>{F.carr=false;if(S.dianaSub==="followup")mpVai(false)})}
 // Follow-up AUTOMÁTICO: a DIANA envia sozinha (no horário das Regras de envio e no limite por cliente)
-function fuAutoBox(){const F=S.fu,au=(F.d&&F.d.auto)||null;if(!au)return"";const on=!!au.ligado;
+function fuAutoBox(){const F=S.fu,au=(F.d&&F.d.auto)||null;if(!au||mpEhCrm())return""; // vendedor SÓ CRM não liga envio automático: quem decide é o gerente
+ const on=!!au.ligado;
  return '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:'+(on?"#13201a":"#171719")+';border:1px solid '+(on?"rgba(34,197,94,.45)":"#29292D")+';border-radius:14px;padding:12px 14px;margin-bottom:14px">'
  +'<button type="button" data-fuauto style="all:unset;cursor:pointer;display:block!important;width:48px!important;min-width:48px!important;height:26px!important;padding:0!important;border:0!important;border-radius:999px!important;background:'+(on?"#22C55E":"#3F3F46")+'!important;position:relative!important;flex:0 0 auto;box-shadow:none!important" aria-label="Ligar ou desligar o automático"><span style="position:absolute;top:3px;left:'+(on?"25px":"3px")+';width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)"></span></button>'
  +'<div style="flex:1;min-width:220px"><b style="color:#F4F4F5">🤖 Automático '+(on?"ligado":"desligado")+'</b><div style="color:#A1A1AA;font-size:.8rem;margin-top:2px">'
@@ -10048,6 +10064,9 @@ if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catc
   siVivo(()=>{if(document.visibilityState==="visible")procura()},120000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")procura();else if(_swPend){_swRel=true;location.reload()}});
   document.addEventListener("focusout",()=>{if(_swPend)setTimeout(()=>{if(!digitando())recarrega()},400)});}
+// Copiloto no celular: toque na barrinha abre e fecha (recolhido deixa a caixa de escrever sempre à vista)
+document.addEventListener("click",e=>{const t=e.target,b=t&&t.closest&&t.closest("#iaSug");if(!b||!document.body.classList.contains("chatcheio"))return;if(t.closest("button,a,textarea,input,select"))return;b.classList.toggle("ab")});
+
 </script>
 </body>
 </html>

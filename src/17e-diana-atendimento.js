@@ -193,7 +193,8 @@ S.fu=S.fu||{d:null,carr:false,erro:"",passo:"",vend:"",mais:false,env:{}};
 function fuCarrega(forca){const F=S.fu;if(F.carr||(!forca&&F.d&&Date.now()-F.em<60000))return;F.carr=true;F.erro="";
  fetch("/api/dc?op=wfollow",{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);F.d=j;F.em=Date.now()}).catch(e=>{F.erro=e.message}).finally(()=>{F.carr=false;if(S.dianaSub==="followup")mpVai(false)})}
 // Follow-up AUTOMÁTICO: a DIANA envia sozinha (no horário das Regras de envio e no limite por cliente)
-function fuAutoBox(){const F=S.fu,au=(F.d&&F.d.auto)||null;if(!au)return"";const on=!!au.ligado;
+function fuAutoBox(){const F=S.fu,au=(F.d&&F.d.auto)||null;if(!au||mpEhCrm())return""; // vendedor SÓ CRM não liga envio automático: quem decide é o gerente
+ const on=!!au.ligado;
  return '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:'+(on?"#13201a":"#171719")+';border:1px solid '+(on?"rgba(34,197,94,.45)":"#29292D")+';border-radius:14px;padding:12px 14px;margin-bottom:14px">'
  +'<button type="button" data-fuauto style="all:unset;cursor:pointer;display:block!important;width:48px!important;min-width:48px!important;height:26px!important;padding:0!important;border:0!important;border-radius:999px!important;background:'+(on?"#22C55E":"#3F3F46")+'!important;position:relative!important;flex:0 0 auto;box-shadow:none!important" aria-label="Ligar ou desligar o automático"><span style="position:absolute;top:3px;left:'+(on?"25px":"3px")+';width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)"></span></button>'
  +'<div style="flex:1;min-width:220px"><b style="color:#F4F4F5">🤖 Automático '+(on?"ligado":"desligado")+'</b><div style="color:#A1A1AA;font-size:.8rem;margin-top:2px">'

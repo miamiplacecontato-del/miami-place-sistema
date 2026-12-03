@@ -234,3 +234,5 @@ if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catc
   siVivo(()=>{if(document.visibilityState==="visible")procura()},120000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")procura();else if(_swPend){_swRel=true;location.reload()}});
   document.addEventListener("focusout",()=>{if(_swPend)setTimeout(()=>{if(!digitando())recarrega()},400)});}
+// Copiloto no celular: toque na barrinha abre e fecha (recolhido deixa a caixa de escrever sempre à vista)
+document.addEventListener("click",e=>{const t=e.target,b=t&&t.closest&&t.closest("#iaSug");if(!b||!document.body.classList.contains("chatcheio"))return;if(t.closest("button,a,textarea,input,select"))return;b.classList.toggle("ab")});

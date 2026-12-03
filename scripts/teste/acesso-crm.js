@@ -24,7 +24,7 @@ const ok = (c, nome, extra) => { if (c) console.log("✓ " + nome); else { falha
   // o que NÃO pode (tem que dar 403 so_crm)
   const NAO = [["GET", "/api/caixa"], ["GET", "/api/crm"], ["POST", "/api/crm", { op: "mp", v: "vendas" }], ["GET", "/api/db"], ["GET", "/api/seed"], ["GET", "/api/nota"],
     ["GET", "/api/ads?op=precos_salva"], ["GET", "/api/ads?op=meta_conta"], ["GET", "/api/ads?op=ia_licao"], ["GET", "/api/ads?op=relogio"], ["POST", "/api/ads", { op: "precos_salva" }],
-    ["GET", "/api/dc?op=waha_cfg"], ["GET", "/api/dc?op=meta_cfg"], ["GET", "/api/dc?op=conect_cfg"], ["GET", "/api/tool"], ["POST", "/api/tool", { op: "liga" }],
+    ["GET", "/api/dc?op=waha_cfg"], ["POST", "/api/dc?op=wfollow_auto", { ligado: true }], ["GET", "/api/dc?op=meta_cfg"], ["GET", "/api/dc?op=conect_cfg"], ["GET", "/api/tool"], ["POST", "/api/tool", { op: "liga" }],
     ["POST", "/api/auth?acesso=1", { op: "listar" }]];
   for (const [m, u, b] of NAO) {
     const r = m === "GET" ? await get(u, ck) : await post(u, ck, b);

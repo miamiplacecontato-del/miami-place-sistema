@@ -1298,3 +1298,18 @@ html.mpsite body #main .dcrm .estcats{gap:2px;border-bottom:1px solid #26262c;pa
 html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3){border-radius:0!important;background:transparent!important;background-image:none!important;border:0!important;border-bottom:2px solid transparent!important;color:#A1A1AA!important;-webkit-text-fill-color:#A1A1AA!important;padding:9px 12px!important;font-weight:600!important;font-size:.8rem!important;box-shadow:none!important}
 html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3):hover{color:#E4E4E7!important;-webkit-text-fill-color:#E4E4E7!important}
 html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):not(.dsx3)[aria-pressed="true"]{border-bottom-color:#E5B94F!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important}
+
+/* ===== CELULAR DOS VENDEDORES (03/12): conversa encaixada na tela — topo, conversa que rola, Copiloto recolhido e caixa de escrever SEMPRE visível embaixo ===== */
+@media (max-width:760px){
+ body.chatcheio #dianaConteudo{display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0!important;height:100dvh!important;min-height:0!important}
+ body.chatcheio #dianaConteudo>.dabasg,body.chatcheio #dianaConteudo>div[data-noprint]{display:none!important}
+ body.chatcheio #dianaConteudo>.dcrm,body.chatcheio #dianaConteudo .dcrm>.sitecrm{flex:1 1 auto!important;min-height:0!important;height:auto!important;display:flex!important;flex-direction:column!important;margin:0!important}
+ body.chatcheio .sitecrm>#chatBox{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important}
+ body.chatcheio .sitecrm>.chattopo{flex:none!important}
+ body.chatcheio .sitecrm>.crmenvia{flex:none!important;position:static!important}
+ /* Copiloto: uma linha só; toque para abrir/fechar */
+ body.chatcheio .sitecrm>#iaSug{flex:none!important;margin:0!important;border-radius:0!important;border-left:0!important;border-right:0!important;max-height:44px!important;overflow:hidden!important;cursor:pointer;position:relative}
+ body.chatcheio .sitecrm>#iaSug.ab{max-height:52dvh!important;overflow:auto!important}
+ body.chatcheio .sitecrm>#iaSug:not(.ab)::after{content:"▾ abrir";position:absolute;right:10px;top:12px;font-size:.7rem;color:#8EA2FF;background:#15151B;padding-left:8px}
+}
+@media (max-width:760px){html.mpsite #btnImprime{display:none!important}}
