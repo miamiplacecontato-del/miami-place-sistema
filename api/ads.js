@@ -846,6 +846,9 @@ module.exports = async (req, res) => {
     if (q.get("op") === "placar") return send(res, 200, await require("./_placar").placar());
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     // MyA: avaliação dos vendedores (dia/semana/mês). GET lê o guardado (ou só os números); gerar=1 refaz com o texto da IA (só gerência)
+    // MINHA OPERAÇÃO: 1ª tela do app DIANA CRM, só do vendedor logado (o gerente pode olhar a de qualquer um com &nome=)
+    if (q.get("op") === "minha_op") { const L = require("./_lib"); let nome = await L.vendedorCrm(req); if (!nome && L.ehDono(req)) nome = String(q.get("nome") || "").slice(0, 60);
+      if (!nome) return send(res, 200, { nome: "", vazio: true }); return send(res, 200, await require("./_minhaop").minhaOperacao(db, nome)); }
     if (q.get("op") === "myafolha") { if (await require("./_lib").soDono(req, res)) return; return send(res, 200, await require("./_mya").folha(db, { dia: q.get("dia"), gerar: q.get("gerar") === "1" })); }
     if (q.get("op") === "mya") { const o = { tipo: q.get("tipo"), dia: q.get("dia") }; if (q.get("gerar") === "1") { if (await require("./_lib").soDono(req, res)) return; return send(res, 200, await require("./_mya").gerar(db, o)); } return send(res, 200, await require("./_mya").ler(db, o)); }
     if (q.get("op") === "tend_semana") return send(res, 200, await require("./_tendencias").semanaLer(db));

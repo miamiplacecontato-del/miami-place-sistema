@@ -424,7 +424,7 @@ function siteHashCrm(){return"#crm/"+(S.crmSub||(MP_DIANA?"conversas":"hoje"))}
 function siteHashSync(){if(!MP_SITE)return;const h=S.tab==="crm"?siteHashCrm():siteHashMp();if(location.hash!==h)try{history.replaceState(history.state,"",h)}catch(_){}}
 function siteLeHash(){const h=decodeURIComponent(location.hash||"");
   if(MP_DIANA){dianaInicio=true;if(!/^#diana\b/.test(h)&&!/^#crm\b/.test(h)){const m=mpS();m.sub="diana";m.pilha=[];S.tab="mp";if(location.hash==="#metaads")S.dianaSub="metaads";if(S.dianaSub==null)S.dianaSub="dashboard";return"mp"}}
-  if(/^#crm\b/.test(h)){const s=h.split("/")[1];if(SITE_CRM_MENU.some(x=>x[0]===s))S.crmSub=s;else if(!S.crmSub||MP_DIANA&&s==="hoje")S.crmSub=MP_DIANA?"conversas":"hoje";return"crm"}
+  if(/^#crm\b/.test(h)){const s=h.split("/")[1];if(SITE_CRM_MENU.some(x=>x[0]===s)||s==="inicio"&&mpEhCrm())S.crmSub=s;else if(!S.crmSub||MP_DIANA&&s==="hoje")S.crmSub=MP_DIANA?"conversas":"hoje";return"crm"}
   if(/^#diana\b/.test(h)){const m=mpS();m.sub="diana";m.pilha=[];const p=h.replace(/^#diana\/?/,"").split("/").filter(Boolean);
     if(!p.length){S.dianaSub="dashboard";S.dianaAutoId=null}
     else if(p[0]==="fluxos"){S.dianaSub="fluxos";S.dianaAutoId=p[1]?decodeURIComponent(p[1]):null}

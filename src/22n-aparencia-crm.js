@@ -10,7 +10,7 @@ function crmvSalva(mud){const v=crmvLe();Object.assign(v,mud);try{localStorage.s
 function crmvRgba(hex,a){const n=parseInt(hex.slice(1),16);return"rgba("+(n>>16&255)+","+(n>>8&255)+","+(n&255)+","+a+")"}
 function crmvAplica(){let st=document.getElementById("crmVis");if(!st){st=document.createElement("style");st.id="crmVis"}
   document.body.appendChild(st); // sempre por último: ganha das regras douradas fixas
-  {const k0=crmvLe().cor;document.documentElement.style.setProperty("--crmac",(CRMV_CORES[k0]||CRMV_CORES.dourado).c)}
+  {const k0=crmvLe().cor;const C0=CRMV_CORES[k0]||CRMV_CORES.dourado;document.documentElement.style.setProperty("--crmac",C0.c);document.documentElement.style.setProperty("--crmac2",C0.c2)}
   const v=crmvLe(),k=CRMV_CORES[v.cor]?v.cor:"dourado",C=CRMV_CORES[k],f=v.fundo&&typeof FUNDOS!=="undefined"?FUNDOS[v.fundo]:null;
   const esc=v.escuro===undefined||v.escuro===""?(f&&!f.escuro?65:55):+v.escuro,veu="rgba(0,0,0,"+Math.max(0,Math.min(95,esc))/100+")";
   const L="html.mpcrm body:not(.chatcheio)",LD="html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo",btn=`background:linear-gradient(180deg,${C.c2},${C.c})!important;border:0!important;box-shadow:0 3px 10px ${crmvRgba(C.c,.35)}!important`;

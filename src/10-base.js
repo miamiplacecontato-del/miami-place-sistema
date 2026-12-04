@@ -104,7 +104,7 @@ function mpPodeSub(k){if(k==="artesprontas"||k==="grupovip"||k==="cupons")return
 async function boot(){
   await mpSessao();
   if(mpEhCrm())document.documentElement.classList.add("mpcrm"); // vendedor SÓ CRM: telas compactas no celular
-  if(mpEhCrm()&&!/^#crm/.test(location.hash))history.replaceState({},"","#crm/conversas");
+  if(mpEhCrm())history.replaceState({},"","#crm/inicio"); // (04/12) o app do vendedor abre na Minha operação
   renderTabs();route();setSrc();
   const mcp=await claude.use("mcp").catch(()=>null);S.mcp=mcp;
   if(MP_SITE&&mpEhCrm()){setTimeout(()=>{try{crmAoVivo(true)}catch(_){}},0);return} // vendedor só CRM: sem as pré-cargas de vendas/estoque
