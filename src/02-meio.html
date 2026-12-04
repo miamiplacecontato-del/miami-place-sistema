@@ -86,7 +86,7 @@ html.mpsite #main .mptag-ok{background:#0e7f93}html.mpsite #main .mptag-warn{bac
 </style>
 </head>
 <body>
-<script>/* site Miami Phone: tema claro fixo */try{if(/^(sistema|miamiphone|diana)\./.test(location.hostname)||location.search.indexOf("mpsite")>=0)localStorage.setItem("gs-tema",JSON.stringify({modo:"claro",m2:1}))}catch(e){}</script><script>document.documentElement.classList.add("abrindo")</script><script>/* aparência: tema (escuro, claro, automático) e cor de destaque. Guardado no aparelho. Roda antes de desenhar o app para não piscar.
+<script>/* site Miami Phone: tema claro fixo */try{if(/^(sistema|miamiphone|diana)[.-]/.test(location.hostname)||location.search.indexOf("mpsite")>=0)localStorage.setItem("gs-tema",JSON.stringify({modo:"claro",m2:1}))}catch(e){}</script><script>document.documentElement.classList.add("abrindo")</script><script>/* aparência: tema (escuro, claro, automático) e cor de destaque. Guardado no aparelho. Roda antes de desenhar o app para não piscar.
    A cor: todo tom de roxo vivo do visual (são dezenas) gira para a tonalidade escolhida, mantendo o claro/escuro de cada um. */
 var TEMA_CORES={roxo:{n:"Roxo",h:252,c:"#7c5cff"},azul:{n:"Azul",h:216,c:"#2f7bff"},verde:{n:"Verde",h:158,c:"#12b886"},rosa:{n:"Rosa",h:330,c:"#e8408a"},
   laranja:{n:"Laranja",h:26,c:"#ff7a1a"},dourado:{n:"Dourado",h:44,c:"#d4a017"},vermelho:{n:"Vermelho",h:358,c:"#e5383b"}};
@@ -192,7 +192,7 @@ async function fundoDaFoto(arq){let im;try{im=await createImageBitmap(arq)}catch
   throw new Error("Sem espaço para guardar mais fotos neste aparelho. Toque no ✕ de uma foto sua e tente de novo.")}
 function salvaTema(mud){var t=temaLe();for(var k in mud)t[k]=mud[k];try{localStorage.setItem("gs-tema",JSON.stringify(t))}catch(_){}aplicaTema();temaVidro()}
 aplicaTema();temaVidro();try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",function(){if(temaLe().modo==="auto")aplicaTema()})}catch(_){}
-</script><div id="splash" aria-hidden="true"><div class="splbrilho"></div><img src="/icon-512.png" alt=""><div class="splnome">MIAMI PLACE</div><div class="splsub">Miami Phone</div></div><script>if(/^diana\./.test(location.hostname)){document.querySelector(".splnome").textContent="DIANA";document.querySelector(".splsub").textContent="Central de automação"}</script>
+</script><div id="splash" aria-hidden="true"><div class="splbrilho"></div><img src="/icon-512.png" alt=""><div class="splnome">MIAMI PLACE</div><div class="splsub">Miami Phone</div></div><script>if(/^diana[.-]/.test(location.hostname)){document.querySelector(".splnome").textContent="DIANA";document.querySelector(".splsub").textContent="CRM · Miami Place";document.querySelector("#splash img").src="/diana-512.png";document.documentElement.classList.add("dsplash")}</script>
 <script>/* abertura: some sozinha depois da animação, sem segurar o app */(function(){var s=document.getElementById("splash"),r=matchMedia("(prefers-reduced-motion: reduce)").matches;setTimeout(function(){document.documentElement.classList.remove("abrindo");s.classList.add("sai");setTimeout(function(){s.remove()},520)},r?350:1350)})();</script>
 <header class="top"><div class="wrap brand">
   <div><h1>Gerência de Sucesso</h1><div class="sub" id="hdate">Miami Place</div></div>

@@ -7,12 +7,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#070b1f">
+<meta name="theme-color" content="#0c0a05">
 <meta name="apple-mobile-web-app-title" content="DIANA CRM">
-<link rel="manifest" href="/manifest.webmanifest">
-<script>/* o app é o Miami Phone em qualquer endereço: marca sempre Miami Phone. A classe mpsite (layout de site claro, de computador) é só nos subdomínios; no vercel fica a estrutura de app (escuro/celular) */try{document.title="DIANA CRM";var _mf=document.querySelector('link[rel="manifest"]');if(_mf)_mf.href="/manifest-diana.webmanifest";var mt=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(mt)mt.content="DIANA CRM"}catch(e){}if(/^(sistema|miamiphone|diana)\./.test(location.hostname)||location.search.indexOf("mpsite")>=0){document.documentElement.classList.add("mpsite");if(/^diana\./.test(location.hostname))document.documentElement.classList.add("mpdiana")}</script>
-<link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="manifest" href="/manifest-diana.webmanifest">
+<script>/* o app é o Miami Phone em qualquer endereço: marca sempre Miami Phone. A classe mpsite (layout de site claro, de computador) é só nos subdomínios; no vercel fica a estrutura de app (escuro/celular) */try{document.title="DIANA CRM";var _mf=document.querySelector('link[rel="manifest"]');if(_mf)_mf.href="/manifest-diana.webmanifest";var mt=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(mt)mt.content="DIANA CRM"}catch(e){}if(/^(sistema|miamiphone|diana)[.-]/.test(location.hostname)||location.search.indexOf("mpsite")>=0){document.documentElement.classList.add("mpsite");if(/^diana[.-]/.test(location.hostname))document.documentElement.classList.add("mpdiana")}</script>
+<link rel="apple-touch-icon" href="/diana-180.png">
+<link rel="icon" type="image/png" href="/diana-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap">
 <style>
 :root{--sat:env(safe-area-inset-top,0px)}
@@ -1695,6 +1695,16 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html:has(body.chatcheio),body.chatcheio{background:#0c0a05!important}
 }
 
+/* ===== APP DIANA (diana-crm.vercel.app): abertura dourada como a da Gerência ===== */
+html.dsplash #splash{background:radial-gradient(900px 520px at 50% 32%,#2a1f08,#050403)!important}
+html.dsplash #splash img{box-shadow:0 18px 50px rgba(229,185,79,.35),0 0 0 1px rgba(229,185,79,.25)!important}
+html.dsplash #splash .splbrilho{background:radial-gradient(circle,rgba(229,185,79,.45),rgba(120,85,20,.2) 45%,transparent 70%)!important}
+html.dsplash #splash .splsub{color:#FFD978!important}
+#dInstala{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:99990;display:flex;gap:10px;align-items:center;padding:12px;border-radius:18px;background:rgba(20,15,6,.96);border:1px solid rgba(229,185,79,.5);box-shadow:0 16px 40px rgba(0,0,0,.6);color:#fff;animation:up .3s cubic-bezier(.25,.8,.25,1)}
+#dInstala img{width:46px;height:46px;border-radius:11px;flex:none}#dInstala b{color:#FFD978}#dInstala small{display:block;font-size:.78rem;color:rgba(255,255,255,.75);margin-top:2px;line-height:1.3}
+#dInstala .dshare{display:inline-block;padding:0 5px;border:1px solid rgba(255,255,255,.4);border-radius:5px;font-size:.75rem}
+#dInstala button{flex:none;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(229,185,79,.4);background:none;color:#FFD978}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -1783,7 +1793,7 @@ html.mpsite #main .mptag-ok{background:#0e7f93}html.mpsite #main .mptag-warn{bac
 </style>
 </head>
 <body>
-<script>/* site Miami Phone: tema claro fixo */try{if(/^(sistema|miamiphone|diana)\./.test(location.hostname)||location.search.indexOf("mpsite")>=0)localStorage.setItem("gs-tema",JSON.stringify({modo:"claro",m2:1}))}catch(e){}</script><script>document.documentElement.classList.add("abrindo")</script><script>/* aparência: tema (escuro, claro, automático) e cor de destaque. Guardado no aparelho. Roda antes de desenhar o app para não piscar.
+<script>/* site Miami Phone: tema claro fixo */try{if(/^(sistema|miamiphone|diana)[.-]/.test(location.hostname)||location.search.indexOf("mpsite")>=0)localStorage.setItem("gs-tema",JSON.stringify({modo:"claro",m2:1}))}catch(e){}</script><script>document.documentElement.classList.add("abrindo")</script><script>/* aparência: tema (escuro, claro, automático) e cor de destaque. Guardado no aparelho. Roda antes de desenhar o app para não piscar.
    A cor: todo tom de roxo vivo do visual (são dezenas) gira para a tonalidade escolhida, mantendo o claro/escuro de cada um. */
 var TEMA_CORES={roxo:{n:"Roxo",h:252,c:"#7c5cff"},azul:{n:"Azul",h:216,c:"#2f7bff"},verde:{n:"Verde",h:158,c:"#12b886"},rosa:{n:"Rosa",h:330,c:"#e8408a"},
   laranja:{n:"Laranja",h:26,c:"#ff7a1a"},dourado:{n:"Dourado",h:44,c:"#d4a017"},vermelho:{n:"Vermelho",h:358,c:"#e5383b"}};
@@ -1889,7 +1899,7 @@ async function fundoDaFoto(arq){let im;try{im=await createImageBitmap(arq)}catch
   throw new Error("Sem espaço para guardar mais fotos neste aparelho. Toque no ✕ de uma foto sua e tente de novo.")}
 function salvaTema(mud){var t=temaLe();for(var k in mud)t[k]=mud[k];try{localStorage.setItem("gs-tema",JSON.stringify(t))}catch(_){}aplicaTema();temaVidro()}
 aplicaTema();temaVidro();try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",function(){if(temaLe().modo==="auto")aplicaTema()})}catch(_){}
-</script><div id="splash" aria-hidden="true"><div class="splbrilho"></div><img src="/icon-512.png" alt=""><div class="splnome">MIAMI PLACE</div><div class="splsub">Miami Phone</div></div><script>if(/^diana\./.test(location.hostname)){document.querySelector(".splnome").textContent="DIANA";document.querySelector(".splsub").textContent="Central de automação"}</script>
+</script><div id="splash" aria-hidden="true"><div class="splbrilho"></div><img src="/icon-512.png" alt=""><div class="splnome">MIAMI PLACE</div><div class="splsub">Miami Phone</div></div><script>if(/^diana[.-]/.test(location.hostname)){document.querySelector(".splnome").textContent="DIANA";document.querySelector(".splsub").textContent="CRM · Miami Place";document.querySelector("#splash img").src="/diana-512.png";document.documentElement.classList.add("dsplash")}</script>
 <script>/* abertura: some sozinha depois da animação, sem segurar o app */(function(){var s=document.getElementById("splash"),r=matchMedia("(prefers-reduced-motion: reduce)").matches;setTimeout(function(){document.documentElement.classList.remove("abrindo");s.classList.add("sai");setTimeout(function(){s.remove()},520)},r?350:1350)})();</script>
 <header class="top"><div class="wrap brand">
   <div><h1>Gerência de Sucesso</h1><div class="sub" id="hdate">Miami Place</div></div>
@@ -1904,8 +1914,8 @@ aplicaTema();temaVidro();try{matchMedia("(prefers-color-scheme: light)").addEven
 <script src="/shim.js"></script>
 <script>
 /* ============ base ============ */
-const MP_SITE=/^(sistema|miamiphone|diana)\./.test(location.hostname)||new URLSearchParams(location.search).has("mpsite");
-const MP_DIANA=/^diana\./.test(location.hostname);
+const MP_SITE=/^(sistema|miamiphone|diana)[.-]/.test(location.hostname)||new URLSearchParams(location.search).has("mpsite");
+const MP_DIANA=/^diana[.-]/.test(location.hostname);
 let dianaInicio=false;
 // No app, todo texto que aparece na tela diz "Miami Phone" no lugar do nome do sistema antigo, inclusive mensagens do servidor. O site continua igual.
 if(!MP_SITE){const VELHO=/Mercado Fone/gi,NOVO="Miami Phone",troca=t=>t.replace(VELHO,NOVO),tem=t=>!!t&&t.search(VELHO)>=0;
@@ -10031,13 +10041,15 @@ document.addEventListener("click",async e=>{
   const celular=()=>matchMedia("(max-width:760px)").matches;
   // em que "fundura" está a tela: 0 = lista, 1 = conversa, 2 = outra (ficha, etc.)
   const fundo=r=>r.querySelector(".sitecrm>.chattopo")?1:r.querySelector(".wtit,.convitem")?0:2;
-  let ant=null,ultChat=null;
+  let ant=null,ultChat=null,ultAba=null;
+  const abaIdx=r=>{const L=[...r.querySelectorAll(".dabasg .dabn")];return L.findIndex(x=>x.classList.contains("on"))};
   function olha(){const r=document.getElementById("dianaConteudo");if(!r||!celular())return;
-    const f=fundo(r),chat=S.crmChat&&S.crmChat.id;
-    if(ant!==null&&(f!==ant||(f===1&&chat!==ultChat))&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
-      const cls=f>=ant?"wentra-dir":"wentra-esq";r.classList.remove("wentra-dir","wentra-esq");void r.offsetWidth;r.classList.add(cls);
+    const f=fundo(r),chat=S.crmChat&&S.crmChat.id,ab=abaIdx(r);
+    const trocouAba=ant!==null&&f===ant&&f!==1&&ab>=0&&ultAba>=0&&ab!==ultAba;
+    if(ant!==null&&(f!==ant||(f===1&&chat!==ultChat)||trocouAba)&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+      const cls=trocouAba?(ab>ultAba?"wentra-dir":"wentra-esq"):(f>=ant?"wentra-dir":"wentra-esq");r.classList.remove("wentra-dir","wentra-esq");void r.offsetWidth;r.classList.add(cls);
       clearTimeout(olha._t);olha._t=setTimeout(()=>r.classList.remove(cls),380)}
-    ant=f;ultChat=chat;
+    ant=f;ultChat=chat;if(f!==1)ultAba=ab;
     // vibração no menu de baixo (o .dabn é redesenhado a cada tela, então repõe)
     if(typeof toqueCfg==="function"&&toqueCfg().vib)r.querySelectorAll(".dabasg .dabn:not(.temhap)").forEach(el=>{
       const i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");i.className="hap";i.tabIndex=-1;i.setAttribute("aria-hidden","true");el.appendChild(i);el.classList.add("temhap")})}
@@ -10046,7 +10058,22 @@ document.addEventListener("click",async e=>{
     if(mo)return;mo=new MutationObserver(()=>{if(liga._q)return;liga._q=requestAnimationFrame(()=>{liga._q=0;olha()})});
     mo.observe(r,{childList:true,subtree:true});olha()}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",liga);else liga();
+  // arrastar para o lado na lista troca de aba do menu de baixo (como na Gerência)
+  let x0=null,y0=0,t0=0;
+  addEventListener("touchstart",e=>{x0=null;if(!celular()||document.body.classList.contains("chatcheio"))return;const r=document.getElementById("dianaConteudo");if(!r||!r.contains(e.target)||!r.querySelector(".dabasg"))return;
+    if(e.target.closest&&e.target.closest(".wchips,.dabasg,input,textarea,select,.c3tpl,[data-noswipe]"))return;const p=e.touches[0];x0=p.clientX;y0=p.clientY;t0=Date.now()},{passive:true});
+  addEventListener("touchend",e=>{if(x0===null)return;const p=e.changedTouches[0],dx=p.clientX-x0,dy=p.clientY-y0;x0=null;
+    if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.6||Date.now()-t0>700)return;
+    const r=document.getElementById("dianaConteudo");const L=[...r.querySelectorAll(".dabasg .dabn")],i=L.findIndex(x=>x.classList.contains("on"));if(i<0)return;
+    const alvo=L[i+(dx<0?1:-1)];if(alvo){if(typeof tique==="function")tique();alvo.click()}},{passive:true});
 })();
+// 04/12/2026 — "não quero que seja URL, é um app": aberto pelo Safari do iPhone (fora do app instalado), mostra como instalar o DIANA CRM
+(function(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),solo=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+  if(!ios||solo||!/^diana[.-]/.test(location.hostname))return;
+  try{if(Date.now()-(+localStorage.getItem("dInstalaVisto")||0)<3*864e5)return}catch(_){}
+  setTimeout(()=>{if(document.getElementById("dInstala"))return;const d=document.createElement("div");d.id="dInstala";
+    d.innerHTML=`<img src="/diana-180.png" alt=""><div><b>Instale o app DIANA CRM</b><small>Toque em <span class="dshare">⬆︎</span> Compartilhar e depois em <b>Adicionar à Tela de Início</b>. Ele abre como app, sem barra de endereço.</small></div><button type="button" aria-label="Fechar">✕</button>`;
+    d.querySelector("button").onclick=()=>{d.remove();try{localStorage.setItem("dInstalaVisto",Date.now())}catch(_){}};document.body.appendChild(d)},2500)})();
 
 // 04/12/2026 — COPILOTO DE LADO no celular (pedido do Paulo): embaixo do nome fica só o progresso do lead;
 // o Copiloto e as informações da conversa ficam num painel que sai da DIREITA: puxa a barrinha da lateral (ou toca nela).

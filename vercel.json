@@ -87,6 +87,26 @@
       "dest": "/diana.html"
     },
     {
+      "src": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "diana-crm.vercel.app"
+        }
+      ],
+      "dest": "/diana.html"
+    },
+    {
+      "src": "/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "diana-crm.vercel.app"
+        }
+      ],
+      "dest": "/diana.html"
+    },
+    {
       "handle": "filesystem"
     }
   ]

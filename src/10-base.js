@@ -1,6 +1,6 @@
 /* ============ base ============ */
-const MP_SITE=/^(sistema|miamiphone|diana)\./.test(location.hostname)||new URLSearchParams(location.search).has("mpsite");
-const MP_DIANA=/^diana\./.test(location.hostname);
+const MP_SITE=/^(sistema|miamiphone|diana)[.-]/.test(location.hostname)||new URLSearchParams(location.search).has("mpsite");
+const MP_DIANA=/^diana[.-]/.test(location.hostname);
 let dianaInicio=false;
 // No app, todo texto que aparece na tela diz "Miami Phone" no lugar do nome do sistema antigo, inclusive mensagens do servidor. O site continua igual.
 if(!MP_SITE){const VELHO=/Mercado Fone/gi,NOVO="Miami Phone",troca=t=>t.replace(VELHO,NOVO),tem=t=>!!t&&t.search(VELHO)>=0;
