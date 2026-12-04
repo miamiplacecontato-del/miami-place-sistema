@@ -1744,6 +1744,37 @@ html.dsplash #splash .splsub{color:#FFD978!important}
 .convmais{display:flex;justify-content:center;padding:14px 0 18px;min-height:20px}
 .convmais .spin{border-color:rgba(229,185,79,.25);border-top-color:#FFD978;width:16px;height:16px}
 
+/* ===== TECLADO PRÓPRIO DO CRM (04/12) ===== */
+#wkb{display:none}
+@media (max-width:760px){
+ body.wkbab #wkb{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9400;padding:4px 3px calc(env(safe-area-inset-bottom,0px) + 4px);background:linear-gradient(180deg,#17120a,#0c0a05);border-top:1px solid rgba(229,185,79,.35);animation:up .22s cubic-bezier(.25,.8,.25,1);-webkit-user-select:none;user-select:none;touch-action:manipulation}
+ html body.chatcheio.wkbab:not(.teclado) #main #dianaConteudo{top:0!important;bottom:var(--wkbh,0px)!important;height:auto!important}
+ html body.chatcheio.wkbab #dianaConteudo .sitecrm>.crmenvia{padding-bottom:4px!important}
+ body.wkbab .wpuxa{display:none!important}
+ #wkb .wkfaixa{display:flex;gap:4px;align-items:center;height:40px;padding:0 4px 4px;overflow-x:auto}
+ #wkb .wkfaixa button{flex:none;min-width:40px;height:36px;padding:0 8px;border-radius:10px;border:1px solid rgba(229,185,79,.3);background:rgba(229,185,79,.1);color:#FFD978;font-size:1.15rem}
+ #wkb .wkfaixa .wkfecha{margin-left:auto;font-size:1.3rem;color:#FFD978;background:none;border:0}
+ #wkb .wkdica{color:rgba(255,255,255,.35);font-size:.75rem;padding-left:6px}
+ #wkb .wkl{display:flex;gap:5px;justify-content:center;margin:0 0 8px}
+ #wkb .wkl1{padding:0 4.5%}
+ #wkb .wk{flex:1 1 0;max-width:40px;height:44px;min-height:0;padding:0;border-radius:8px;border:0;background:#2a2620;color:#fff;font-size:1.3rem;font-family:-apple-system,"SF Pro Text",sans-serif;box-shadow:0 1px 0 rgba(0,0,0,.6);display:inline-flex;align-items:center;justify-content:center;transition:none}
+ #wkb .wk.wkesp{max-width:none;flex:1.4 1 0;background:#1b1812;color:#FFD978;font-size:1rem}
+ #wkb .wk.wkesp2{flex:4.5 1 0;max-width:none;background:#2a2620;color:rgba(255,255,255,.6);font-size:.95rem}
+ #wkb .wk.on{background:#FFD978;color:#1d1a10}
+ #wkb .wk.ap{background:#D8A93A!important;color:#1d1a10!important;transform:scale(1.08)}
+ #wkb [data-wk="↵"]{background:linear-gradient(135deg,#FFD978,#D8A93A)!important;color:#1d1a10!important}
+ body.wkbab #chatMsg{border-color:rgba(229,185,79,.7)!important;caret-color:transparent}
+}
+@media (max-width:760px){
+ html body #wkb button.wk{border-radius:8px!important;border:0!important;background:#2a2620!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:0 1px 0 rgba(0,0,0,.6)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;padding:0!important;min-height:0!important;opacity:1!important}
+ html body #wkb button.wk.wkesp{background:#1b1812!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important}
+ html body #wkb button.wk.wkesp2{background:#2a2620!important;color:rgba(255,255,255,.6)!important;-webkit-text-fill-color:rgba(255,255,255,.6)!important}
+ html body #wkb button.wk.on,html body #wkb button.wk.ap,html body #wkb button[data-wk="↵"]{background:linear-gradient(135deg,#FFD978,#D8A93A)!important;color:#1d1a10!important;-webkit-text-fill-color:#1d1a10!important}
+ html body #wkb .wkfaixa button{color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;opacity:1!important}
+ html body #wkb .wkfaixa .wkfecha{background:none!important;border:0!important;box-shadow:none!important}
+ html body #wkb button:active{transform:none!important}
+}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -7175,7 +7206,7 @@ try{S.dSideOff=!!localStorage.getItem("dSideOff")}catch(_){}
  const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
  const fundo=el=>{for(let e=el;e&&e.nodeType===1;e=e.parentElement){const cs=getComputedStyle(e);if(cs.backgroundImage&&cs.backgroundImage!=="none"&&!/gradient/.test(cs.backgroundImage))return null;const c=rgb(cs.backgroundColor);if(c&&c[3]>.5)return c;if(/gradient/.test(cs.backgroundImage)){const g=rgb((cs.backgroundImage.match(/rgba?\([^)]+\)/)||[])[0]);if(g)return g}}return[255,255,255,1]};
  const temTexto=el=>{for(const n of el.childNodes)if(n.nodeType===3&&n.textContent.trim())return true;return false};
- function ajusta(root){const C=new Map(),fz=el=>{if(C.has(el))return C.get(el);const v=fundo(el);C.set(el,v);return v};const L=(root.nodeType===1?[root,...root.querySelectorAll("*")]:[]);for(const el of L){if(el.closest&&el.closest(".dabasg,#crmAj,#wLado,#dInstala"))continue;if(!temTexto(el)||/^(SCRIPT|STYLE|SVG|PATH|OPTION)$/i.test(el.tagName))continue;const cs=getComputedStyle(el);if(cs.visibility==="hidden"||cs.display==="none"||cs.backgroundClip==="text"||cs.webkitBackgroundClip==="text"||+cs.opacity<.3)continue;
+ function ajusta(root){const C=new Map(),fz=el=>{if(C.has(el))return C.get(el);const v=fundo(el);C.set(el,v);return v};const L=(root.nodeType===1?[root,...root.querySelectorAll("*")]:[]);for(const el of L){if(el.closest&&el.closest(".dabasg,#crmAj,#wLado,#dInstala,#wkb"))continue;if(!temTexto(el)||/^(SCRIPT|STYLE|SVG|PATH|OPTION)$/i.test(el.tagName))continue;const cs=getComputedStyle(el);if(cs.visibility==="hidden"||cs.display==="none"||cs.backgroundClip==="text"||cs.webkitBackgroundClip==="text"||+cs.opacity<.3)continue;
    const t=rgb(cs.webkitTextFillColor&&cs.webkitTextFillColor!=="rgba(0, 0, 0, 0)"?cs.webkitTextFillColor:cs.color);const b=fz(el);if(!t||!b)continue;
    const lt=lum(t),lb=lum(b),r=(Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05);if(r>=3)continue;
    const cor=lb<.35?"#eceaf2":"#1d1a26";if(el.dataset.ctr===cor)continue;el.dataset.ctr=cor;el.style.setProperty("color",cor,"important");el.style.setProperty("-webkit-text-fill-color",cor,"important")}}
@@ -10157,6 +10188,7 @@ function crmAjustesHTML(){let h="";try{h=VIEWS.config()}catch(_){h=""}
   const nome=esc(S.nome||"Vendedor");
   return`<div class="ajbox" role="dialog" aria-label="Ajustes"><div class="ajtopo"><b>Ajustes</b><button type="button" class="ajx" data-crmajfecha aria-label="Fechar">✕</button></div>
    <div class="card ajeu"><span class="ajav">${nome.slice(0,1).toUpperCase()}</span><div><b>${nome}</b><small>Vendedor · CRM da Miami Place</small></div></div>
+   <div class="card"><h3>Teclado</h3><label class="cfgsw"><span><b>Teclado da DIANA</b><small>Teclado próprio do CRM, encaixado na tela: a caixa e os atalhos sobem junto. Desligado, volta o teclado do iPhone (com ditado e correção automática).</small></span><input type="checkbox" switch data-wkbliga ${wkbLigado()?"checked":""}></label></div>
    ${fica.map(c=>c.outerHTML).join("")}</div>`}
 function crmAjustesAbre(){let o=document.getElementById("crmAj");if(!o){o=document.createElement("div");o.id="crmAj";document.body.appendChild(o)}
   o.innerHTML=crmAjustesHTML();crmAjLiga(o);o.onclick=e=>{if(e.target===o||e.target.closest("[data-crmajfecha]"))o.remove()}}
@@ -10168,8 +10200,65 @@ function crmAjLiga(o){
   const volGrava=n=>{n=Math.max(0,Math.min(10,Math.round(n)));const c=toqueCfg();c.vol=n/10;try{localStorage.setItem("gsToque",JSON.stringify(c))}catch(_){};const r=o.querySelector("[data-cfgvol]"),t=o.querySelector("#cfgVolTxt");if(r)r.value=n;if(t)t.textContent=n*10+"%";somClique()};
   o.querySelectorAll("[data-cfgvol]").forEach(i=>{i.oninput=()=>{const t=o.querySelector("#cfgVolTxt");if(t)t.textContent=(+i.value)*10+"%"};i.onchange=()=>volGrava(+i.value)});
   o.querySelectorAll("[data-cfgvolpasso]").forEach(b=>b.onclick=()=>{const r=o.querySelector("[data-cfgvol]");volGrava((r?+r.value:Math.round(toqueCfg().vol*10))+(+b.dataset.cfgvolpasso))});
+  o.querySelectorAll("[data-wkbliga]").forEach(i=>i.onchange=()=>{try{localStorage.setItem("dTeclado",i.checked?"1":"0")}catch(_){}toast(i.checked?"Teclado da DIANA ligado":"Teclado do iPhone ligado")});
   o.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{if(typeof ACT!=="undefined"&&ACT[b.dataset.act])ACT[b.dataset.act](b)})}
 document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("[data-crmajustes]");if(!t)return;e.preventDefault();crmAjustesAbre()});
+
+// 04/12/2026 — TECLADO PRÓPRIO DO CRM (pedido do Paulo): no celular o teclado do iPhone vem com a barra "^ ˅ ✓" embaixo da caixa
+// e esconde os atalhos. Aqui o CRM desenha o próprio teclado (preto e dourado), encaixado na tela: a caixa de escrever e a
+// barra de atalhos (Ficha, Estoque, Calculadora, Áudio…) sobem junto. Segurar uma vogal ou o "c" mostra os acentos.
+// Dá para voltar ao teclado do iPhone em ⚙ Ajustes ("Teclado da DIANA").
+const WKB={ab:false,camada:"abc",shift:1,trava:false,emoji:false};
+const wkbLigado=()=>{try{return localStorage.getItem("dTeclado")!=="0"}catch(_){return true}};
+const wkbUsa=()=>wkbLigado()&&matchMedia("(max-width:760px)").matches&&matchMedia("(pointer:coarse)").matches;
+const WKB_L={abc:[["q","w","e","r","t","y","u","i","o","p"],["a","s","d","f","g","h","j","k","l"],["⇧","z","x","c","v","b","n","m","⌫"],["123","😊",",","␣",".","↵"]],
+  "123":[["1","2","3","4","5","6","7","8","9","0"],["-","/",":",";","(",")","R$","&","@","\""],["#+=",".",",","?","!","'","%","⌫"],["ABC","😊","@","␣",".","↵"]],
+  "#+=":[["[","]","{","}","#","%","^","*","+","="],["_","\\","|","~","<",">","€","$","•","°"],["123",".",",","?","!","'","*","⌫"],["ABC","😊","@","␣",".","↵"]]};
+const WKB_AC={a:"á à â ã",e:"é ê è",i:"í î",o:"ó ô õ ò",u:"ú ü",c:"ç",n:"ñ"};
+const WKB_EMO="😊 👍 🙏 ❤️ 😂 🥰 😉 👏 🔥 ✅ 📱 💛 🤝 😍 🙌 😁 💰 🎁".split(" ");
+function wkbTa(){return document.getElementById("chatMsg")}
+function wkbHTML(){const L=WKB_L[WKB.camada],cap=WKB.shift||WKB.trava;
+  const rot=k=>k==="⇧"?(WKB.trava?"⇪":"⇧"):k==="␣"?"espaço":k==="↵"?"↵":k.length===1&&WKB.camada==="abc"&&cap?k.toUpperCase():k;
+  const faixa=WKB.emoji?WKB_EMO.map(e=>`<button type="button" data-wk="${e}">${e}</button>`).join(""):(WKB.acentos||[]).length?WKB.acentos.map(a=>`<button type="button" data-wk="${a}">${a}</button>`).join(""):'<span class="wkdica">Segure a vogal para acentos</span>';
+  return`<div class="wkfaixa">${faixa}<button type="button" class="wkfecha" data-wkfecha aria-label="Fechar teclado">⌄</button></div>`+
+   L.map((r,i)=>`<div class="wkl wkl${i}">${r.map(k=>`<button type="button" class="wk${k.length>1||/[⇧⌫↵␣]/.test(k)?" wkesp":""}${k==="␣"?" wkesp2":""}${k==="⇧"&&(WKB.shift||WKB.trava)?" on":""}" data-wk="${esc(k)}">${esc(rot(k))}</button>`).join("")}</div>`).join("")}
+function wkbPinta(){const k=document.getElementById("wkb");if(k)k.innerHTML=wkbHTML()}
+function wkbAbre(){if(!wkbUsa())return;let k=document.getElementById("wkb");if(!k){k=document.createElement("div");k.id="wkb";k.setAttribute("data-noswipe","");document.body.appendChild(k)}
+  WKB.ab=true;WKB.camada="abc";WKB.emoji=false;WKB.acentos=null;const ta=wkbTa();WKB.shift=!ta||!ta.value.trim()||/[.!?]\s*$/.test(ta.value)?1:0;wkbPinta();
+  document.body.classList.add("wkbab");requestAnimationFrame(()=>{document.documentElement.style.setProperty("--wkbh",k.offsetHeight+"px");const cb=document.getElementById("chatBox");if(cb)cb.scrollTop=cb.scrollHeight})}
+function wkbFecha(){WKB.ab=false;document.body.classList.remove("wkbab");document.documentElement.style.setProperty("--wkbh","0px")}
+function wkbEscreve(t){const ta=wkbTa();if(!ta)return;ta.value=ta.value+t;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.scrollTop=ta.scrollHeight}
+function wkbApaga(){const ta=wkbTa();if(!ta||!ta.value)return;const A=Array.from(ta.value);A.pop();ta.value=A.join("");ta.dispatchEvent(new Event("input",{bubbles:true}))}
+function wkbTecla(k){const ta=wkbTa();
+  if(k==="⇧"){const ag=Date.now();if(WKB.shift&&ag-(WKB._sh||0)<350){WKB.trava=true}else if(WKB.trava){WKB.trava=false;WKB.shift=0}else WKB.shift=WKB.shift?0:1;WKB._sh=ag;return wkbPinta()}
+  if(k==="⌫"){wkbApaga();if(ta&&!ta.value)WKB.shift=1;return wkbPinta()}
+  if(k==="123"||k==="ABC"||k==="#+="){WKB.camada=k==="ABC"?"abc":k;WKB.emoji=false;return wkbPinta()}
+  if(k==="😊"){WKB.emoji=!WKB.emoji;return wkbPinta()}
+  if(k==="␣"){const v=ta?ta.value:"";if(/\s$/.test(v)&&Date.now()-(WKB._esp||0)<400&&/\S\s$/.test(v)){wkbApaga();wkbEscreve(". ");WKB.shift=1}else wkbEscreve(" ");WKB._esp=Date.now();if(WKB.camada!=="abc"){WKB.camada="abc"}return wkbPinta()}
+  if(k==="↵"){wkbEscreve("\n");WKB.shift=1;return wkbPinta()}
+  let t=k;if(WKB.camada==="abc"&&k.length===1&&(WKB.shift||WKB.trava))t=k.toUpperCase();wkbEscreve(t);
+  if(WKB.shift&&!WKB.trava){WKB.shift=0}if(/[.!?]/.test(k))WKB.shift=1;WKB.acentos=null;wkbPinta()}
+// toques: dedo encosta → tecla acende; segurar vogal → acentos na faixa de cima; solta → escreve
+(function(){let seg=null,alvo=null;
+  const pega=e=>e.target.closest&&e.target.closest("#wkb [data-wk]");
+  addEventListener("touchstart",e=>{const b=pega(e);if(!b)return;e.preventDefault();alvo=b;b.classList.add("ap");const k=b.dataset.wk;clearTimeout(seg);
+    if(k==="⌫"){wkbTecla("⌫");seg=setTimeout(function rep(){wkbTecla("⌫");seg=setTimeout(rep,70)},450);b._rep=1;return}
+    const base=k.toLowerCase();if(WKB_AC[base]&&b.closest(".wkl")){seg=setTimeout(()=>{const up=WKB.shift||WKB.trava;WKB.acentos=WKB_AC[base].split(" ").map(x=>up?x.toUpperCase():x);b._ac=1;wkbPinta()},380)}},{passive:false});
+  addEventListener("touchend",e=>{if(!alvo)return;const b=alvo;alvo=null;clearTimeout(seg);b.classList.remove("ap");if(b._rep||b._ac){b._rep=b._ac=0;return}e.preventDefault();if(typeof somClique==="function")somClique();wkbTecla(b.dataset.wk)},{passive:false});
+  addEventListener("touchcancel",()=>{clearTimeout(seg);if(alvo)alvo.classList.remove("ap");alvo=null});
+  // mouse (computador/teste)
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#wkb [data-wk]");if(b&&!("ontouchstart" in window)){wkbTecla(b.dataset.wk)}if(e.target.closest&&e.target.closest("[data-wkfecha]"))wkbFecha()});
+  addEventListener("touchend",e=>{if(e.target.closest&&e.target.closest("[data-wkfecha]")){e.preventDefault();wkbFecha()}},{passive:false});
+})();
+// a caixa de escrever não chama mais o teclado do iPhone: tocar nela abre o da DIANA; tocar nas mensagens fecha
+(function(){const prepara=()=>{const ta=wkbTa();if(!ta)return;const usa=wkbUsa();if(usa&&!ta._wkb){ta._wkb=1;ta.readOnly=true;ta.setAttribute("inputmode","none");
+      ta.addEventListener("focus",()=>{if(wkbUsa()){ta.blur();wkbAbre()}});
+      ta.addEventListener("touchstart",e=>{if(wkbUsa()){e.preventDefault();wkbAbre()}},{passive:false})}
+    if(!usa&&ta._wkb){ta._wkb=0;ta.readOnly=false;ta.removeAttribute("inputmode")}
+    if(WKB.ab&&(!document.body.classList.contains("chatcheio")||!ta))wkbFecha()};
+  setInterval(prepara,400);
+  addEventListener("touchstart",e=>{if(WKB.ab&&e.target.closest&&e.target.closest("#chatBox,.chattopo,.c3etapas"))wkbFecha()},{passive:true});
+  addEventListener("hashchange",wkbFecha)})();
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};
