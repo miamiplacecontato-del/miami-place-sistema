@@ -1546,6 +1546,50 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  body.chatcheio.teclado .sitecrm>#iaSug,body.chatcheio.teclado .sitecrm>.c3barra{display:none!important}
 }
 
+/* ===== CONVERSA PRETO + DOURADO DA DIANA (print de referência do Paulo, 03/12) — layout do WhatsApp ===== */
+.wmenu,.wstatus{display:none}
+@media (max-width:760px){
+ body.chatcheio,html:has(body.chatcheio){background:#050505!important}
+ body.chatcheio .dshell,body.chatcheio #dianaConteudo{background:radial-gradient(120% 40% at 0% 100%,rgba(229,185,79,.16),transparent 60%),radial-gradient(90% 35% at 100% 0%,rgba(229,185,79,.12),transparent 60%),#050505!important}
+ /* cabeçalho */
+ body.chatcheio .sitecrm>.chattopo{background:transparent!important;border-bottom:1px solid rgba(229,185,79,.25)!important}
+ body.chatcheio .chatquem .crmavatar{box-shadow:0 0 0 2px #E5B94F!important;background:#15110a!important}
+ body.chatcheio .chatquem small{color:#4ADE80!important;-webkit-text-fill-color:#4ADE80!important}
+ body.chatcheio .chattopo .wmenu{display:inline-flex!important;flex:none;width:38px!important;height:44px!important;padding:0!important;background:none!important;border:0!important;color:#E5B94F!important;font-size:1.5rem!important;align-items:center;justify-content:center}
+ /* mensagens */
+ body.chatcheio .crmchat.full.wa{background:transparent!important}
+ body.chatcheio .msg.env,body.chatcheio .msg.enviando.env{background:linear-gradient(135deg,rgba(60,42,8,.95),rgba(30,21,4,.95))!important;border:1px solid rgba(229,185,79,.55)!important;border-radius:18px!important;box-shadow:0 0 14px rgba(229,185,79,.12)}
+ body.chatcheio .msg:not(.env){background:#26262b!important;border:0!important;border-radius:18px!important}
+ body.chatcheio .msg.env .msghora,body.chatcheio .msg.env small,body.chatcheio .msg.env .tick{color:#E5B94F!important}
+ /* atalhos viram chips dourados em uma linha */
+ body.chatcheio:not(.teclado) .sitecrm>.c3barra{display:flex!important;overflow-x:auto;gap:8px!important;justify-content:flex-start!important;padding:6px 10px!important;background:transparent!important;border:0!important;scrollbar-width:none}
+ body.chatcheio .sitecrm>.c3barra::-webkit-scrollbar{display:none}
+ body.chatcheio .sitecrm>.c3barra button{flex:none!important;font-size:.76rem!important;min-height:34px!important;padding:0 12px!important;border-radius:17px!important;background:rgba(229,185,79,.08)!important;border:1px solid rgba(229,185,79,.35)!important;color:#fff!important;white-space:nowrap}
+ /* caixa de escrever: +, anexo, campo em pílula, botão dourado */
+ body.chatcheio .crmenvia{background:transparent!important;padding:6px 10px 4px!important}
+ body.chatcheio .crmenvia textarea{background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.12)!important;color:#fff!important}
+ body.chatcheio .crmenvia .wmais{border:1px solid rgba(229,185,79,.5)!important;border-radius:50%!important;color:#E5B94F!important;width:40px!important;height:40px!important;font-size:1.5rem!important}
+ body.chatcheio .crmenvia #chatCam{border:1px solid rgba(255,255,255,.15)!important;background:rgba(255,255,255,.05)!important;width:40px!important;height:40px!important}
+ /* rodapé: situação do lead */
+ body.chatcheio .wstatus{display:flex!important;flex:none;gap:0;margin:2px 10px calc(env(safe-area-inset-bottom,0px) + 8px);border:1px solid rgba(229,185,79,.3);border-radius:18px;background:rgba(255,255,255,.04);overflow:hidden}
+ body.chatcheio .wstatus span{flex:1 1 auto;text-align:center;font-size:.7rem;color:#E4E4E7;padding:9px 4px;white-space:nowrap;border-left:1px solid rgba(255,255,255,.1)}
+ body.chatcheio .wstatus span:first-child{border-left:0;color:#FF7A59;font-weight:700}
+ body.chatcheio.teclado .wstatus{display:none!important}
+ body.chatcheio .sitecrm>.crmenvia{padding-bottom:4px!important}
+}
+@media (max-width:760px){
+ html body.chatcheio #dianaConteudo .crmchat.full.wa .msg.env,html body.chatcheio #dianaConteudo .crmchat.full.wa .msg.enviando.env{background:linear-gradient(135deg,rgba(60,42,8,.97),rgba(30,21,4,.97))!important;border:1px solid rgba(229,185,79,.55)!important;border-radius:18px!important}
+ html body.chatcheio #dianaConteudo .crmchat.full.wa .msg:not(.env){background:#26262b!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.crmenvia,html body.chatcheio #dianaConteudo .crmchat.full~.crmenvia{background:transparent!important;border:0!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.chattopo{background:transparent!important}
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug{background:rgba(255,255,255,.04)!important;border-color:rgba(229,185,79,.2)!important}
+ html body.chatcheio #dianaConteudo .crmenvia #chatMic,html body.chatcheio #dianaConteudo .crmenvia [data-crm="chatenviar"]{background:linear-gradient(180deg,#F2CB6B,#D8A93A)!important}
+}
+@media (max-width:760px){
+ html body.chatcheio #dianaConteudo .crmchat.full.wa .msg.env::before,html body.chatcheio #dianaConteudo .crmchat.full.wa .msg.env::after{display:none!important}
+ html body.chatcheio #dianaConteudo .crmchat.full.wa .dia,html body.chatcheio #dianaConteudo .crmchat.full.wa [class*=data],html body.chatcheio #dianaConteudo .crmchat.full.wa .msgdia{background:rgba(229,185,79,.14)!important;color:#FFD978!important;border:1px solid rgba(229,185,79,.3)!important}
+}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -8692,11 +8736,13 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
   const cam=$("#chatCam");if(cam&&fi){cam.onclick=()=>fi.click();fi.onchange=()=>{const f=fi.files&&fi.files[0];fi.value="";if(f&&/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f)}}
   if(grav)box.classList.add("gravando")}
 // atalhos do celular (igual ao WhatsApp: só os ícones, um toque cada). Mesmos botões do computador, sem o texto.
-function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").replace(/>(🧮|🎤|🎬|📋) [^<]*</g,">$1<")}
+function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").replace('<div class="c3barra">','<div class="c3barra"><button type="button" class="ghost sm" data-crm="chatficha">👤 Ficha do Lead</button><button type="button" class="ghost sm" data-precos>📦 Estoque</button>')}
+function wStatus(C){const s=(S.iaSug||{})[C.id],M=((S.dc.chat||{}).msgs||[]),u=M.length?M[M.length-1].createdAt:null,min=u?Math.max(0,Math.round((Date.now()-Date.parse(u))/60000)):null,t=min==null?"":min<60?min+" min":min<1440?Math.round(min/60)+" h":Math.round(min/1440)+" d";
+ return`<div class="wstatus">${s&&s.temperatura?`<span>${s.temperatura==="quente"?"🔥":s.temperatura==="morno"?"🌤️":"❄️"} Lead ${esc(s.temperatura)}</span>`:""}${s&&s.chance!=null?`<span>🎯 Chance ${+s.chance}%</span>`:""}${t?`<span>🕒 há ${t}</span>`:""}</div>`}
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
-  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button></div>
+  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button><button type="button" class="ghost sm wmenu" data-crm="chatficha" aria-label="Contato">⋮</button></div>
   ${S._c3?c3Etapas(C):""}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)+(window.innerWidth<=760?c3Mini(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)+(window.innerWidth<=760?c3Mini(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>${window.innerWidth<=760?wStatus(C):""}`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":S.crmConvF==="pos"?"pos":"all")+"|"+S.crmConvQ.trim();
@@ -9158,7 +9204,7 @@ function appAltura(){try{const standalone=navigator.standalone===true||matchMedi
 appAltura();[0,150,500,1200,2500].forEach(t=>setTimeout(appAltura,t));
 ["resize","orientationchange","pageshow","focus","visibilitychange"].forEach(ev=>addEventListener(ev,()=>{appAltura();setTimeout(appAltura,300)}));
 
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wmais]");if(!b)return;e.preventDefault();const sc=b.closest(".sitecrm");if(sc)sc.classList.toggle("wm")});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wmais]");if(!b)return;e.preventDefault();const m=document.querySelector("[data-c3mid]");if(m)m.click()});
 
 // PRÉ-RESPOSTA AUTOMÁTICA (1º contato): quando o cliente chega (anúncio, site, formulário) e ninguém respondeu ainda,
 // o campo de mensagem já abre com a apresentação pronta: "Letícia, prazer! Meu nome é Paulo..." — é só revisar e mandar junto com as tabelas.
