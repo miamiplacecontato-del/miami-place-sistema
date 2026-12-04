@@ -112,7 +112,7 @@ async function relatorio(db, o = {}) {
   const p = periodo(o), chave = [p.de, p.ate, o.semIa ? "s" : "i"].join("|");
   if (!o.fresca) { const raw = await db.hget("ig:relatorio", chave).catch(() => null), c = raw ? JSON.parse(raw) : null; if (c && Date.now() - c.em < 30 * 60000) return { ...c, cache: true }; }
   const c = await conta(db); if (!c.igId) throw new Error((c.problemas || []).join(" · ") || "Instagram não conectado");
-  const avisos = new Set(), iniA = ini(p.de), fimA = Math.min(fimDia(p.ate), Date.now()), iniB = ini(p.deAnt), fimB = fimDia(p.ateAnt);
+  const avisos = new Set(), iniA = ini(p.de), fimA = Math.min(fimDia(p.ate), Date.now()), iniB = ini(p.deAnt), fimB = Math.min(fimDia(p.ateAnt), iniB + (fimA - iniA)); // mesmo tamanho de janela (hoje ainda não acabou)
   const [tA, tB, P, sts] = await Promise.all([I.totais(c.igId, iniA, fimA, avisos), I.totais(c.igId, iniB, fimB, avisos), I.posts(c.igId, iniB - DIA, avisos, { paginas: 12, max: 600, so: t => (t >= iniA && t <= fimDia(p.ate)) || (t >= iniB && t <= fimB) }), I.stories(db, c.igId).catch(() => [])]);
   const noP = (L, a, b) => L.filter(x => { const t = Date.parse(x.ts); return t >= a && t <= b; });
   const pA = noP(P, iniA, fimDia(p.ate)), pB = noP(P, iniB, fimB), sA = noP(sts, iniA, fimDia(p.ate)), sB = noP(sts, iniB, fimB);

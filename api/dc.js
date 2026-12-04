@@ -301,6 +301,7 @@ module.exports = async (req, res) => {
         if (req.method === "GET") { const v = await db.hget("precad", chave).catch(() => null); return send(res, 200, v ? JSON.parse(v) : { feito: false }); }
         const b = await readBody(req).catch(() => ({})), L = require("./_lib"), por = (await L.nomeAssinatura(req).catch(() => "")) || "Gerência";
         const r = await require("./_precad").cadastra(b, por), out = { feito: true, existe: !!r.existe, id: r.id, nome: r.nome, por, em: Date.now(), aviso: r.aviso || "" };
+        if (!String(b.chat || "").trim()) return send(res, 400, { error: { code: "chat", message: "Falta a conversa." } });
         const ch = "precad:" + String(b.chat || "").slice(0, 80); await db.hset("precad", ch, JSON.stringify(out)).catch(() => {});
         return send(res, 200, out);
       } catch (e) { return send(res, e.status || 500, { error: { code: "precad", message: String(e.message || e).slice(0, 250) } }); }

@@ -1620,3 +1620,13 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html body.chatcheio #dianaConteudo .sitecrm>#iaSug:not(.ab){display:block!important;overflow:hidden!important;padding-top:6px!important;line-height:1.2}
  html body.chatcheio #dianaConteudo .sitecrm>#iaSug:not(.ab)>*:not(:first-child){display:none!important}
 }
+
+/* ===== AJUSTES DA REVISÃO (03/12) ===== */
+.wtit,.wchips{display:none}
+@media (max-width:760px){
+ /* título/chips estilo WhatsApp: só para o vendedor; o gerente no celular mantém a tela dele */
+ html:not(.mpcrm) .wtit,html:not(.mpcrm) .wchips{display:none!important}
+ html.mpcrm .wtit{display:flex}html.mpcrm .wchips{display:flex}
+ /* campo de escrever: uma linha, mas cresce até 120 px quando entra texto longo (template, Pix, pré-cadastro) */
+ html body.chatcheio #dianaConteudo .crmenvia textarea{height:auto!important;min-height:42px!important;max-height:120px!important;overflow-y:auto!important}
+}

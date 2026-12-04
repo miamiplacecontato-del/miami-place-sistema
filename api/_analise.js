@@ -269,7 +269,7 @@ async function estoqueTexto(k) {
   let L = [];
   // só conta o que está "Disponível para venda" — aparelho no LABORATÓRIO (conserto/revisão) não é estoque para vender
   try { L = (await k.query(`select initcap(lower(modelo)) modelo, coalesce(memoria,'') memoria, coalesce(estado,'') estado, sum(quantidade)::int q, min(venda)::float8 preco,
-        string_agg(distinct nullif(initcap(lower(cor)),''), '/') cores, min(nullif(bateria::text,'')) bat
+        string_agg(distinct nullif(initcap(lower(cor)),''), '/') cores, min(bateria)::int bat
       from public.produtos where quantidade > 0 and upper(coalesce(tipo,'')) = 'IPHONE' and coalesce(disponibilidade,'') not ilike '%labora%' group by 1,2,3 order by 1,2`)).rows; } catch (_) { return "ESTOQUE ATUAL: não consegui ler (não afirme que tem ou não tem)."; }
   const t = L.length ? "ESTOQUE ATUAL DE IPHONES DISPONÍVEIS PARA VENDA (pronta entrega; aparelho em laboratório NÃO conta; o que não está aqui não tem na loja agora):\n" + L.map(x => `- ${x.modelo.replace(/^Iphone/, "iPhone")} ${x.memoria} ${/novo/i.test(x.estado) && !/semi/i.test(x.estado) ? "lacrado" : x.estado.toLowerCase()} · ${x.q} un${x.cores ? " · cor " + x.cores : ""}`).join("\n") : "ESTOQUE ATUAL: nenhum iPhone disponível para venda agora (só encomenda).";
   // ORÇAMENTO do estoque (regra do Paulo): 12x = valor de cadastro com a taxa de 12x (10%) repassada — igual à calculadora;
@@ -293,12 +293,12 @@ async function estoqueTexto(k) {
 async function estoqueTabela(k) {
   await require("./_precos").carrega(require("./_lib").store()).catch(() => {});
   const L = (await k.query(`select initcap(lower(modelo)) modelo, coalesce(memoria,'') memoria, coalesce(estado,'') estado, sum(quantidade)::int q, min(venda)::float8 preco,
-      string_agg(distinct nullif(initcap(lower(cor)),''), '/') cores, min(nullif(bateria::text,'')) bat
+      string_agg(distinct nullif(initcap(lower(cor)),''), '/') cores, min(bateria)::int bat
     from public.produtos where quantidade > 0 and upper(coalesce(tipo,'')) = 'IPHONE' and coalesce(disponibilidade,'') not ilike '%labora%' group by 1,2,3`)).rows;
   const nz = v => String(v || "").toLowerCase().replace(/iphone|\s+/g, ""), TAB = require("./_precos").TABELA || [];
   const linhas = L.map(x => { const lac = /novo/i.test(x.estado) && !/semi/i.test(x.estado), mod = x.modelo.replace(/^Iphone/, "iPhone");
     const base = { modelo: mod, memoria: x.memoria, estado: lac ? "lacrado" : "seminovo", q: x.q, cores: (x.cores || "").toLowerCase(), bat: x.bat || "", ordem: +(String(mod).match(/(\d+)/) || [0, 0])[1] };
-    if (!(+x.preco > 0)) return { ...base, semPreco: true };
+    if (!(+x.preco > 0) || !String(x.estado || "").trim()) return { ...base, semPreco: true };
     const et = TAB.find(r => nz(r.modelo) === nz(x.modelo) && nz(r.memoria) === nz(x.memoria) && (r.estado === "lacrado") === lac), tot = et ? et.preco : Math.round(x.preco / 0.9 * 100) / 100,
       bs = et && et.preco <= x.preco ? tot * 0.9 : x.preco;
     return { ...base, etiqueta: tot, parcela: Math.round(tot / 12 * 100) / 100, avista: Math.floor((tot - (tot - bs) / 2) / 10) * 10 }; });

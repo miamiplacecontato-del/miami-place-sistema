@@ -232,7 +232,7 @@ async function videoManda(file,legenda){const C=S.crmChat;if(!C)return;
     if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
     e.fase="Enviado ✓";envioAtualiza(e);tique();if(S.dc.chat)S.dc.chat.rolar=true;setTimeout(()=>dcChat(true),2500);tira(4000)}
   catch(err){e.erro=String(err.message||err).replace(/^Vercel Blob: /,"");envioAtualiza(e);toast("Não foi: "+e.erro);tira(10000)}}
-function tecladoAjusta(){const vv=window.visualViewport||{height:innerHeight,offsetTop:0},a=document.activeElement;
+function tecladoAjusta(){if(!matchMedia("(max-width:760px)").matches){document.body.classList.remove("teclado");return}const vv=window.visualViewport||{height:innerHeight,offsetTop:0},a=document.activeElement;
   const k=Math.max(0,innerHeight-vv.height-vv.offsetTop),ativo=!!(a&&a.id==="chatMsg");
   document.body.classList.toggle("teclado",ativo);if(window.visualViewport){const rs=document.documentElement.style;rs.setProperty("--vvh",Math.round(vv.height)+"px");rs.setProperty("--vvt",Math.round(vv.offsetTop)+"px");if(ativo&&window.scrollY)scrollTo(0,0)}document.documentElement.style.setProperty("--tecl",(ativo?k:0)+"px");
   if(ativo){const cb=$("#chatBox");if(cb&&S.dc.chat&&S.dc.chat.noFim!==false)cb.scrollTop=cb.scrollHeight}}
@@ -272,9 +272,9 @@ function convItem(c){const min=Math.round((Date.now()-Date.parse(c.lastMessageDa
 const convOrdena=L=>L.slice().sort((a,b)=>Date.parse(b.lastMessageDate||0)-Date.parse(a.lastMessageDate||0));
 async function dcConvMais(btn){const C=S.dc.conv;if(!C||C.fim||S.dc._mais)return;S.dc._mais=true;if(btn){btn.disabled=true;btn.textContent="Buscando…"}const st=S.crmConvF==="esperando"?"waiting":S.crmConvF==="pos"?"pos":"all",q=S.crmConvQ.trim();
   try{const r=await dcDireto(convOp()+"&take=50&skip="+C.skip+"&status="+st+(q?"&q="+encodeURIComponent(q):""));const L=(r.data||[]).filter(c=>!C.lista.some(x=>x.id===c.id));C.lista=convOrdena(C.lista.concat(L));C.skip+=50;C.fim=(r.data||[]).length<50}catch(e){dcErro(e)}S.dc._mais=false;const el=$("#convLista");if(el){morfaHTML(el,convListaHTML());ligaConvItens(el)}else render()}
-const convNaoLida=c=>!c.grupo&&!!c.lastFromClient&&!(typeof convVisto==="function"&&convVisto(c));
+const convNaoLida=c=>!c.grupo&&!!c.lastFromClient&&!(typeof convVisto==="function"&&convVisto(c))&&Date.now()-Date.parse(c.lastMessageDate||0)<7*864e5;
 function convListaHTML(){const C=S.dc.conv;const q=S.crmConvQ.trim();const LL=S.crmConvF==="nl"?C.lista.filter(convNaoLida):C.lista;
-  return LL.length?LL.map(convItem).join("")+(C.fim?`<div class="small muted" style="text-align:center;padding:10px">Essas são todas as conversas.</div>`:`<button type="button" class="ghost" data-convmais style="width:100%;margin-top:8px">Carregar mais conversas (dias anteriores)</button>`):`<div class="empty">${q?"Ninguém encontrado com “"+esc(q)+"”.":S.crmConvF==="esperando"?"Ninguém esperando resposta agora. 👏":S.crmConvF==="pos"?"Ainda não tem conversa de pós-compra.":"Nenhuma conversa."}</div>`}
+  return LL.length||(S.crmConvF==="nl"&&!C.fim)?LL.map(convItem).join("")+(C.fim?`<div class="small muted" style="text-align:center;padding:10px">Essas são todas as conversas.</div>`:`<button type="button" class="ghost" data-convmais style="width:100%;margin-top:8px">Carregar mais conversas (dias anteriores)</button>`):`<div class="empty">${q?"Ninguém encontrado com “"+esc(q)+"”.":S.crmConvF==="esperando"?"Ninguém esperando resposta agora. 👏":S.crmConvF==="pos"?"Ainda não tem conversa de pós-compra.":"Nenhuma conversa."}</div>`}
 // troca só a lista (a busca continua com o teclado aberto)
 // troca só a lista, no mesmo lugar: a rolagem (da lista e da coluna) e a conversa marcada ficam onde estavam
 function convListaRepinta(el){const rol=[el,el.closest(".c3l"),el.parentElement].filter(Boolean).map(x=>[x,x.scrollTop]);morfaHTML(el,convListaHTML());ligaConvItens(el);rol.forEach(([x,y])=>{if(x.scrollTop!==y)x.scrollTop=y});return true}
@@ -353,7 +353,7 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     const mudou=Object.keys(novo).filter(id=>ant[id]!==novo[id]);if(!mudou.length)return;
     // tela de 3 colunas: com a conversa aberta, a lista da esquerda também atualiza (no máximo a cada 10 s; troca só a lista)
     // AO VIVO: aplica na lista as conversas que mudaram (vêm prontas no pulso); só busca a lista de novo para as do WhatsApp próprio (w:)
-    const CV=S.dc.conv,semFiltro=CV&&S.crmConvF!=="esperando"&&!S.crmConvQ.trim();let aplicou=false;
+    const CV=S.dc.conv,semFiltro=CV&&CV.chave===convChave()&&!["esperando","pos"].includes(S.crmConvF)&&!S.crmConvQ.trim();let aplicou=false;
     if(semFiltro){const P=(j.l||[]).filter(x=>x.d&&mudou.includes(x.id));for(const x of P){const i=CV.lista.findIndex(c=>c.id===x.id),ant=i>=0?CV.lista[i]:null,nv=Object.assign({},ant||{},x.d);if(i>=0)CV.lista[i]=nv;else CV.lista.unshift(nv);aplicou=true}
       if(aplicou){CV.lista=convOrdena(CV.lista);if(S.crmSub==="conversas"){const el=$("#convLista");if(el)convListaRepinta(el);else render()}}}
     const soW=mudou.filter(id=>!(j.l||[]).some(x=>x.id===id&&x.d));
@@ -528,7 +528,7 @@ const IA_INT={comprar:"Quer comprar",comparando:"Comparando lojas/modelos",pesqu
 const IA_URG={hoje:"Hoje",esta_semana:"Esta semana",este_mes:"Este mês",mais_para_frente:"Mais para frente",nao_sabe:"Não disse"};
 const iaLargo=()=>matchMedia("(min-width:1200px)").matches;
 function iaBusca(C,quieto){return fetch("/api/ads?op=ia_sugestao&id="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.ok?r.json():{tem:false}).catch(()=>({tem:false})).then(j=>{const ant=JSON.stringify(S.iaSug[C.id]||null);S.iaSug[C.id]=iaComNome(j||{tem:false});try{if(S.crmChat&&S.crmChat.id===C.id)preResposta(C,S.dc.chat)}catch(_){}
- if(S.crmChat&&S.crmChat.id===C.id&&(!quieto||ant!==JSON.stringify(S.iaSug[C.id]))){const r3=c3Ativo()&&document.querySelector(".c3r");if(r3){const y=r3.scrollTop;morfaHTML(r3,c3Detalhes(C));r3.scrollTop=y;const e2=document.getElementById("c3Etapas");if(e2)e2.outerHTML=c3Etapas(C);return}const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C)}})}
+ if(S.crmChat&&S.crmChat.id===C.id&&(!quieto||ant!==JSON.stringify(S.iaSug[C.id]))){const r3=c3Ativo()&&document.querySelector(".c3r");if(r3){const y=r3.scrollTop;morfaHTML(r3,c3Detalhes(C));r3.scrollTop=y;const e2=document.getElementById("c3Etapas");if(e2)e2.outerHTML=c3Etapas(C);return}const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C);const e3=document.getElementById("c3Etapas");if(e3&&window.innerWidth<=760)e3.outerHTML=c3Etapas(C)}})}
 const iaChip=(t,c)=>t?`<span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55">${esc(t)}</span>`:"";
 const iaHa=d=>{if(!d)return"";const m=Math.round((Date.now()-Date.parse(d))/6e4);return m<1?"agora":m<60?m+" min":m<1440?Math.round(m/60)+" h":Math.round(m/1440)+" d"};
 function iaSugHTML(C){if(!C||/^g:/.test(String(C.id)))return"";const s=S.iaSug[C.id];
@@ -711,7 +711,7 @@ function appAltura(){try{const standalone=navigator.standalone===true||matchMedi
   let h=Math.max(innerHeight||0,(window.visualViewport&&visualViewport.height)||0);/* só a altura que o iOS realmente mostra (antes eu forçava a altura da tela inteira e a caixa de escrever ficava cortada embaixo) */
   const pr=document.createElement("div");pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;visibility:hidden;padding-top:env(safe-area-inset-top,0px)";document.body.appendChild(pr);const real=parseFloat(getComputedStyle(pr).paddingTop)||0;pr.remove();
   /* topo: no app instalado o iOS às vezes informa área segura 0 e o cabeçalho fica atrás do relógio → se der 0, usa a medida do aparelho */
-  document.documentElement.style.setProperty("--sat",real>0?real+"px":(standalone&&/iPhone/.test(navigator.userAgent)?(screen.height>=852?59:47)+"px":"0px"));
+  document.documentElement.style.setProperty("--sat",real>0?real+"px":(standalone&&/iPhone/.test(navigator.userAgent)&&matchMedia("(orientation:portrait)").matches?(screen.height>=852?59:47)+"px":"0px"));
   if(h>200)document.documentElement.style.setProperty("--appH",Math.round(h)+"px")}catch(_){}}
 appAltura();[0,150,500,1200,2500].forEach(t=>setTimeout(appAltura,t));
 ["resize","orientationchange","pageshow","focus","visibilitychange"].forEach(ev=>addEventListener(ev,()=>{appAltura();setTimeout(appAltura,300)}));
