@@ -106,7 +106,7 @@ async function authed(req) {
 }
 // o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
 const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "precad", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo"]);
-const CRM_ADS = new Set(["ana_fav", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos"]);
+const CRM_ADS = new Set(["ana_fav", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos", "precos_estoque"]);
 function crmPode(pathname, op) {
   if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;
   if (/^\/api\/dc$/.test(pathname)) return CRM_DC.has(op);

@@ -1354,3 +1354,25 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 .pcf small{display:block;color:#8d92bd;font-size:.64rem;margin-bottom:1px}.pcf input{width:100%;min-height:34px!important;height:34px;padding:0 8px!important;font-size:.84rem!important;border-radius:8px!important}
 .pcbts{display:flex;gap:6px;flex-wrap:wrap}.pcbts .pri{flex:1 1 140px;min-height:40px;font-weight:700}.pcbts .sm{min-height:40px}
 .pcerr{margin-top:6px;color:#ff9b9b;font-size:.76rem}
+
+/* ===== TELA CHEIA SEM FAIXA PRETA (03/12, print do iPhone: sobrava ~170px preto embaixo) =====
+   100dvh no Safari do iPhone com a barra flutuante fica menor que a tela. Conversa aberta: a área fica FIXA nas 4 bordas (vai até o fim da tela de verdade)
+   e o respiro da barra do Safari vem do safe-area. Lista e demais telas: fundo da mesma cor do app (nunca preto) e página nunca menor que a tela. */
+@media (max-width:760px){
+ html:has(.dshell),html:has(.dshell) body{background:#0b0e22!important;min-height:100%}
+ html:has(.dshell) body #main{min-height:100dvh}
+ body.chatcheio:not(.teclado) #dianaConteudo{position:fixed!important;left:0!important;right:0!important;top:calc(44px + env(safe-area-inset-top,0px))!important;bottom:0!important;height:auto!important;z-index:5}
+ html:not(.mpcrm) body.chatcheio:not(.teclado) #dianaConteudo{top:calc(56px + env(safe-area-inset-top,0px))!important}
+ body.chatcheio:not(.teclado) .sitecrm>.crmenvia{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important}
+}
+/* atalhos Template / Mídia / 🧮 também no celular (igual ao computador): uma linha só, rola de lado se não couber */
+@media (max-width:760px){
+ body.chatcheio .sitecrm>.c3barra{flex:none!important;display:flex!important;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap;padding:5px 8px!important;margin:0!important;background:#15183a;border-top:1px solid #232650}
+ body.chatcheio .sitecrm>.c3barra>span{flex:1 0 auto;font-size:.68rem}
+ body.chatcheio .sitecrm>.c3barra button{flex:none;min-height:34px!important;padding:0 10px!important;font-size:.8rem!important}
+}
+@media (max-width:760px){
+ body.chatcheio .sitecrm>.c3barra>span{display:none!important}
+ body.chatcheio .sitecrm>.c3barra{justify-content:space-between}
+ body.chatcheio .sitecrm>.c3barra button{flex:1 1 auto;padding:0 6px!important;font-size:.74rem!important}
+}

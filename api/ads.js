@@ -655,7 +655,9 @@ module.exports = async (req, res) => {
       if (await require("./_lib").ehVendApp(req)) return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente tira mídia da biblioteca." } });
       const raw = await db3.hget("midia:lib", String(b3.id || "")); if (raw) { try { await require("@vercel/blob").del(JSON.parse(raw).url); } catch (_) {} } await db3.hdel("midia:lib", String(b3.id || "")); return send(res, 200, { ok: true }); } }
   // tabela de preços: todos veem; só o gerente salva
-  { const qp = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && qp.get("op") === "precos") { const P = require("./_precos"); const t = await P.carrega(store()); return send(res, 200, { ...t, padrao: !t.por && t === P.PADRAO }); } }
+  { const qp = new URL(req.url, "http://x").searchParams;
+    if (req.method === "GET" && qp.get("op") === "precos_estoque") { const k = await require("./_mensagens").conecta(); try { return send(res, 200, await require("./_analise").estoqueTabela(k)); } finally { await k.end().catch(() => {}); } }
+    if (req.method === "GET" && qp.get("op") === "precos") { const P = require("./_precos"); const t = await P.carrega(store()); return send(res, 200, { ...t, padrao: !t.por && t === P.PADRAO }); } }
   if (req.method === "POST" && /op=precos_salva/.test(req.url)) { req.body = await readBody(req).catch(() => ({})); if (await require("./_lib").ehVendApp(req)) return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente muda a tabela de preços." } });
     try { return send(res, 200, await require("./_precos").salva(store(), req.body.tabela, req.body.quem, req.body.semLacrado)); } catch (e) { return send(res, 400, { error: { code: "valor", message: e.message } }); } }
   { const q0 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q0.get("op") === "ia_sugestao") return send(res, 200, await require("./_analise").sugestao(String(q0.get("id") || ""))); }

@@ -1372,6 +1372,28 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 .pcbts{display:flex;gap:6px;flex-wrap:wrap}.pcbts .pri{flex:1 1 140px;min-height:40px;font-weight:700}.pcbts .sm{min-height:40px}
 .pcerr{margin-top:6px;color:#ff9b9b;font-size:.76rem}
 
+/* ===== TELA CHEIA SEM FAIXA PRETA (03/12, print do iPhone: sobrava ~170px preto embaixo) =====
+   100dvh no Safari do iPhone com a barra flutuante fica menor que a tela. Conversa aberta: a área fica FIXA nas 4 bordas (vai até o fim da tela de verdade)
+   e o respiro da barra do Safari vem do safe-area. Lista e demais telas: fundo da mesma cor do app (nunca preto) e página nunca menor que a tela. */
+@media (max-width:760px){
+ html:has(.dshell),html:has(.dshell) body{background:#0b0e22!important;min-height:100%}
+ html:has(.dshell) body #main{min-height:100dvh}
+ body.chatcheio:not(.teclado) #dianaConteudo{position:fixed!important;left:0!important;right:0!important;top:calc(44px + env(safe-area-inset-top,0px))!important;bottom:0!important;height:auto!important;z-index:5}
+ html:not(.mpcrm) body.chatcheio:not(.teclado) #dianaConteudo{top:calc(56px + env(safe-area-inset-top,0px))!important}
+ body.chatcheio:not(.teclado) .sitecrm>.crmenvia{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important}
+}
+/* atalhos Template / Mídia / 🧮 também no celular (igual ao computador): uma linha só, rola de lado se não couber */
+@media (max-width:760px){
+ body.chatcheio .sitecrm>.c3barra{flex:none!important;display:flex!important;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap;padding:5px 8px!important;margin:0!important;background:#15183a;border-top:1px solid #232650}
+ body.chatcheio .sitecrm>.c3barra>span{flex:1 0 auto;font-size:.68rem}
+ body.chatcheio .sitecrm>.c3barra button{flex:none;min-height:34px!important;padding:0 10px!important;font-size:.8rem!important}
+}
+@media (max-width:760px){
+ body.chatcheio .sitecrm>.c3barra>span{display:none!important}
+ body.chatcheio .sitecrm>.c3barra{justify-content:space-between}
+ body.chatcheio .sitecrm>.c3barra button{flex:1 1 auto;padding:0 6px!important;font-size:.74rem!important}
+}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -8520,7 +8542,7 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
   return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" ${C.lead||C.tel?'data-crm="chatficha"':""}>${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"WhatsApp da DIANA · desde 18/11":C.lead||C.tel?"toque para ver o contato":esc(C.quem||"")}</small></span></button></div>
   ${S._c3?c3Etapas(C):""}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)+(window.innerWidth<=760?c3Barra(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":"all")+"|"+S.crmConvQ.trim();
@@ -9197,13 +9219,13 @@ S.precos=null;
 const prBRL=v=>Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 function precosBotao(){return`<button type="button" data-precos class="ghost sm" style="margin:0 0 8px 6px;border-color:#1E4A2E;color:#7EE2A8">💲 Tabela de preços</button>`}
 async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credentials:"same-origin"}).then(x=>x.json()).catch(()=>null);if(!r||!r.tabela)return toast("Não consegui abrir a tabela.");
-  S.precos=r.tabela.map(x=>({...x}));const pode=!mpEhVendApp();
+  S.precos=r.tabela.map(x=>({...x}));const est=await fetch("/api/ads?op=precos_estoque",{credentials:"same-origin"}).then(x=>x.json()).catch(()=>null);const estL=(est&&est.linhas)||[];const pode=!mpEhVendApp();
   const linha=(x,i)=>`<tr data-i="${i}"><td><input data-k="modelo" value="${esc(x.modelo)}" ${pode?"":"disabled"} placeholder="iPhone 17 Pro"></td><td><input data-k="memoria" value="${esc(x.memoria)}" ${pode?"":"disabled"} style="width:70px" placeholder="256GB"></td><td><select data-k="estado" ${pode?"":"disabled"}><option${x.estado==="lacrado"?" selected":""}>lacrado</option><option${x.estado==="seminovo"?" selected":""}>seminovo</option></select></td><td><input data-k="preco" value="${x.preco?prBRL(x.preco):""}" ${pode?"":"disabled"} style="width:100px" inputmode="decimal" placeholder="9.899,00"></td><td class="prparc" style="color:#A1A1AA;white-space:nowrap">${x.preco?"12x "+prBRL(Math.round(x.preco/12*100)/100):""}</td>${pode?`<td><button type="button" class="ghost sm" data-prtira="${i}" aria-label="Tirar">✕</button></td>`:""}</tr>`;
   const o=document.createElement("div");o.id="prModal";o.style.cssText="position:fixed;inset:0;background:#000a;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
   const pinta=()=>{o.innerHTML=`<div style="background:#15151B;border:1px solid #2A2A30;border-radius:14px;max-width:680px;width:100%;max-height:90vh;overflow:auto;padding:16px">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>💲 Tabela de preços</b><button type="button" class="ghost sm" data-prfecha>Fechar</button></div>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>💲 Preços</b><button type="button" class="ghost sm" data-prfecha>Fechar</button></div>
    <div class="small muted" style="margin:6px 0 10px">A IA do Copiloto só manda preço desta tabela (ou que a loja já passou na conversa). Atualizada em ${esc(r.atualizado||"")}${r.por?" por "+esc(r.por):""}.${pode?" Mudou a etiqueta? Mude aqui e salve.":""}</div>
-   <table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="color:#7A7A82;text-align:left"><th>Modelo</th><th>Memória</th><th>Condição</th><th>À vista (R$)</th><th>Cartão</th>${pode?"<th></th>":""}</tr></thead><tbody>${S.precos.map(linha).join("")}</tbody></table>
+   ${estL.length?`<div style="margin:0 0 12px"><b style="font-size:.84rem">📦 No estoque agora (${estL.length})</b><div class="small muted" style="margin:2px 0 6px">Puxado do estoque do Miami Phone, com a mesma conta da IA. À vista só se o cliente pedir.</div>${estL.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #26262c;font-size:.8rem"><span><b>${esc(x.modelo)} ${esc(x.memoria)}</b> · ${x.estado}${x.q>1?" ×"+x.q:""}<br><span class="muted">${esc(x.cores||"")}${x.bat?" · bat "+esc(x.bat)+"%":""}</span></span><span style="text-align:right;white-space:nowrap">${x.semPreco?"<span class=muted>sem preço</span>":`<b>12x ${prBRL(x.parcela)}</b><br><span class="muted">à vista ${prBRL(x.avista)}</span>`}</span></div>`).join("")}</div></div>`:""}<table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="color:#7A7A82;text-align:left"><th>Modelo</th><th>Memória</th><th>Condição</th><th>À vista (R$)</th><th>Cartão</th>${pode?"<th></th>":""}</tr></thead><tbody>${S.precos.map(linha).join("")}</tbody></table>
    <div style="margin-top:12px"><div class="small muted" style="margin-bottom:4px">Modelos que <b>não existem mais lacrados</b> no mercado — a IA explica e oferece o mesmo modelo seminovo ou o lacrado atual:</div><textarea id="prSemL" rows="2" ${pode?"":"disabled"} style="width:100%;font-size:.8rem">${esc(r.semLacrado||"")}</textarea></div>
    ${pode?`<div style="display:flex;gap:8px;margin-top:12px;justify-content:space-between"><button type="button" class="ghost sm" data-prmais>+ Modelo</button><button type="button" class="pri sm" data-prsalva>Salvar tabela</button></div>`:""}</div>`};
   pinta();document.body.appendChild(o);

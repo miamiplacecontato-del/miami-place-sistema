@@ -198,9 +198,9 @@ module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
   if (req.method !== "POST") return send(res, 405, { error: { code: "method", message: "Use POST" } });
   const tok = (process.env.DATACRAZY_API_TOKEN || "").trim();
-  const bW = req.body && typeof req.body === "object" ? req.body : null;
-  if (!tok && !(bW && String(bW.conv || "").startsWith("w:"))) return send(res, 503, { error: { code: "server_not_connected", message: "Chave da API do DataCrazy não configurada no servidor" } });
   const b = await readBody(req).catch(() => ({}));
+  // DataCrazy desligado (03/12/2026): só as conversas da DIANA ("w:…") mandam mídia; a checagem agora olha o pedido JÁ LIDO (antes olhava req.body, que vinha vazio e recusava foto e áudio de todo mundo)
+  if (!tok && !String((b && b.conv) || "").startsWith("w:")) return send(res, 400, { error: { code: "conversa", message: "Escolha uma conversa do WhatsApp da DIANA para mandar a mídia." } });
   // legenda da foto/vídeo com o nome de quem está logado
   if (b.legenda) { const nm = await require("./_lib").nomeAssinatura(req).catch(() => null); b.legenda = require("./_lib").assina(nm, b.legenda); }
   if (b.tipo === "VIDEO" && b.up) return videoPartes(req, res, b, db);

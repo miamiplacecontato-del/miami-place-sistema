@@ -38,6 +38,12 @@ const ok = (c, nome, extra) => { if (c) console.log("✓ " + nome); else { falha
     const r = m === "GET" ? await get(u, ck) : await post(u, ck, b);
     ok(r.status !== 403 && r.status !== 401, "LIBERA " + m + " " + u, "status " + r.status);
   }
+  // FOTO E ÁUDIO (03/12): o vendedor tem que conseguir mandar. Conversa inventada: a rota aceita a permissão e para na validação ("Conversa inválida"), sem mandar nada a ninguém.
+  // (Bug que isso pega: depois de cortar o DataCrazy a rota recusava todo envio de mídia com "chave do DataCrazy não configurada" — 503.)
+  for (const [nome, corpo] of [["foto", { conv: "w:123@invalido", tipo: "IMAGE", mime: "image/jpeg", b64: "/9j/AAAA" }], ["áudio", { conv: "w:123@invalido", tipo: "AUDIO", mime: "audio/ogg", b64: "T2dnUwAA" }]]) {
+    const r = await post("/api/midia", ck, corpo), j = await r.json().catch(() => ({}));
+    ok(r.status === 400 && /inv[áa]lida/i.test(JSON.stringify(j)), "vendedor crm consegue mandar " + nome + " (passa pela permissão e valida a conversa)", r.status + " " + JSON.stringify(j).slice(0, 120));
+  }
   // bloqueado de verdade: gerente bloqueia e o crm perde o acesso
   srv.kill(); try { fs.unlinkSync(dbf); } catch (_) {}
   if (falhas) { console.error("\n" + falhas + " falha(s) no acesso CRM — NÃO publicar."); process.exit(1); }

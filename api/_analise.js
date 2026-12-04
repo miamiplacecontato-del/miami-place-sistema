@@ -288,6 +288,23 @@ async function estoqueTexto(k) {
   const t3 = t2 + (fichas.length ? "\n\nFICHA DE CADA SEMINOVO DO ESTOQUE (dado real; use para responder sobre o estado e a bateria):\n" + fichas.map(x => `- ${x.modelo.replace(/^Iphone/, "iPhone")} ${x.memoria}${x.cor ? " " + x.cor.toLowerCase() : ""} · saúde da bateria: ${x.bat ? String(x.bat).replace(/%?$/, "%") : "não cadastrada"}`).join("\n") : "");
   estCache = { em: Date.now(), t: t3 }; return t3;
 }
+// TABELA DO CRM = ESTOQUE (03/12/2026, pedido do Paulo): o vendedor vê o que a loja TEM agora, com o mesmo cálculo que a IA usa no orçamento
+// (12x = etiqueta ÷ 12; à vista = etiqueta menos metade da taxa, só se o cliente pedir). Sem lista paralela para manter à mão.
+async function estoqueTabela(k) {
+  await require("./_precos").carrega(require("./_lib").store()).catch(() => {});
+  const L = (await k.query(`select initcap(lower(modelo)) modelo, coalesce(memoria,'') memoria, coalesce(estado,'') estado, sum(quantidade)::int q, min(venda)::float8 preco,
+      string_agg(distinct nullif(initcap(lower(cor)),''), '/') cores, min(nullif(bateria::text,'')) bat
+    from public.produtos where quantidade > 0 and upper(coalesce(tipo,'')) = 'IPHONE' and coalesce(disponibilidade,'') not ilike '%labora%' group by 1,2,3`)).rows;
+  const nz = v => String(v || "").toLowerCase().replace(/iphone|\s+/g, ""), TAB = require("./_precos").TABELA || [];
+  const linhas = L.map(x => { const lac = /novo/i.test(x.estado) && !/semi/i.test(x.estado), mod = x.modelo.replace(/^Iphone/, "iPhone");
+    const base = { modelo: mod, memoria: x.memoria, estado: lac ? "lacrado" : "seminovo", q: x.q, cores: (x.cores || "").toLowerCase(), bat: x.bat || "", ordem: +(String(mod).match(/(\d+)/) || [0, 0])[1] };
+    if (!(+x.preco > 0)) return { ...base, semPreco: true };
+    const et = TAB.find(r => nz(r.modelo) === nz(x.modelo) && nz(r.memoria) === nz(x.memoria) && (r.estado === "lacrado") === lac), tot = et ? et.preco : Math.round(x.preco / 0.9 * 100) / 100,
+      bs = et && et.preco <= x.preco ? tot * 0.9 : x.preco;
+    return { ...base, etiqueta: tot, parcela: Math.round(tot / 12 * 100) / 100, avista: Math.floor((tot - (tot - bs) / 2) / 10) * 10 }; });
+  linhas.sort((a, b) => b.ordem - a.ordem || String(a.modelo).localeCompare(b.modelo) || (parseInt(a.memoria) || 0) - (parseInt(b.memoria) || 0) || (a.estado === "lacrado" ? -1 : 1));
+  return { em: Date.now(), linhas };
+}
 // confere o que a IA devolveu (regras que não podem falhar)
 // espaço para preencher que a IA às vezes deixa: "R$ X", "X dias", "[modelo]", "XX" (iPhone X/XR/XS não pegam: precisa de "dias/horas/…" depois)
 const BURACO = /[[\]]|R\$\s*X|\b[XY]\s*(dias?|horas?|semanas?|meses|reais|vezes|unidades?)\b|\bXX\b/i;
@@ -598,4 +615,4 @@ async function ligaVendas(dias) {
     return { ligadas: r.rowCount };
   } finally { await k.end().catch(() => {}); }
 }
-module.exports = { ligaVendas, transcreveChegada, fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { estoqueTabela, ligaVendas, transcreveChegada, fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
