@@ -118,17 +118,30 @@ function dicas(R) {
   return D;
 }
 
+// totais de períodos longos (> 30 dias): a Meta só aceita até 30 dias por pedido, então soma em blocos
+async function totaisLongo(igId, ini, fim, avisos) {
+  if (fim - ini <= 30 * DIA + 6e4) return totais(igId, ini, fim, avisos);
+  const out = {}; for (let a = ini; a < fim; a += 30 * DIA) { const p = await totais(igId, a, Math.min(fim, a + 30 * DIA), avisos); for (const [k, v] of Object.entries(p)) out[k] = (out[k] || 0) + (+v || 0); }
+  avisos.add("período maior que 30 dias: alcance e contas engajadas somados em blocos de 30 dias (a mesma pessoa pode contar mais de uma vez)");
+  return out;
+}
+
 async function analise(db, o = {}) {
-  const dias = [7, 14, 30].includes(+o.dias) ? +o.dias : 7, chave = "d" + dias;
+  // período escolhido (relatório completo em PDF, 04/12/2026): de/ate em AAAA-MM-DD; o anterior é o mesmo número de dias logo antes
+  const ehD = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ""));
+  const cu = ehD(o.de) && ehD(o.ate) ? (o.de <= o.ate ? [o.de, o.ate] : [o.ate, o.de]) : null;
+  const iniC = cu ? Date.parse(cu[0] + "T00:00:00-03:00") : 0, fimC = cu ? Math.min(Date.now(), Date.parse(cu[1] + "T00:00:00-03:00") + DIA) : 0;
+  if (cu && fimC <= iniC) throw new Error("Período inválido");
+  const dias = cu ? Math.max(1, Math.round((fimC - iniC) / DIA)) : [7, 14, 30].includes(+o.dias) ? +o.dias : 7, chave = cu ? "p" + cu[0] + "_" + cu[1] : "d" + dias;
   if (!o.fresca) { const raw = await db.hget("ig:analise", chave).catch(() => null), c = raw ? JSON.parse(raw) : null; if (c && Date.now() - c.em < 20 * 60000) return { ...c, cache: true }; }
   const c = await conta(db); if (!c.igId) throw new Error((c.problemas || []).join(" · ") || "Instagram não conectado");
   try { await fotoSeguidores(db, c); } catch (_) {}
-  const avisos = new Set(), fim = Date.now(), ini = fim - dias * DIA, iniAnt = ini - dias * DIA;
+  const avisos = new Set(), fim = cu ? fimC : Date.now(), ini = cu ? iniC : fim - dias * DIA, iniAnt = cu ? ini - dias * DIA : ini - dias * DIA, agora = Date.now();
   const [atual, anterior, reachS, reachAntS, segS, P, pub, sts] = await Promise.all([
-    totais(c.igId, ini, fim, avisos), totais(c.igId, iniAnt, ini, avisos),
+    totaisLongo(c.igId, ini, fim, avisos), totaisLongo(c.igId, iniAnt, ini, avisos),
     serie(c.igId, "reach", ini, fim, avisos), serie(c.igId, "reach", iniAnt, ini, avisos),
-    serie(c.igId, "follower_count", fim - 30 * DIA, fim, avisos),
-    posts(c.igId, Math.min(iniAnt, fim - 90 * DIA), avisos), publico(db, c.igId, avisos), stories(db, c.igId)
+    cu ? (fim > agora - 29 * DIA ? serie(c.igId, "follower_count", Math.max(ini, agora - 29 * DIA), fim, avisos) : {}) : serie(c.igId, "follower_count", fim - 30 * DIA, fim, avisos),
+    cu ? posts(c.igId, iniAnt, avisos, { paginas: 12, max: 400, so: t => t >= iniAnt && t < fim }) : posts(c.igId, Math.min(iniAnt, fim - 90 * DIA), avisos), publico(db, c.igId, avisos), stories(db, c.igId)
   ]);
   const noP = (L, a, b) => L.filter(p => { const t = Date.parse(p.ts); return t >= a && t < b; });
   const pA = noP(P, ini, fim), pB = noP(P, iniAnt, ini), sA = noP(sts, ini, fim), sB = noP(sts, iniAnt, ini);
@@ -145,20 +158,20 @@ async function analise(db, o = {}) {
   const bd = semana.filter(x => x.n).sort((a, b) => b.reach - a.reach)[0];
   const on = pub.online, melhorHora = on ? on.indexOf(Math.max(...on)) : (horas.filter(x => x.n).sort((a, b) => b.reach - a.reach)[0] || {}).h;
   // séries do gráfico
-  const eixo = [], eixoAnt = []; for (let i = dias; i >= 1; i--) { eixo.push(dLocal(fim - i * DIA)); eixoAnt.push(dLocal(ini - i * DIA)); } // termina ontem: a Meta só fecha o dia depois
+  const eixo = [], eixoAnt = []; if (cu) { for (let k = 0; k < dias && ini + k * DIA < fim; k++) { eixo.push(dLocal(ini + k * DIA + 36e5)); eixoAnt.push(dLocal(ini - (dias - k) * DIA + 36e5)); } } else for (let i = dias; i >= 1; i--) { eixo.push(dLocal(fim - i * DIA)); eixoAnt.push(dLocal(ini - i * DIA)); } // termina ontem: a Meta só fecha o dia depois
   const segHist = Object.entries((await db.hgetall("ig:seg").catch(() => ({}))) || {}).map(([d, v]) => [d, +v]).sort((a, b) => a[0].localeCompare(b[0])).slice(-120);
-  const R = { em: Date.now(), dias, periodo: { ini, fim, iniAnt },
+  const R = { em: Date.now(), dias, de: cu ? cu[0] : null, ate: cu ? cu[1] : null, formatosDoPeriodo: !!cu, periodo: { ini, fim, iniAnt },
     conta: { usuario: c.usuario, foto: c.foto, seguidores: c.seguidores, posts: c.posts },
     atual, anterior,
     serie: { dias: eixo, reach: eixo.map(d => reachS[d] || 0), reachAnt: eixoAnt.map(d => reachAntS[d] || 0) },
     novosPorDia: Object.entries(segS).sort((a, b) => a[0].localeCompare(b[0])),
     segHist, posts: P, formatos, semana, horas, melhorDia: bd && bd.dia, melhorHora,
     publico: { cidade: (pub.cidade || []).slice(0, 8), idade: pub.idade || [], genero: pub.genero || [], online: pub.online || null },
-    auto: await resumoAuto(db, ini, iniAnt),
+    auto: await resumoAuto(db, ini, iniAnt, cu ? fim : Infinity),
     avisos: [...avisos].slice(0, 8) };
   // stories: quantos por dia, alcance e respostas (a DIANA guarda desde storiesDesde)
   const desde = +(await db.hget("ig:meta", "storiesDesde").catch(() => 0)) || Date.now(), diasA = Math.max(1, Math.min(dias, (fim - Math.max(ini, desde)) / DIA)), diasB = Math.max(0, Math.min(dias, (ini - Math.max(iniAnt, desde)) / DIA));
-  const porDiaS = eixo.concat(dLocal(fim)).map(d => [d, sA.filter(x => dLocal(Date.parse(x.ts)) === d).length]);
+  const porDiaS = (cu ? eixo : eixo.concat(dLocal(fim))).map(d => [d, sA.filter(x => dLocal(Date.parse(x.ts)) === d).length]);
   R.stories = { desde, total: sA.length, porDia: Math.round(sA.length / diasA * 10) / 10, porDiaAnt: diasB >= 1 ? Math.round(sB.length / diasB * 10) / 10 : null, reach: media(sA, "reach"), views: media(sA, "views"), replies: soma(sA, "replies"), shares: soma(sA, "shares"), reachAnt: media(sB, "reach"), dias: porDiaS, completo: desde <= ini };
   R.feedPorDia = Math.round(pA.length / dias * 10) / 10;
   R.dicas = dicas(R);
@@ -167,9 +180,9 @@ async function analise(db, o = {}) {
 }
 
 // quanto as automações do Instagram trabalharam no período
-async function resumoAuto(db, ini, iniAnt) {
+async function resumoAuto(db, ini, iniAnt, fim = Infinity) {
   try { const L = JSON.parse((await db.hget("ig:autolog", "v")) || "[]"); const c = (a, b, t) => L.filter(x => x.ok && x.em >= a && x.em < b && x.tipo === t).length;
-    return { coment: c(ini, Infinity, "comentario"), direct: c(ini, Infinity, "direct"), comentAnt: c(iniAnt, ini, "comentario"), directAnt: c(iniAnt, ini, "direct") }; } catch (_) { return null; }
+    return { coment: c(ini, fim, "comentario"), direct: c(ini, fim, "direct"), comentAnt: c(iniAnt, ini, "comentario"), directAnt: c(iniAnt, ini, "direct") }; } catch (_) { return null; }
 }
 
 // análise escrita pela IA (Gemini), como a do atendimento

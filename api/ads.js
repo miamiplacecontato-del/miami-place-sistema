@@ -823,7 +823,13 @@ module.exports = async (req, res) => {
       return send(res, 200, { achou: true, nome: c.contactName || c.name || "", atendentes: (c.attendants || []).map(a => a.name).filter(Boolean), mensagens: M.map(m => ({ em: m.createdAt, texto: m.body, cliente: m.received, interna: m.isInternal, anexos: m.attachments })) });
     }
     if (q.get("op") === "anuncios_retorno") return send(res, 200, await anunciosRetorno(db, q.get("p"), temMeta));
-    if (q.get("op") === "ig_analise") return send(res, 200, await require("./_instaanalise").analise(db, { dias: q.get("dias"), fresca: q.get("fresca") === "1" }));
+    if (q.get("op") === "ig_analise") return send(res, 200, await require("./_instaanalise").analise(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate"), fresca: q.get("fresca") === "1" }));
+    // miniatura de post do Instagram para o PDF (o navegador não pode ler a imagem direto do CDN da Meta); só endereços do Instagram/Facebook
+    if (q.get("op") === "ig_thumb") { const u = String(q.get("u") || ""); let h = ""; try { h = new URL(u).hostname; } catch (_) {}
+      if (!/^https:\/\//.test(u) || !/(^|\.)(cdninstagram\.com|fbcdn\.net)$/.test(h)) return send(res, 400, { error: { code: "url", message: "Endereço não permitido" } });
+      const r = await fetch(u, { redirect: "error" }); if (!r.ok) return send(res, 502, { error: { code: "thumb", message: "Erro " + r.status } });
+      const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 6e6) return send(res, 413, { error: { code: "grande", message: "Imagem grande demais" } });
+      res.statusCode = 200; res.setHeader("Content-Type", /^image\//.test(r.headers.get("content-type") || "") ? r.headers.get("content-type") : "image/jpeg"); res.setHeader("Cache-Control", "private, max-age=3600"); return res.end(buf); }
     // relatório para o marketing: período (padrão: dia 1 até hoje) × mesmo período do mês passado; texto de WhatsApp + dados para o PDF
     if (q.get("op") === "ig_relatorio") return send(res, 200, await require("./_igrelatorio").relatorio(db, { de: q.get("de"), ate: q.get("ate"), fresca: q.get("fresca") === "1", semIa: q.get("ia") === "0" }));
     if (q.get("op") === "ig_auto") return send(res, 200, await require("./_instaauto").painel(db));
