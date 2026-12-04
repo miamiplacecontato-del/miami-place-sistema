@@ -1705,6 +1705,43 @@ html.dsplash #splash .splsub{color:#FFD978!important}
 #dInstala .dshare{display:inline-block;padding:0 5px;border:1px solid rgba(255,255,255,.4);border-radius:5px;font-size:.75rem}
 #dInstala button{flex:none;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(229,185,79,.4);background:none;color:#FFD978}
 
+/* ===== CELULAR DO VENDEDOR: sem menu lateral; topo limpo com ⭐ 💲 ⚙ dourados; folha de Ajustes (04/12) ===== */
+@media (max-width:760px){
+ html.mpcrm .dshell>aside,html.mpcrm .dshell header,html.mpcrm .dburger,html.mpcrm [data-dmenuabre],html.mpcrm .dmini-topo,html.mpcrm .dmenufundo{display:none!important}
+ html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo .wtit{padding-top:calc(var(--sat,0px) + 8px)!important}
+ html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo .wtools button{background:rgba(229,185,79,.12)!important;border:1px solid rgba(229,185,79,.4)!important}
+ html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo .wtools button::before{color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;font-family:-apple-system,"Segoe UI Symbol",sans-serif!important;font-size:1.2rem!important}
+ html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo .wtools [data-exemplos]::before{content:"★"!important}
+ html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo .wtools [data-precos]::before{content:"$"!important;font-weight:800}
+ html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo .wtools [data-crmajustes]::before{content:"⚙\FE0E"!important;font-size:1.3rem!important}
+}
+#crmAj{position:fixed;inset:0;z-index:99980;background:rgba(0,0,0,.55);animation:fade .18s ease;display:flex;align-items:flex-end}
+#crmAj .ajbox{width:100%;max-height:88dvh;overflow-y:auto;background:linear-gradient(180deg,#17120a,#0c0a05);border:1px solid rgba(229,185,79,.4);border-bottom:0;border-radius:22px 22px 0 0;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 18px);animation:up .26s cubic-bezier(.25,.8,.25,1);color:#fff}
+#crmAj .ajtopo{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px}#crmAj .ajtopo b{font-size:1.3rem;color:#FFD978}
+#crmAj .ajx{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(229,185,79,.4);background:rgba(255,255,255,.05);color:#FFD978}
+#crmAj .card{background:rgba(255,255,255,.04)!important;border:1px solid rgba(229,185,79,.22)!important;border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:none!important}
+#crmAj .card h3{color:#FFD978;margin:0 0 8px}#crmAj small,#crmAj .muted{color:rgba(255,255,255,.6)!important}
+#crmAj .ajeu{display:flex;gap:12px;align-items:center}#crmAj .ajeu small{display:block}
+#crmAj .ajav{width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#1d1a10;background:linear-gradient(135deg,#FFD978,#D8A93A);flex:none}
+#crmAj .cfgsw{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0}#crmAj .cfgsw small{display:block}
+#crmAj .cfgvolrow{display:flex;gap:8px;align-items:center}#crmAj .cfgvolrow input{flex:1}
+#crmAj button.sm{border-radius:12px;border:1px solid rgba(229,185,79,.4);background:rgba(229,185,79,.1);color:#FFD978;padding:8px 12px}
+#crmAj .cfgsair{width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#ff8a8a;font-weight:700}
+#crmAj button,#crmAj b,#crmAj h3,#crmAj span,#crmAj div{-webkit-text-fill-color:currentColor}
+#crmAj .ajeu{display:flex!important;flex-direction:row!important;text-align:left}
+#crmAj .ajx{color:#FFD978!important;font-size:1rem}
+#crmAj button.sm,#crmAj .cfgpasso{color:#FFD978!important;background:rgba(229,185,79,.1)!important;border:1px solid rgba(229,185,79,.4)!important;min-width:40px}
+#crmAj .cfgsair{color:#ff8a8a!important;background:rgba(239,68,68,.1)!important}
+#crmAj input[type=checkbox],#crmAj input[type=range]{accent-color:#D8A93A}
+/* lista do vendedor também preto + dourado (antes ficava azul-marinho com bolinhas roxas) */
+@media (max-width:760px){
+ html.mpcrm body:not(.chatcheio),html.mpcrm body:not(.chatcheio) .dshell,html.mpcrm.dds body:not(.chatcheio) #main #dianaConteudo{background:#0c0a05!important}
+ html.mpcrm .convitem .crmavatar{background:linear-gradient(135deg,#3a2c0e,#1d1606)!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;border:1.5px solid rgba(229,185,79,.55)!important}
+ html.mpcrm .wchips button{border-color:rgba(229,185,79,.3)!important}
+ html.mpcrm .wchips button.on,html.mpcrm .wchips button[aria-pressed="true"]{background:rgba(229,185,79,.18)!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;border-color:rgba(229,185,79,.6)!important}
+ html.mpcrm .convbusca{background:rgba(255,255,255,.06)!important}
+}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -7136,7 +7173,7 @@ try{S.dSideOff=!!localStorage.getItem("dSideOff")}catch(_){}
  const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
  const fundo=el=>{for(let e=el;e&&e.nodeType===1;e=e.parentElement){const cs=getComputedStyle(e);if(cs.backgroundImage&&cs.backgroundImage!=="none"&&!/gradient/.test(cs.backgroundImage))return null;const c=rgb(cs.backgroundColor);if(c&&c[3]>.5)return c;if(/gradient/.test(cs.backgroundImage)){const g=rgb((cs.backgroundImage.match(/rgba?\([^)]+\)/)||[])[0]);if(g)return g}}return[255,255,255,1]};
  const temTexto=el=>{for(const n of el.childNodes)if(n.nodeType===3&&n.textContent.trim())return true;return false};
- function ajusta(root){const C=new Map(),fz=el=>{if(C.has(el))return C.get(el);const v=fundo(el);C.set(el,v);return v};const L=(root.nodeType===1?[root,...root.querySelectorAll("*")]:[]);for(const el of L){if(el.closest&&el.closest(".dabasg"))continue;if(!temTexto(el)||/^(SCRIPT|STYLE|SVG|PATH|OPTION)$/i.test(el.tagName))continue;const cs=getComputedStyle(el);if(cs.visibility==="hidden"||cs.display==="none"||cs.backgroundClip==="text"||cs.webkitBackgroundClip==="text"||+cs.opacity<.3)continue;
+ function ajusta(root){const C=new Map(),fz=el=>{if(C.has(el))return C.get(el);const v=fundo(el);C.set(el,v);return v};const L=(root.nodeType===1?[root,...root.querySelectorAll("*")]:[]);for(const el of L){if(el.closest&&el.closest(".dabasg,#crmAj,#wLado,#dInstala"))continue;if(!temTexto(el)||/^(SCRIPT|STYLE|SVG|PATH|OPTION)$/i.test(el.tagName))continue;const cs=getComputedStyle(el);if(cs.visibility==="hidden"||cs.display==="none"||cs.backgroundClip==="text"||cs.webkitBackgroundClip==="text"||+cs.opacity<.3)continue;
    const t=rgb(cs.webkitTextFillColor&&cs.webkitTextFillColor!=="rgba(0, 0, 0, 0)"?cs.webkitTextFillColor:cs.color);const b=fz(el);if(!t||!b)continue;
    const lt=lum(t),lb=lum(b),r=(Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05);if(r>=3)continue;
    const cor=lb<.35?"#eceaf2":"#1d1a26";if(el.dataset.ctr===cor)continue;el.dataset.ctr=cor;el.style.setProperty("color",cor,"important");el.style.setProperty("-webkit-text-fill-color",cor,"important")}}
@@ -8890,7 +8927,7 @@ function convAtualizaLista(){const el=$("#convLista");if(!el||!S.dc.conv)return 
 function ligaConvItens(root){root.querySelectorAll("[data-convmais]").forEach(b=>b.onclick=()=>dcConvMais(b));root.querySelectorAll(".convitem[data-chat]").forEach(b=>b.onclick=()=>{abreChat({id:b.dataset.chat,lead:b.dataset.lead||null,tel:b.dataset.tel||"",nome:b.dataset.nome,quem:b.dataset.quem,foto:b.dataset.foto||""})})}
 function crmConversas(){const C=S.dc.conv,chave=convChave();if(!C||C.chave!==chave)dcConv();
   const esp=C&&C.chave===chave?C.lista.filter(c=>c.waiting).length:null;
-  return`<div class="wtit"><h1>${S.crmConvF==="pos"?"Pós-compra":"Conversas"}</h1><div class="wtools">${exemplosBotao()}</div></div><div class="convbusca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="convBusca" type="search" placeholder="Buscar nome ou telefone" value="${esc(S.crmConvQ)}" autocomplete="off" enterkeyhint="search"></div>
+  return`<div class="wtit"><h1>${S.crmConvF==="pos"?"Pós-compra":"Conversas"}</h1><div class="wtools">${exemplosBotao()}${mpEhCrm()?'<button type="button" class="wajbt" data-crmajustes aria-label="Ajustes">⚙</button>':""}</div></div><div class="convbusca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="convBusca" type="search" placeholder="Buscar nome ou telefone" value="${esc(S.crmConvQ)}" autocomplete="off" enterkeyhint="search"></div>
   
   ${lseg("convf",[["todas","🟢 Ao vivo"],["esperando","Aguardando"+(S.crmConvF==="esperando"&&C&&C.chave===chave?" ("+C.lista.length+")":esp?" ("+esp+"+)":"")]],S.crmConvF,"data-convf")}
   <div class="wchips">${[["todas","Todas"],["nl","Não lidas"+(C&&C.chave===chave&&C.lista.filter(convNaoLida).length?" "+C.lista.filter(convNaoLida).length:"")],["esperando","Aguardando"],["pos","Pós-compra"]].map(([k,n])=>`<button type="button" data-convf="${k}" aria-pressed="${k===S.crmConvF}">${n}</button>`).join("")}</div>
@@ -10101,6 +10138,31 @@ document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest)return;
 })();
 // sair da conversa fecha o painel
 addEventListener("hashchange",()=>wLado(false));
+
+// 04/12/2026 — AJUSTES DO VENDEDOR NO APP DIANA CRM (pedido do Paulo): sai o menu lateral (só tinha "Conversas") e entra o ⚙
+// com as configurações do app da Gerência: vibração, som do clique, volume, testar o toque, atualizar o app e sair.
+// Reaproveita a própria tela de Configuração da Gerência (VIEWS.config) e mostra só os cartões que valem para o vendedor.
+function crmAjustesHTML(){let h="";try{h=VIEWS.config()}catch(_){h=""}
+  const d=document.createElement("div");d.innerHTML=h;
+  const fica=[...d.querySelectorAll(".card")].filter(c=>{const t=(c.querySelector("h3")||{}).textContent||"";return /Toque e som|^App/.test(t.trim())});
+  fica.forEach(c=>c.querySelectorAll(".small.muted").forEach(x=>{x.innerHTML=x.innerHTML.replace("gerencia-sucesso.vercel.app","diana-crm.vercel.app")}));
+  fica.forEach(c=>c.querySelectorAll('[data-act="backup"]').forEach(x=>x.remove()));
+  const nome=esc(S.nome||"Vendedor");
+  return`<div class="ajbox" role="dialog" aria-label="Ajustes"><div class="ajtopo"><b>Ajustes</b><button type="button" class="ajx" data-crmajfecha aria-label="Fechar">✕</button></div>
+   <div class="card ajeu"><span class="ajav">${nome.slice(0,1).toUpperCase()}</span><div><b>${nome}</b><small>Vendedor · CRM da Miami Place</small></div></div>
+   ${fica.map(c=>c.outerHTML).join("")}</div>`}
+function crmAjustesAbre(){let o=document.getElementById("crmAj");if(!o){o=document.createElement("div");o.id="crmAj";document.body.appendChild(o)}
+  o.innerHTML=crmAjustesHTML();crmAjLiga(o);o.onclick=e=>{if(e.target===o||e.target.closest("[data-crmajfecha]"))o.remove()}}
+// mesmos controles da Configuração da Gerência (lá eles são ligados na tela principal; aqui, na folha)
+function crmAjLiga(o){
+  o.querySelectorAll("[data-cfgtoque]").forEach(i=>i.onchange=()=>{const c=toqueCfg();c[i.dataset.cfgtoque]=i.checked;try{localStorage.setItem("gsToque",JSON.stringify(c))}catch(_){}
+    if(i.dataset.cfgtoque==="vib"&&!i.checked)document.querySelectorAll("input.hap").forEach(x=>{x.parentElement&&x.parentElement.classList.remove("temhap");x.remove()});
+    toast(i.checked?"Ligado":"Desligado")});
+  const volGrava=n=>{n=Math.max(0,Math.min(10,Math.round(n)));const c=toqueCfg();c.vol=n/10;try{localStorage.setItem("gsToque",JSON.stringify(c))}catch(_){};const r=o.querySelector("[data-cfgvol]"),t=o.querySelector("#cfgVolTxt");if(r)r.value=n;if(t)t.textContent=n*10+"%";somClique()};
+  o.querySelectorAll("[data-cfgvol]").forEach(i=>{i.oninput=()=>{const t=o.querySelector("#cfgVolTxt");if(t)t.textContent=(+i.value)*10+"%"};i.onchange=()=>volGrava(+i.value)});
+  o.querySelectorAll("[data-cfgvolpasso]").forEach(b=>b.onclick=()=>{const r=o.querySelector("[data-cfgvol]");volGrava((r?+r.value:Math.round(toqueCfg().vol*10))+(+b.dataset.cfgvolpasso))});
+  o.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{if(typeof ACT!=="undefined"&&ACT[b.dataset.act])ACT[b.dataset.act](b)})}
+document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("[data-crmajustes]");if(!t)return;e.preventDefault();crmAjustesAbre()});
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};
