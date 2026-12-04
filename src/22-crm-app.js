@@ -239,7 +239,9 @@ function tecladoAjusta(){if(!matchMedia("(max-width:760px)").matches){document.b
 if(window.visualViewport){visualViewport.addEventListener("resize",tecladoAjusta);visualViewport.addEventListener("scroll",tecladoAjusta)}
 document.addEventListener("focusin",()=>setTimeout(tecladoAjusta,60));document.addEventListener("focusout",()=>setTimeout(tecladoAjusta,120));
 function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#chatMsg"),fi=$("#chatFoto");
-  const troca=()=>{box.classList.toggle("temtexto",!!(ta&&ta.value.trim()));/* celular: o campo cresce com o texto (até 120 px), como no WhatsApp */if(ta&&matchMedia("(max-width:760px)").matches){ta.style.removeProperty("height");const h=Math.min(120,Math.max(42,ta.scrollHeight+2));ta.style.setProperty("height",h+"px","important")}};if(ta){ta.addEventListener("input",troca);troca()}
+  const troca=()=>{box.classList.toggle("temtexto",!!(ta&&ta.value.trim()));/* celular: o campo cresce com o texto (até 120 px), como no WhatsApp */if(ta&&matchMedia("(max-width:760px)").matches){ta.style.removeProperty("height");const h=Math.min(120,Math.max(42,ta.scrollHeight+2));ta.style.setProperty("height",h+"px","important")}};if(ta){ta.addEventListener("input",troca);troca();
+    /* 04/12: texto posto pelo código (sugestão da IA, template, Pix, calculadora) não dispara "input" — o campo ficava em 1 linha cortada. Intercepta o value deste campo. */
+    const D=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");if(D&&!ta._cresce){ta._cresce=1;Object.defineProperty(ta,"value",{configurable:true,get(){return D.get.call(this)},set(v){D.set.call(this,v);requestAnimationFrame(troca)}})}}
   const mic=$("#chatMic");if(mic)mic.onclick=()=>grav?gravPara(false):gravInicia();
   const lx=$("#gravCancela");if(lx)lx.onclick=()=>gravPara(true);
   const cam=$("#chatCam");if(cam&&fi){cam.onclick=()=>fi.click();fi.onchange=()=>{const f=fi.files&&fi.files[0];fi.value="";if(f&&/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f)}}
