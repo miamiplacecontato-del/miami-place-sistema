@@ -42,7 +42,7 @@ function linhasDe(a, b) {
     L("comments", "Comentários", a.comments, b.comments), L("shares", "Compartilhamentos", a.shares, b.shares), L("saves", "Salvamentos", a.saves, b.saves),
     L("profile_views", "Visitas ao perfil", a.profile_views, b.profile_views), L("cliques", "Toques no link / botões do perfil", cl(a), cl(b)),
     L("seguiu", "Seguidores ganhos", a.seguiu, b.seguiu), L("deixou", "Deixaram de seguir", a.deixou, b.deixou), L("saldo", "Saldo de seguidores", saldo(a), saldo(b)),
-    L("posts", "Posts no feed (com Reels)", a.posts, b.posts), L("reels", "Reels", a.reels, b.reels), L("stories", "Stories", a.stories, b.stories),
+    L("posts", "Posts no feed (com Reels)", a.posts, b.posts), L("reels", "Reels", a.reels, b.reels), L("stories", "Stories", a.stories, b.stories), L("stAlc", "Alcance médio por story", a.stories ? a.stReach : null, b.stories ? b.stReach : null), L("stViews", "Visualizações médias por story", a.stories ? a.stViews : null, b.stories ? b.stViews : null), L("stResp", "Respostas aos stories (direct)", a.stories == null ? null : a.stResp, b.stories == null ? null : b.stResp),
     L("alcPost", "Alcance médio por post", a.posts ? a.postsReach : null, b.posts ? b.postsReach : null), L("taxa", "Taxa de interação (interações ÷ alcance)", taxa(a), taxa(b), "%")
   ];
 }
@@ -116,10 +116,10 @@ async function relatorio(db, o = {}) {
   const [tA, tB, P, sts] = await Promise.all([I.totais(c.igId, iniA, fimA, avisos), I.totais(c.igId, iniB, fimB, avisos), I.posts(c.igId, iniB - DIA, avisos, { paginas: 12, max: 600, so: t => (t >= iniA && t <= fimDia(p.ate)) || (t >= iniB && t <= fimB) }), I.stories(db, c.igId).catch(() => [])]);
   const noP = (L, a, b) => L.filter(x => { const t = Date.parse(x.ts); return t >= a && t <= b; });
   const pA = noP(P, iniA, fimDia(p.ate)), pB = noP(P, iniB, fimB), sA = noP(sts, iniA, fimDia(p.ate)), sB = noP(sts, iniB, fimB);
-  const fecha = (t, L, S) => Object.assign(t, { posts: L.length, reels: L.filter(x => x.tipo === "reels").length, postsReach: media(L, "reach"), stories: S.length });
+  const fecha = (t, L, S) => Object.assign(t, { posts: L.length, reels: L.filter(x => x.tipo === "reels").length, postsReach: media(L, "reach"), stories: S.length, stReach: media(S, "reach"), stViews: media(S, "views"), stResp: soma(S, "replies") });
   fecha(tA, pA, sA); fecha(tB, pB, sB);
   // os stories só existem na DIANA a partir de quando ela começou a guardar: antes disso não dá para comparar (não é "zero")
-  const stDesde = +(await db.hget("ig:meta", "storiesDesde").catch(() => 0)) || Date.now(); if (stDesde > iniB) tB.stories = null;
+  const stDesde = +(await db.hget("ig:meta", "storiesDesde").catch(() => 0)) || Date.now(); if (stDesde - DIA > iniB) { tB.stories = null; avisos.add("stories antes de " + new Date(stDesde - DIA - 3 * 36e5).toISOString().slice(0, 10).split("-").reverse().join("/") + " não existem: a Meta apaga cada story em 24 h e a DIANA só começou a guardar nessa data"); }
   const NOMES = { reels: "Reels", carrossel: "Carrossel", foto: "Foto", video: "Vídeo" };
   const formatos = Object.keys(NOMES).map(k => { const L = P.filter(x => x.tipo === k); return { tipo: k, nome: NOMES[k], n: L.length, reach: media(L, "reach"), inter: media(L, "inter") }; });
   const sem = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"], porDia = Array.from({ length: 7 }, () => []), porHora = Array.from({ length: 24 }, () => []);

@@ -5,19 +5,20 @@ const igHojeBR=()=>new Date(Date.now()-3*36e5).toISOString().slice(0,10);
 const igSomaDia=(d,n)=>new Date(Date.parse(d+"T12:00:00Z")+n*864e5).toISOString().slice(0,10);
 function igRelPeriodo(){const r=S.ig.rel,hoje=igHojeBR();
   if(r.modo==="7")return{de:igSomaDia(hoje,-6),ate:hoje};
+  if(r.modo==="mespass"){const fimAnt=igSomaDia(hoje.slice(0,8)+"01",-1);return{de:fimAnt.slice(0,8)+"01",ate:fimAnt}}
   if(r.modo==="custom"&&/^\d{4}-\d{2}-\d{2}$/.test(r.de||"")&&/^\d{4}-\d{2}-\d{2}$/.test(r.ate||""))return{de:r.de,ate:r.ate};
   return{de:hoje.slice(0,8)+"01",ate:hoje}}
 const igRelVar=l=>{if(l.pct==null)return l.atual!=null&&l.anterior==null?"sem registro":(l.atual!=null&&l.anterior===0?"novo":"—");return(l.pct>0?"+":"")+l.pct+"%"};
 const igRelBom=l=>l.pct==null?null:(l.k==="deixou"?l.pct<=0:l.pct>=0);
 const igRelV=(l,v)=>v==null?"—":l.tipo==="%"?String(v).replace(".",",")+"%":(+v).toLocaleString("pt-BR");
 function igRelBox(){const r=S.ig.rel,R=r.d,hoje=igHojeBR(),p=igRelPeriodo();
-  const modos=[["mes","Este mês (dia 1 até hoje)"],["7","Últimos 7 dias"],["custom","Escolher datas"]].map(([k,n])=>igBtn(`data-igrelmodo="${k}"`,n,r.modo===k)).join("");
+  const modos=[["mes","Este mês (dia 1 até hoje)"],["mespass","Mês passado"],["7","Últimos 7 dias"],["custom","Escolher datas"]].map(([k,n])=>igBtn(`data-igrelmodo="${k}"`,n,r.modo===k)).join("");
   let corpo="";
   if(r.erro)corpo=`<div style="color:#F87171;font-size:.85rem;margin-top:10px">Não gerou: ${esc(r.erro)}</div>`;
   else if(r.carr)corpo=`<div style="color:#A1A1AA;margin-top:12px"><i class="fa-solid fa-spinner fa-spin"></i> Lendo o Instagram e montando o relatório… (até 40 segundos)</div>`;
   else if(R){
     const linhas=R.linhas.filter(l=>l.atual!=null||l.anterior!=null).map(l=>{const b=igRelBom(l);return`<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:6px;padding:6px 0;border-bottom:1px solid #26262C;font-size:.8rem;align-items:center"><span>${esc(l.nome)}</span><b style="text-align:right">${igRelV(l,l.atual)}</b><span style="text-align:right;color:#A1A1AA">${igRelV(l,l.anterior)}</span><b style="text-align:right;color:${b==null?"#A1A1AA":b?"#22C55E":"#EF4444"}">${igRelVar(l)}</b></div>`}).join("");
-    corpo=`<div style="margin-top:14px"><div style="font-size:.78rem;color:#A1A1AA;margin-bottom:6px">📅 <b style="color:#F4F4F5">${esc(R.rotulo)}</b> × ${esc(R.rotuloAnt)} (mesmo período do mês passado)${R.porIA?"":" · análise por regras (sem IA agora)"}</div>
+    corpo=`<div style="margin-top:14px"><div style="font-size:.78rem;color:#A1A1AA;margin-bottom:6px">📅 <b style="color:#F4F4F5">${esc(R.rotulo)}</b> × ${esc(R.rotuloAnt)} (mesmo período do mês passado)${R.porIA?"":" · análise por regras (sem IA agora)"} · 🟢 puxado ao vivo às ${new Date(R.em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>
      ${R.destaque?`<div style="background:#221d0c;border:1px solid #3a3010;border-radius:12px;padding:10px 12px;font-size:.88rem;margin-bottom:10px">⭐ ${esc(R.destaque)}</div>`:""}
      <div style="display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:6px;font-size:.68rem;color:#7A7A82;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px"><span>Métrica</span><span style="text-align:right">Agora</span><span style="text-align:right">Mês passado</span><span style="text-align:right">Variação</span></div>${linhas}
      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px"><button type="button" class="pri" data-igrelcopia style="flex:1 1 160px;min-height:44px">📋 Copiar texto (grupo)</button><button type="button" data-igrelzap style="flex:1 1 160px;min-height:44px">💬 Enviar no WhatsApp</button><button type="button" data-igrelpdf style="flex:1 1 140px;min-height:44px">📄 Baixar PDF completo</button><button type="button" data-igrelimp style="flex:1 1 120px;min-height:44px">🖨 Imprimir</button></div>
@@ -161,7 +162,7 @@ async function igRelPdf(modo,janela){const R=S.ig.rel.d,A=S.ig.rel.an;if(!R)retu
 
 document.addEventListener("click",async e=>{const t=e.target,b=t&&t.closest&&t.closest("[data-igrelmodo],[data-igrelgera],[data-igrelcopia],[data-igrelzap],[data-igrelpdf],[data-igrelimp]");if(!b)return;const r=S.ig.rel;
   if(b.hasAttribute("data-igrelmodo")){r.modo=b.dataset.igrelmodo;r.d=null;r.an=null;r.erro="";mpVai(false);return}
-  if(b.hasAttribute("data-igrelgera")){igRelGera(!!r.d);return}
+  if(b.hasAttribute("data-igrelgera")){igRelGera(true);return}
   if(!r.d)return;
   if(b.hasAttribute("data-igrelcopia")){const ta=document.querySelector("[data-igreltxt]");let ok=false;try{await navigator.clipboard.writeText(r.d.texto);ok=true}catch(_){if(ta){ta.focus();ta.select();try{ok=document.execCommand("copy")}catch(_){}}}toast(ok?"✓ Texto copiado: é só colar no grupo":"Não consegui copiar: selecione o texto e copie");return}
   if(b.hasAttribute("data-igrelzap")){if(navigator.share){try{await navigator.share({text:r.d.texto})}catch(_){}}else window.open("https://wa.me/?text="+encodeURIComponent(r.d.texto),"_blank","noopener");return}
