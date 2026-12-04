@@ -708,7 +708,10 @@ document.addEventListener("click",()=>setTimeout(()=>{const C0=S.crmChat,pt=docu
 // ALTURA REAL DA TELA (03/12, print do PWA no iPhone: sobrava faixa preta embaixo logo ao abrir o app — o iOS informa a altura menor na partida e só corrige depois).
 // Mede de novo na partida, ao voltar para o app, ao girar e ao mexer na barra; no app instalado usa a altura inteira da tela do aparelho.
 function appAltura(){try{const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
-  let h=Math.max(innerHeight||0,(window.visualViewport&&visualViewport.height)||0);if(standalone&&screen.height&&Math.abs(screen.width-innerWidth)<3)h=Math.max(h,screen.height);
+  let h=Math.max(innerHeight||0,(window.visualViewport&&visualViewport.height)||0);/* só a altura que o iOS realmente mostra (antes eu forçava a altura da tela inteira e a caixa de escrever ficava cortada embaixo) */
+  const pr=document.createElement("div");pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;visibility:hidden;padding-top:env(safe-area-inset-top,0px)";document.body.appendChild(pr);const real=parseFloat(getComputedStyle(pr).paddingTop)||0;pr.remove();
+  /* topo: no app instalado o iOS às vezes informa área segura 0 e o cabeçalho fica atrás do relógio → se der 0, usa a medida do aparelho */
+  document.documentElement.style.setProperty("--sat",real>0?real+"px":(standalone&&/iPhone/.test(navigator.userAgent)?(screen.height>=852?59:47)+"px":"0px"));
   if(h>200)document.documentElement.style.setProperty("--appH",Math.round(h)+"px")}catch(_){}}
 appAltura();[0,150,500,1200,2500].forEach(t=>setTimeout(appAltura,t));
 ["resize","orientationchange","pageshow","focus","visibilitychange"].forEach(ev=>addEventListener(ev,()=>{appAltura();setTimeout(appAltura,300)}));
