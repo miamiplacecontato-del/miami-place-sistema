@@ -1573,3 +1573,20 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html body.chatcheio #dianaConteudo .crmchat.full.wa .msg.env::before,html body.chatcheio #dianaConteudo .crmchat.full.wa .msg.env::after{display:none!important}
  html body.chatcheio #dianaConteudo .crmchat.full.wa .dia,html body.chatcheio #dianaConteudo .crmchat.full.wa [class*=data],html body.chatcheio #dianaConteudo .crmchat.full.wa .msgdia{background:rgba(229,185,79,.14)!important;color:#FFD978!important;border:1px solid rgba(229,185,79,.3)!important}
 }
+
+/* ===== COMPACTAR A CONVERSA (pedido do Paulo: "encurte esses espaços") — tudo cabe, o nome do cliente aparece ===== */
+@media (max-width:760px){
+ html body.chatcheio #dianaConteudo .diasep,html body.chatcheio #dianaConteudo .diasep *{background:rgba(229,185,79,.14)!important;color:#FFD978!important;border:0!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.chattopo{padding:calc(var(--sat,0px) + 2px) 8px 6px 4px!important;margin:0!important;min-height:0!important}
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug{max-height:30px!important;padding:0 10px!important;font-size:.8rem!important;display:flex;align-items:center}
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug.ab{max-height:52dvh!important;display:block;padding:8px 10px!important}
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug:not(.ab)::after{top:6px!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.c3barra{padding:3px 10px!important;gap:6px!important;min-height:0!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.c3barra button{min-height:30px!important;height:30px!important;font-size:.74rem!important;padding:0 10px!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.crmenvia{margin:0!important;padding:3px 8px 2px!important;gap:6px!important;align-items:center!important}
+ html body.chatcheio #dianaConteudo .crmenvia textarea{height:42px!important;min-height:42px!important;max-height:42px!important;padding:10px 14px!important;line-height:1.2!important;overflow:hidden!important;font-size:1rem!important}
+ html body.chatcheio #dianaConteudo .crmenvia .chatico,html body.chatcheio #dianaConteudo .crmenvia .wmais,html body.chatcheio #dianaConteudo .crmenvia #chatMic,html body.chatcheio #dianaConteudo .crmenvia [data-crm="chatenviar"]{width:40px!important;height:40px!important}
+ html body.chatcheio #dianaConteudo .wstatus{margin:1px 10px calc(env(safe-area-inset-bottom,0px) + 4px)!important;border-radius:14px!important}
+ html body.chatcheio #dianaConteudo .wstatus span{padding:5px 4px!important;font-size:.68rem!important}
+ html body.chatcheio #dianaConteudo .crmchat.full.wa{padding:2px 10px 6px!important}
+}
