@@ -3,7 +3,7 @@
 S.midLib=null;S.midFiltro="todos";
 const MID_IC={video:"📹",foto:"📸",audio:"🎤"};
 async function midCarrega(){try{const j=await fetch("/api/ads?op=midia_lib",{credentials:"same-origin"}).then(r=>r.json());S.midLib=j.itens||[]}catch(_){S.midLib=S.midLib||[]}}
-function midCard(x){const prev=x.tipo==="foto"?`<img src="${esc(x.url)}" loading="lazy" alt="">`:x.tipo==="video"?`<video src="${esc(x.url)}#t=0.5" preload="metadata" muted playsinline></video>`:`<div class="midaud">🎤</div>`;
+function midCard(x){const prev=x.tipo==="foto"?`<img src="${esc(x.url)}" loading="lazy" alt="">`:x.tipo==="video"?(/blob.vercel-storage/.test(x.url)?`<div class="midparado">⚠️<small>vídeo parado<br>suba de novo</small></div>`:`<video src="${esc(x.url)}#t=0.5" preload="metadata" muted playsinline></video>`):`<div class="midaud">🎤</div>`;
   return`<div class="midcard"><div class="midprev" data-midver="${esc(x.id)}">${prev}<span class="midtag">${MID_IC[x.tipo]||"📎"}</span></div><div class="midnome" title="${esc(x.nome)}">${esc(x.nome)}</div>
   <div class="midbts"><button type="button" class="pri sm" data-midenv="${esc(x.id)}">Enviar</button>${mpEhVendApp()?"":`<button type="button" class="ghost sm" data-midtira="${esc(x.id)}" aria-label="Tirar">✕</button>`}</div></div>`}
 function midPainel(){const L=(S.midLib||[]).filter(x=>S.midFiltro==="todos"||x.tipo===S.midFiltro);
@@ -22,6 +22,14 @@ async function midSobe(files){if(!files||!files.length)return;for(const f of fil
     const r=await fetch("/api/midia?op=libsobe&tipo="+tipo+"&mime="+encodeURIComponent(bl.type||f.type||"")+"&nome="+encodeURIComponent(nome)+"&por="+encodeURIComponent(S.nome||"Paulo"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:bl});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);(S.midLib=S.midLib||[]).unshift(j);midRepinta();toast("✅ "+j.nome+" na biblioteca")}
    catch(e){toast("Não subiu "+f.name+": "+String(e.message||e))}continue}
+  // 04/12/2026: vídeo também vai para o banco da loja, em pedaços de 4 MB (o Blob da Vercel está suspenso e os vídeos antigos dão erro 403)
+  try{const T=4*1024*1024,n=Math.ceil(f.size/T),up=Date.now().toString(36)+Math.random().toString(36).slice(2,10);if(!n)throw new Error("vídeo vazio");if(f.size>300*1024*1024)throw new Error("vídeo grande demais (máx. 300 MB)");
+    for(let i=0;i<n;i++){let ok=false,err="";for(let t=0;t<3&&!ok;t++){try{const r=await fetch("/api/midia?op=parte&up="+up+"&i="+i,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:f.slice(i*T,(i+1)*T)});if(r.ok)ok=true;else{const j=await r.json().catch(()=>({}));err=(j.error&&j.error.message)||"HTTP "+r.status;if(r.status===413||r.status===400)break}}catch(x){err=x.message}}
+      if(!ok)throw new Error(err||"falhou o envio");const pr=document.getElementById("mgProg");if(pr)pr.textContent=f.name+": "+Math.round((i+1)/n*100)+"%";if(n>1)toast("Subindo "+f.name+" "+Math.round((i+1)/n*100)+"%")}
+    toast("Preparando o vídeo…");
+    const r=await fetch("/api/midia?op=libvideo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({up,partes:n,mime:f.type||"",nome:f.name.replace(/\.[^.]+$/,""),por:S.nome||"Paulo"})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);(S.midLib=S.midLib||[]).unshift(j);midRepinta();if(typeof midGerPinta==="function"&&document.getElementById("mgModal"))midGerPinta();toast("✅ "+j.nome+" na biblioteca")}
+  catch(e){toast("Não subiu "+f.name+": "+String(e.message||e))}continue;
   try{blobCli=blobCli||await import("https://esm.sh/@vercel/blob@2.8.2/client");const ext=(f.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
     const up=await blobCli.upload("midia/"+tipo+"."+ext,f,{access:"public",handleUploadUrl:"/api/midia?op=blob",contentType:f.type||undefined,multipart:f.size>15*1024*1024});
     const r=await fetch("/api/ads?op=midia_lib_add",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:up.url,tipo,mime:f.type,nome:f.name.replace(/\.[^.]+$/,""),por:S.nome||"Paulo"})});

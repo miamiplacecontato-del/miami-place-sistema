@@ -1654,3 +1654,26 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html body.chatcheio #dianaConteudo .sitecrm>#iaSug{transition:max-height .25s cubic-bezier(.25,.8,.25,1)}
 }
 @media (prefers-reduced-motion:reduce){#dianaConteudo .dcrm,.c3tpl,#prModal,#prModal .prbox,.envio{animation:none!important}}
+
+/* ===== COPILOTO DE LADO + FUNDO SEM FAIXA PRETA (04/12) ===== */
+.wpuxa,.wlado,.wladofundo{display:none}
+@media (max-width:760px){
+ body.chatcheio .wpuxa{display:flex;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;width:22px;height:84px;padding:0!important;margin:0!important;border:1px solid rgba(229,185,79,.55)!important;border-right:0!important;border-radius:14px 0 0 14px!important;background:linear-gradient(180deg,rgba(229,185,79,.28),rgba(229,185,79,.12))!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);align-items:center;justify-content:center;box-shadow:-4px 0 18px rgba(0,0,0,.45)!important;min-height:0!important;min-width:0!important}
+ body.chatcheio .wpuxa span{width:4px;height:34px;border-radius:3px;background:#FFD978;opacity:.9}
+ body.chatcheio.teclado .wpuxa{display:none}
+ body.chatcheio .wladofundo{display:block;position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s ease}
+ body.chatcheio.wladoab .wladofundo{opacity:1;pointer-events:auto}
+ body.chatcheio .wlado{display:block;position:fixed;top:0;bottom:0;right:0;width:min(88vw,380px);z-index:9600;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#15110a,#0c0a05);border-left:1px solid rgba(229,185,79,.45);box-shadow:-18px 0 40px rgba(0,0,0,.6);padding:calc(var(--sat,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(105%);transition:transform .32s cubic-bezier(.25,.8,.25,1)}
+ body.chatcheio.wladoab .wlado{transform:none}
+ .wladotop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.wladotop b{color:#FFD978;font-size:1.05rem}.wladotop small{color:rgba(255,255,255,.5);flex:1}
+ .wladotop .wladox{width:34px;height:34px;min-height:0!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(229,185,79,.4)!important;background:rgba(255,255,255,.05)!important;color:#FFD978!important}
+ body.chatcheio .wlado #iaSug{display:block!important;max-height:none!important;overflow:visible!important;padding:0!important;border:0!important;background:none!important;font-size:.92rem!important;line-height:1.35}
+ body.chatcheio .wlado #iaSug>*{display:revert}
+ body.chatcheio .wlado #iaSug [data-iatoggle]{display:none!important}
+ .wlado #iaSug:not(:empty)+.wladovazio{display:none}.wladovazio{color:rgba(255,255,255,.5);font-size:.85rem;padding:12px 2px}
+ /* faixa preta embaixo da caixa de escrever: com o teclado fechado a tela vai até o fim e a caixa ganha o espaço do traço do iPhone */
+ html body.chatcheio:not(.teclado) #main #dianaConteudo{top:0!important;bottom:0!important;height:auto!important;max-height:none!important}
+ html body.chatcheio:not(.teclado) #dianaConteudo .sitecrm>.crmenvia{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.crmenvia{background:#0c0a05!important}
+ html:has(body.chatcheio),body.chatcheio{background:#0c0a05!important}
+}

@@ -104,19 +104,55 @@ async function libSobe(req, res, q) {
   await store().hset("midia:lib", it.id, JSON.stringify(it));
   send(res, 200, it);
 }
+// VÍDEO NA BIBLIOTECA SEM BLOB (04/12/2026): o app sobe o vídeo nos mesmos pedaços de 4 MB (op=parte) e depois pede op=libvideo;
+// o servidor junta, diminui para caber no WhatsApp (≤14 MB, mp4) e guarda em public.midia_lib_arq. Serve em pedaços (Range) para tocar.
+async function libVideo(req, res) {
+  const b = await readBody(req).catch(() => ({}));
+  if (!/^[a-z0-9]{8,40}$/.test(String(b.up || ""))) return send(res, 400, { error: { code: "dados", message: "Faltam dados do vídeo" } });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "libv-")), ent = path.join(dir, "entrada"), sai = path.join(dir, "video.mp4");
+  try {
+    const k = await require("./_mensagens").conecta();
+    try {
+      const R = (await k.query("select i, dados from public.midia_partes where up=$1 order by i", [b.up])).rows;
+      await k.query("delete from public.midia_partes where up=$1 or em < now() - interval '2 hours'", [b.up]).catch(() => {});
+      if (!R.length || (+b.partes && R.length !== +b.partes) || R.some((r, n) => r.i !== n)) throw new Error("o vídeo não chegou inteiro, suba de novo");
+      fs.writeFileSync(ent, Buffer.concat(R.map(r => r.dados)));
+    } finally { await k.end().catch(() => {}); }
+    const tam = fs.statSync(ent).size, jaServe = tam <= LIMITE_WPP && /^video\/mp4$/i.test(String(b.mime || ""));
+    if (!jaServe) await diminui(ent, sai);
+    const buf = fs.readFileSync(jaServe ? ent : sai), arq = crypto.randomBytes(12).toString("hex"), nome = String(b.nome || "Vídeo").slice(0, 80);
+    const k2 = await require("./_mensagens").conecta();
+    try { await libTabela(k2); await k2.query("insert into public.midia_lib_arq (id, mime, nome, dados) values ($1,'video/mp4',$2,$3)", [arq, nome, buf]); } finally { await k2.end().catch(() => {}); }
+    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: "/api/midia?op=libarq&id=" + arq, arq, tipo: "video", mime: "video/mp4", nome, por: String(b.por || "").slice(0, 40), em: new Date().toISOString() };
+    await store().hset("midia:lib", it.id, JSON.stringify(it));
+    return send(res, 200, it);
+  } catch (e) {
+    return send(res, 500, { error: { code: "libvideo", message: "Não consegui guardar o vídeo: " + String(e.message || e).slice(0, 200) } });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
 async function libArq(id) {
   if (!/^[a-f0-9]{24}$/.test(String(id || ""))) return null;
   const k = await require("./_mensagens").conecta();
   try { return (await k.query("select mime, nome, dados from public.midia_lib_arq where id=$1", [id])).rows[0] || null; } finally { await k.end().catch(() => {}); }
 }
+// 04/12: a Vercel só devolve até ~4,5 MB por resposta. Vídeo grande vai em pedaços de no máx. 3 MB (206), lidos do banco só no trecho pedido.
+const SERVE_MAX = 3 * 1024 * 1024;
 async function libServe(req, res, id) {
-  const a = await libArq(id).catch(() => null); if (!a) { res.statusCode = 404; return res.end("não encontrado"); }
-  const buf = a.dados, tot = buf.length, rg = /bytes=(\d*)-(\d*)/.exec(String(req.headers.range || ""));
-  res.setHeader("Content-Type", a.mime); res.setHeader("Accept-Ranges", "bytes"); res.setHeader("Cache-Control", "private, max-age=86400");
-  if (rg) { const ini = rg[1] ? +rg[1] : Math.max(0, tot - +rg[2]), fim = rg[1] && rg[2] ? Math.min(+rg[2], tot - 1) : tot - 1;
-    if (ini >= tot) { res.statusCode = 416; res.setHeader("Content-Range", "bytes */" + tot); return res.end(); }
-    res.statusCode = 206; res.setHeader("Content-Range", "bytes " + ini + "-" + fim + "/" + tot); res.setHeader("Content-Length", fim - ini + 1); return res.end(buf.subarray(ini, fim + 1)); }
-  res.statusCode = 200; res.setHeader("Content-Length", tot); return res.end(buf);
+  if (!/^[a-f0-9]{24}$/.test(String(id || ""))) { res.statusCode = 404; return res.end("não encontrado"); }
+  const k = await require("./_mensagens").conecta();
+  try {
+    const m = (await k.query("select mime, octet_length(dados)::bigint tot from public.midia_lib_arq where id=$1", [id])).rows[0];
+    if (!m) { res.statusCode = 404; return res.end("não encontrado"); }
+    const tot = +m.tot, rg = /bytes=(\d*)-(\d*)/.exec(String(req.headers.range || ""));
+    res.setHeader("Content-Type", m.mime); res.setHeader("Accept-Ranges", "bytes"); res.setHeader("Cache-Control", "private, max-age=86400");
+    let ini = 0, fim = tot - 1, parcial = false;
+    if (rg) { ini = rg[1] ? +rg[1] : Math.max(0, tot - +rg[2]); fim = rg[1] && rg[2] ? Math.min(+rg[2], tot - 1) : tot - 1; parcial = true;
+      if (ini >= tot) { res.statusCode = 416; res.setHeader("Content-Range", "bytes */" + tot); return res.end(); } }
+    if (fim - ini + 1 > SERVE_MAX) { fim = ini + SERVE_MAX - 1; parcial = true; }
+    const buf = (await k.query("select substring(dados from $2 for $3) d from public.midia_lib_arq where id=$1", [id, ini + 1, fim - ini + 1])).rows[0].d;
+    if (parcial) { res.statusCode = 206; res.setHeader("Content-Range", "bytes " + ini + "-" + fim + "/" + tot); } else res.statusCode = 200;
+    res.setHeader("Content-Length", buf.length); return res.end(buf);
+  } finally { await k.end().catch(() => {}); }
 }
 async function diminui(ent, sai) {
   let dur = 60;
@@ -175,6 +211,7 @@ module.exports = async (req, res) => {
   if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "parte") { if (!(await requireAuth(req, res))) return; try { return await parte(req, res, new URL(req.url, "http://x").searchParams); } catch (e) { return send(res, 500, { error: { code: "parte", message: String(e.message || e).slice(0, 200) } }); } }
   { const q0 = new URL(req.url, "http://x").searchParams;
     if (req.method === "POST" && q0.get("op") === "libsobe") { if (!(await requireAuth(req, res))) return; try { return await libSobe(req, res, q0); } catch (e) { return send(res, 500, { error: { code: "libsobe", message: String(e.message || e).slice(0, 200) } }); } }
+    if (req.method === "POST" && q0.get("op") === "libvideo") { if (!(await requireAuth(req, res))) return; return libVideo(req, res); }
     if (req.method === "GET" && q0.get("op") === "libarq") { if (!(await requireAuth(req, res))) return; return libServe(req, res, q0.get("id")); } }
   const db = store();
   if (!db) return send(res, 500, { error: { code: "no_db", message: "Banco não configurado" } });

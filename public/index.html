@@ -1672,6 +1672,29 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 }
 @media (prefers-reduced-motion:reduce){#dianaConteudo .dcrm,.c3tpl,#prModal,#prModal .prbox,.envio{animation:none!important}}
 
+/* ===== COPILOTO DE LADO + FUNDO SEM FAIXA PRETA (04/12) ===== */
+.wpuxa,.wlado,.wladofundo{display:none}
+@media (max-width:760px){
+ body.chatcheio .wpuxa{display:flex;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;width:22px;height:84px;padding:0!important;margin:0!important;border:1px solid rgba(229,185,79,.55)!important;border-right:0!important;border-radius:14px 0 0 14px!important;background:linear-gradient(180deg,rgba(229,185,79,.28),rgba(229,185,79,.12))!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);align-items:center;justify-content:center;box-shadow:-4px 0 18px rgba(0,0,0,.45)!important;min-height:0!important;min-width:0!important}
+ body.chatcheio .wpuxa span{width:4px;height:34px;border-radius:3px;background:#FFD978;opacity:.9}
+ body.chatcheio.teclado .wpuxa{display:none}
+ body.chatcheio .wladofundo{display:block;position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s ease}
+ body.chatcheio.wladoab .wladofundo{opacity:1;pointer-events:auto}
+ body.chatcheio .wlado{display:block;position:fixed;top:0;bottom:0;right:0;width:min(88vw,380px);z-index:9600;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#15110a,#0c0a05);border-left:1px solid rgba(229,185,79,.45);box-shadow:-18px 0 40px rgba(0,0,0,.6);padding:calc(var(--sat,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(105%);transition:transform .32s cubic-bezier(.25,.8,.25,1)}
+ body.chatcheio.wladoab .wlado{transform:none}
+ .wladotop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.wladotop b{color:#FFD978;font-size:1.05rem}.wladotop small{color:rgba(255,255,255,.5);flex:1}
+ .wladotop .wladox{width:34px;height:34px;min-height:0!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(229,185,79,.4)!important;background:rgba(255,255,255,.05)!important;color:#FFD978!important}
+ body.chatcheio .wlado #iaSug{display:block!important;max-height:none!important;overflow:visible!important;padding:0!important;border:0!important;background:none!important;font-size:.92rem!important;line-height:1.35}
+ body.chatcheio .wlado #iaSug>*{display:revert}
+ body.chatcheio .wlado #iaSug [data-iatoggle]{display:none!important}
+ .wlado #iaSug:not(:empty)+.wladovazio{display:none}.wladovazio{color:rgba(255,255,255,.5);font-size:.85rem;padding:12px 2px}
+ /* faixa preta embaixo da caixa de escrever: com o teclado fechado a tela vai até o fim e a caixa ganha o espaço do traço do iPhone */
+ html body.chatcheio:not(.teclado) #main #dianaConteudo{top:0!important;bottom:0!important;height:auto!important;max-height:none!important}
+ html body.chatcheio:not(.teclado) #dianaConteudo .sitecrm>.crmenvia{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.crmenvia{background:#0c0a05!important}
+ html:has(body.chatcheio),body.chatcheio{background:#0c0a05!important}
+}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -8823,8 +8846,8 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
 function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").replace('<div class="c3barra">','<div class="c3barra"><button type="button" class="ghost sm" data-crm="chatficha">👤 Ficha do Lead</button><button type="button" class="ghost sm" data-precos>📦 Estoque</button>')}
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
   return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button><button type="button" class="ghost sm wmenu" data-crm="chatficha" aria-label="Contato">⋮</button></div>
-  ${S._c3?c3Etapas(C):(window.innerWidth<=760?c3Etapas(C)+iaSugHTML(C):"")}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${S._c3?c3Barra(C):(window.innerWidth<=760?c3Mini(C):iaSugHTML(C))}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+  ${S._c3?c3Etapas(C):(window.innerWidth<=760?c3Etapas(C):"")}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
+  ${S._c3?c3Barra(C):(window.innerWidth<=760?c3Mini(C)+wLadoHTML(C):iaSugHTML(C))}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":S.crmConvF==="pos"?"pos":"all")+"|"+S.crmConvQ.trim();
@@ -9565,7 +9588,7 @@ setTimeout(()=>{try{abaMarca()}catch(_){}},1500);
 S.midLib=null;S.midFiltro="todos";
 const MID_IC={video:"📹",foto:"📸",audio:"🎤"};
 async function midCarrega(){try{const j=await fetch("/api/ads?op=midia_lib",{credentials:"same-origin"}).then(r=>r.json());S.midLib=j.itens||[]}catch(_){S.midLib=S.midLib||[]}}
-function midCard(x){const prev=x.tipo==="foto"?`<img src="${esc(x.url)}" loading="lazy" alt="">`:x.tipo==="video"?`<video src="${esc(x.url)}#t=0.5" preload="metadata" muted playsinline></video>`:`<div class="midaud">🎤</div>`;
+function midCard(x){const prev=x.tipo==="foto"?`<img src="${esc(x.url)}" loading="lazy" alt="">`:x.tipo==="video"?(/blob.vercel-storage/.test(x.url)?`<div class="midparado">⚠️<small>vídeo parado<br>suba de novo</small></div>`:`<video src="${esc(x.url)}#t=0.5" preload="metadata" muted playsinline></video>`):`<div class="midaud">🎤</div>`;
   return`<div class="midcard"><div class="midprev" data-midver="${esc(x.id)}">${prev}<span class="midtag">${MID_IC[x.tipo]||"📎"}</span></div><div class="midnome" title="${esc(x.nome)}">${esc(x.nome)}</div>
   <div class="midbts"><button type="button" class="pri sm" data-midenv="${esc(x.id)}">Enviar</button>${mpEhVendApp()?"":`<button type="button" class="ghost sm" data-midtira="${esc(x.id)}" aria-label="Tirar">✕</button>`}</div></div>`}
 function midPainel(){const L=(S.midLib||[]).filter(x=>S.midFiltro==="todos"||x.tipo===S.midFiltro);
@@ -9584,6 +9607,14 @@ async function midSobe(files){if(!files||!files.length)return;for(const f of fil
     const r=await fetch("/api/midia?op=libsobe&tipo="+tipo+"&mime="+encodeURIComponent(bl.type||f.type||"")+"&nome="+encodeURIComponent(nome)+"&por="+encodeURIComponent(S.nome||"Paulo"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:bl});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);(S.midLib=S.midLib||[]).unshift(j);midRepinta();toast("✅ "+j.nome+" na biblioteca")}
    catch(e){toast("Não subiu "+f.name+": "+String(e.message||e))}continue}
+  // 04/12/2026: vídeo também vai para o banco da loja, em pedaços de 4 MB (o Blob da Vercel está suspenso e os vídeos antigos dão erro 403)
+  try{const T=4*1024*1024,n=Math.ceil(f.size/T),up=Date.now().toString(36)+Math.random().toString(36).slice(2,10);if(!n)throw new Error("vídeo vazio");if(f.size>300*1024*1024)throw new Error("vídeo grande demais (máx. 300 MB)");
+    for(let i=0;i<n;i++){let ok=false,err="";for(let t=0;t<3&&!ok;t++){try{const r=await fetch("/api/midia?op=parte&up="+up+"&i="+i,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:f.slice(i*T,(i+1)*T)});if(r.ok)ok=true;else{const j=await r.json().catch(()=>({}));err=(j.error&&j.error.message)||"HTTP "+r.status;if(r.status===413||r.status===400)break}}catch(x){err=x.message}}
+      if(!ok)throw new Error(err||"falhou o envio");const pr=document.getElementById("mgProg");if(pr)pr.textContent=f.name+": "+Math.round((i+1)/n*100)+"%";if(n>1)toast("Subindo "+f.name+" "+Math.round((i+1)/n*100)+"%")}
+    toast("Preparando o vídeo…");
+    const r=await fetch("/api/midia?op=libvideo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({up,partes:n,mime:f.type||"",nome:f.name.replace(/\.[^.]+$/,""),por:S.nome||"Paulo"})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);(S.midLib=S.midLib||[]).unshift(j);midRepinta();if(typeof midGerPinta==="function"&&document.getElementById("mgModal"))midGerPinta();toast("✅ "+j.nome+" na biblioteca")}
+  catch(e){toast("Não subiu "+f.name+": "+String(e.message||e))}continue;
   try{blobCli=blobCli||await import("https://esm.sh/@vercel/blob@2.8.2/client");const ext=(f.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
     const up=await blobCli.upload("midia/"+tipo+"."+ext,f,{access:"public",handleUploadUrl:"/api/midia?op=blob",contentType:f.type||undefined,multipart:f.size>15*1024*1024});
     const r=await fetch("/api/ads?op=midia_lib_add",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:up.url,tipo,mime:f.type,nome:f.name.replace(/\.[^.]+$/,""),por:S.nome||"Paulo"})});
@@ -9861,7 +9892,7 @@ function midGerHTML(){const L=(S.midLib||[]).filter(x=>S.midFiltro==="todos"||x.
   <div class="mgsub">Vídeos, fotos e áudios prontos para mandar ao cliente em 1 toque (botão <b>🎬 Mídia</b> na conversa). Ideias: aparelho na mão, unboxing, fotos reais do estoque, áudio explicando garantia e troca.</div>
   <label class="mgdrop" id="mgDrop"><input type="file" id="midArq" accept="video/*,image/*,audio/*" multiple hidden><span class="mgic">⬆️</span><b>Arraste os arquivos aqui</b><small>ou clique para escolher · vídeo, foto ou áudio · vários de uma vez</small><span id="mgProg" class="mgprog"></span></label>
   <div class="mgfil">${[["todos","Todos"],["video","📹 Vídeos"],["foto","📸 Fotos"],["audio","🎤 Áudios"]].map(([k,t])=>`<button type="button" class="${S.midFiltro===k?"on":""}" data-midfil="${k}">${t} <small>${n(k)}</small></button>`).join("")}</div>
-  ${S.midLib===null?'<div class="mgvazio">Carregando…</div>':L.length?`<div class="mggrade">${L.map(x=>`<div class="mgcard"><div class="midprev" data-midver="${esc(x.id)}">${x.tipo==="foto"?`<img src="${esc(x.url)}" loading="lazy" alt="">`:x.tipo==="video"?`<video src="${esc(x.url)}#t=0.5" preload="metadata" muted playsinline></video>`:'<div class="midaud">🎤</div>'}<span class="midtag">${MID_IC[x.tipo]||"📎"}</span></div>
+  ${S.midLib===null?'<div class="mgvazio">Carregando…</div>':L.length?`<div class="mggrade">${L.map(x=>`<div class="mgcard"><div class="midprev" data-midver="${esc(x.id)}">${x.tipo==="foto"?`<img src="${esc(x.url)}" loading="lazy" alt="">`:x.tipo==="video"?(/blob.vercel-storage/.test(x.url)?`<div class="midparado">⚠️<small>vídeo parado<br>suba de novo</small></div>`:`<video src="${esc(x.url)}#t=0.5" preload="metadata" muted playsinline></video>`):'<div class="midaud">🎤</div>'}<span class="midtag">${MID_IC[x.tipo]||"📎"}</span></div>
     <input class="mgnome" data-mgnome="${esc(x.id)}" value="${esc(x.nome)}" ${pode?"":"disabled"} title="Toque para renomear">
     <div class="mgrod"><small>${esc(x.por||"")}${x.em?" · "+new Date(x.em).toLocaleDateString("pt-BR"):""}</small>${pode?`<button type="button" data-midtira="${esc(x.id)}" title="Tirar da biblioteca">✕</button>`:""}</div></div>`).join("")}</div>`:'<div class="mgvazio">Nada aqui ainda. Arraste o primeiro vídeo ali em cima 👆</div>'}</div>`}
 function midGerAbre(){let o=document.getElementById("mgModal");if(!o){o=document.createElement("div");o.id="mgModal";document.body.appendChild(o)}
@@ -10016,6 +10047,31 @@ document.addEventListener("click",async e=>{
     mo.observe(r,{childList:true,subtree:true});olha()}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",liga);else liga();
 })();
+
+// 04/12/2026 — COPILOTO DE LADO no celular (pedido do Paulo): embaixo do nome fica só o progresso do lead;
+// o Copiloto e as informações da conversa ficam num painel que sai da DIREITA: puxa a barrinha da lateral (ou toca nela).
+// "Usar" coloca a resposta no campo e já abre o teclado; "Enviar" manda e fecha o painel.
+function wLadoHTML(C){if(!C||/^g:/.test(String(C.id)))return"";S.iaAberto=true;if(S._wLadoC!==C.id){S._wLadoC=C.id;document.body.classList.remove("wladoab")}
+  return`<button type="button" class="wpuxa" data-wlado aria-label="Abrir o Copiloto"><span></span></button>
+  <div class="wladofundo" data-wladofecha></div>
+  <aside class="wlado" id="wLado" aria-label="Copiloto"><div class="wladotop"><b>🤖 Copiloto</b><small>sobre esta conversa</small><button type="button" class="wladox" data-wladofecha aria-label="Fechar">✕</button></div>
+  ${iaSugHTML(C)||'<div id="iaSug"></div>'}<div class="wladovazio">A IA ainda está lendo a conversa…</div></aside>`}
+function wLado(abre){document.body.classList.toggle("wladoab",abre);if(abre&&typeof tique==="function")tique()}
+document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest)return;
+  if(t.closest("[data-wlado]")){e.preventDefault();wLado(!document.body.classList.contains("wladoab"));return}
+  if(t.closest("[data-wladofecha]")){e.preventDefault();wLado(false);return}
+  if(t.closest("#wLado [data-iausa]")){setTimeout(()=>{wLado(false);const ta=document.getElementById("chatMsg");if(ta){ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length)}catch(_){}}},60);return}
+  if(t.closest("#wLado [data-iaenvia]"))setTimeout(()=>wLado(false),60)});
+// gesto: puxar da borda direita da conversa para a esquerda abre; puxar o painel para a direita fecha
+(function(){let x0=null,y0=0,modo="";
+  addEventListener("touchstart",e=>{if(!document.body.classList.contains("chatcheio")||!document.getElementById("wLado"))return;const p=e.touches[0];
+    const ab=document.body.classList.contains("wladoab");if(ab&&e.target.closest&&e.target.closest("#wLado,.wladofundo")){x0=p.clientX;y0=p.clientY;modo="fecha"}
+    else if(!ab&&(p.clientX>innerWidth-28||(e.target.closest&&e.target.closest(".wpuxa")))){x0=p.clientX;y0=p.clientY;modo="abre"}else x0=null},{passive:true});
+  addEventListener("touchend",e=>{if(x0===null)return;const p=e.changedTouches[0],dx=p.clientX-x0,dy=Math.abs(p.clientY-y0);x0=null;if(dy>Math.abs(dx))return;
+    if(modo==="abre"&&dx<-40)wLado(true);else if(modo==="fecha"&&dx>60)wLado(false)},{passive:true});
+})();
+// sair da conversa fecha o painel
+addEventListener("hashchange",()=>wLado(false));
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};
