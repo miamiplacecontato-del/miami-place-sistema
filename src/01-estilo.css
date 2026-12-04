@@ -1621,3 +1621,10 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  /* campo de escrever: uma linha, mas cresce até 120 px quando entra texto longo (template, Pix, pré-cadastro) */
  html body.chatcheio #dianaConteudo .crmenvia textarea{height:auto!important;min-height:42px!important;max-height:120px!important;overflow-y:auto!important}
 }
+@media (max-width:760px){
+ /* passos e Copiloto no TOPO da conversa (embaixo do nome), a data fixa não cobre mais o cabeçalho */
+ html body.chatcheio #dianaConteudo .sitecrm>.c3etapas{border-top:0;border-bottom:1px solid rgba(229,185,79,.25);background:rgba(16,13,6,.9)}
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug{border-bottom:1px solid rgba(229,185,79,.2)}
+ html body.chatcheio #dianaConteudo .diasep{top:2px!important;z-index:1!important}
+ html body.chatcheio #dianaConteudo .sitecrm>.chattopo{position:relative;z-index:5!important;background:#0c0a05!important}
+}
