@@ -285,11 +285,13 @@ addEventListener("hashchange",route);
 // zoom de dois dedos bloqueado também no iPhone (o Safari ignora o user-scalable sozinho)
 ["gesturestart","gesturechange"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 // puxar para atualizar: no topo da tela, arrastar para baixo e soltar
-(function(){let y0=null,dy=0,el=null;const pode=()=>window.scrollY<=0&&!S.crmChat&&!document.querySelector(".vdmodal,.sheet:not([hidden])");
-  addEventListener("touchstart",e=>{if(e.touches.length!==1||!pode()||(e.target.closest&&e.target.closest(".calcres"))){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
-  addEventListener("touchmove",e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy<=0||window.scrollY>0){if(el)el.style.opacity=0;return}
+// (04/12) no CRM quem rola é a lista (#dianaConteudo), não a página: só vale se a parte que rola também estiver no topo
+(function(){let y0=null,dy=0,el=null,alvo=null;const pode=()=>window.scrollY<=0&&!S.crmChat&&!document.querySelector(".vdmodal,.sheet:not([hidden])");
+  const noTopo=t=>{for(let e=t;e&&e!==document.body&&e.nodeType===1;e=e.parentElement)if(e.scrollTop>0)return false;return true};
+  addEventListener("touchstart",e=>{if(e.touches.length!==1||!pode()||!noTopo(e.target)||(e.target.closest&&e.target.closest(".calcres"))){y0=null;return}alvo=e.target;y0=e.touches[0].clientY;dy=0},{passive:true});
+  addEventListener("touchmove",e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy<=0||window.scrollY>0||!noTopo(alvo)){if(el)el.style.opacity=0;return}
     if(!el){el=document.createElement("div");el.id="ptr";document.body.appendChild(el)}const p=Math.min(1,dy/90);el.style.opacity=p;el.style.transform="translate(-50%,"+Math.min(70,dy*.5)+"px) rotate("+Math.round(p*270)+"deg)";el.textContent=p>=1?"↻":"↓"},{passive:true});
-  addEventListener("touchend",()=>{if(y0===null)return;const ok=dy>=90&&window.scrollY<=0;y0=null;if(el){el.style.opacity=0}if(ok)atualizaTela()},{passive:true})})();
+  addEventListener("touchend",()=>{if(y0===null)return;const ok=dy>=90&&window.scrollY<=0&&noTopo(alvo);y0=null;alvo=null;if(el){el.style.opacity=0}if(ok)atualizaTela()},{passive:true})})();
 function atualizaTela(){tique();toast("Atualizando…");try{refreshAll()}catch(_){}
   if(S.tab==="ads"){S.ads={};S.trafDia={};S.adsSug=null;S.adsIa=null;S.capi=null;loadAds(true);if(S.adsCamp)loadAdsDet(true)}
   if(S.tab==="crm"){try{crmAoVivo(true)}catch(_){}S.qd.dados={};S.qd.funis=null}

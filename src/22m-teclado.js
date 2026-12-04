@@ -53,3 +53,22 @@ function wkbTecla(k){const ta=wkbTa();
   setInterval(prepara,400);
   addEventListener("touchstart",e=>{if(WKB.ab&&e.target.closest&&e.target.closest("#chatBox,.chattopo,.c3etapas"))wkbFecha()},{passive:true});
   addEventListener("hashchange",wkbFecha)})();
+// (04/12) cursor piscando "|" na caixa, igual ao WhatsApp: com o teclado da DIANA a caixa fica sem o cursor do iPhone,
+// então desenhamos um no fim do texto (é sempre lá que o teclado escreve). Cor = cor dos botões escolhida em ⚙ Aparência.
+(function(){const st=document.createElement("style");st.textContent="#wkcaret{position:fixed;z-index:9999;width:2px;border-radius:1px;background:var(--crmac,#E5B94F);pointer-events:none;display:none;animation:wkpisca 1.05s steps(1) infinite}@keyframes wkpisca{0%,55%{opacity:1}56%,100%{opacity:0}}";document.head.appendChild(st)})();
+let wkbUltTxt=null;
+function wkbCaret(){let c=document.getElementById("wkcaret");const ta=wkbTa();
+  if(!WKB.ab||!ta||!document.body.classList.contains("chatcheio")||!ta.offsetWidth){if(c)c.style.display="none";wkbUltTxt=null;return}
+  if(!c){c=document.createElement("i");c.id="wkcaret";document.body.appendChild(c)}
+  const cs=getComputedStyle(ta),m=document.createElement("div"),s=document.createElement("span");
+  ["fontFamily","fontSize","fontWeight","fontStyle","letterSpacing","lineHeight","textTransform","wordSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","boxSizing","textIndent"].forEach(p=>{m.style[p]=cs[p]});
+  m.style.cssText+=";position:absolute;visibility:hidden;left:0;top:0;border-style:solid;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;width:"+ta.offsetWidth+"px";
+  m.textContent=ta.value;s.textContent="​";m.appendChild(s);document.body.appendChild(m);
+  const r=ta.getBoundingClientRect(),fs=parseFloat(cs.fontSize)||16,lh=parseFloat(cs.lineHeight)||fs*1.3,h=Math.round(Math.min(lh,fs*1.35));
+  let x=r.left+s.offsetLeft-ta.scrollLeft,y=r.top+s.offsetTop-ta.scrollTop+(lh-h)/2;m.remove();
+  x=Math.min(Math.max(x,r.left+2),r.right-4);y=Math.min(Math.max(y,r.top+2),r.bottom-h-2);
+  c.style.left=x+"px";c.style.top=y+"px";c.style.height=h+"px";c.style.display="block";
+  if(wkbUltTxt!==ta.value){wkbUltTxt=ta.value;c.style.animation="none";void c.offsetWidth;c.style.animation=""}} // digitou: fica aceso, depois volta a piscar
+{const _p=wkbPinta;wkbPinta=function(){_p();requestAnimationFrame(wkbCaret)}}
+{const _f=wkbFecha;wkbFecha=function(){_f();wkbCaret()}}
+setInterval(()=>{if(WKB.ab||document.getElementById("wkcaret"))wkbCaret()},300);

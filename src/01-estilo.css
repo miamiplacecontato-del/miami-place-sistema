@@ -1757,3 +1757,6 @@ html.dsplash #splash .splsub{color:#FFD978!important}
  html body #wkb .wkfaixa .wkfecha{background:none!important;border:0!important;box-shadow:none!important}
  html body #wkb button:active{transform:none!important}
 }
+/* (04/12) CRM no celular: a lista rola sozinha, sem "escapar" para a página (o elástico do iPhone prendia o dedo e travava a tela) */
+html.mpcrm,html.mpcrm body{overscroll-behavior:none}
+html.mpcrm body:not(.chatcheio) #dianaConteudo{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
