@@ -1724,3 +1724,5 @@ html.dsplash #splash .splsub{color:#FFD978!important}
  html.mpcrm .wchips button.on,html.mpcrm .wchips button[aria-pressed="true"]{background:rgba(229,185,79,.18)!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;border-color:rgba(229,185,79,.6)!important}
  html.mpcrm .convbusca{background:rgba(255,255,255,.06)!important}
 }
+.convmais{display:flex;justify-content:center;padding:14px 0 18px;min-height:20px}
+.convmais .spin{border-color:rgba(229,185,79,.25);border-top-color:#FFD978;width:16px;height:16px}
