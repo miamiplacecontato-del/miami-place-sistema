@@ -1509,9 +1509,7 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  /* o botão do microfone/enviar é redondo e dourado (o verde do WhatsApp vira o dourado da DIANA) */
  body.chatcheio .crmenvia #chatMic,body.chatcheio .crmenvia [data-crm="chatenviar"]{width:44px!important;height:44px!important;border-radius:50%!important;background:linear-gradient(180deg,#F2CB6B,#D8A93A)!important;color:#1d1a26!important;border:0!important}
  body.chatcheio .crmenvia #chatMic svg{stroke:#1d1a26}
- /* atalhos (Mídia, Template, calculadora) só aparecem ao tocar no "+" */
- body.chatcheio .sitecrm>.c3barra{display:none!important}
- body.chatcheio .sitecrm.wm>.c3barra{display:flex!important}
+ /* atalhos (Mídia, Template, calculadora): fileira de chips sempre visível sem teclado; o "+" abre a Mídia */
  /* balões: enviado em roxo DIANA, recebido cinza-escuro; cabeçalho com botão redondo */
  body.chatcheio .msg.env,body.chatcheio .msg.enviando.env{background:#4b3a9e!important}
  body.chatcheio .sitecrm>.chattopo{background:#0c0e1d!important;border:0!important}
@@ -1531,7 +1529,7 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 }
 
 /* ===== CONVERSA PRETO + DOURADO DA DIANA (print de referência do Paulo, 03/12) — layout do WhatsApp ===== */
-.wmenu,.wstatus{display:none}
+.wmenu{display:none}
 @media (max-width:760px){
  body.chatcheio,html:has(body.chatcheio){background:#050505!important}
  body.chatcheio .dshell,body.chatcheio #dianaConteudo{background:radial-gradient(120% 40% at 0% 100%,rgba(229,185,79,.16),transparent 60%),radial-gradient(90% 35% at 100% 0%,rgba(229,185,79,.12),transparent 60%),#050505!important}
@@ -1554,11 +1552,6 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  body.chatcheio .crmenvia textarea{background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.12)!important;color:#fff!important}
  body.chatcheio .crmenvia .wmais{border:1px solid rgba(229,185,79,.5)!important;border-radius:50%!important;color:#E5B94F!important;width:40px!important;height:40px!important;font-size:1.5rem!important}
  body.chatcheio .crmenvia #chatCam{border:1px solid rgba(255,255,255,.15)!important;background:rgba(255,255,255,.05)!important;width:40px!important;height:40px!important}
- /* rodapé: situação do lead */
- body.chatcheio .wstatus{display:flex!important;flex:none;gap:0;margin:2px 10px calc(env(safe-area-inset-bottom,0px) + 8px);border:1px solid rgba(229,185,79,.3);border-radius:18px;background:rgba(255,255,255,.04);overflow:hidden}
- body.chatcheio .wstatus span{flex:1 1 auto;text-align:center;font-size:.7rem;color:#E4E4E7;padding:9px 4px;white-space:nowrap;border-left:1px solid rgba(255,255,255,.1)}
- body.chatcheio .wstatus span:first-child{border-left:0;color:#FF7A59;font-weight:700}
- body.chatcheio.teclado .wstatus{display:none!important}
  body.chatcheio .sitecrm>.crmenvia{padding-bottom:4px!important}
 }
 @media (max-width:760px){
@@ -1584,10 +1577,8 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html body.chatcheio #dianaConteudo .sitecrm>.c3barra{padding:3px 10px!important;gap:6px!important;min-height:0!important}
  html body.chatcheio #dianaConteudo .sitecrm>.c3barra button{min-height:30px!important;height:30px!important;font-size:.74rem!important;padding:0 10px!important}
  html body.chatcheio #dianaConteudo .sitecrm>.crmenvia{margin:0!important;padding:3px 8px 2px!important;gap:6px!important;align-items:center!important}
- html body.chatcheio #dianaConteudo .crmenvia textarea{height:42px!important;min-height:42px!important;max-height:42px!important;padding:10px 14px!important;line-height:1.2!important;overflow:hidden!important;font-size:1rem!important}
+ html body.chatcheio #dianaConteudo .crmenvia textarea{height:auto!important;min-height:42px!important;max-height:120px!important;padding:10px 14px!important;line-height:1.2!important;overflow-y:auto!important;font-size:1rem!important}
  html body.chatcheio #dianaConteudo .crmenvia .chatico,html body.chatcheio #dianaConteudo .crmenvia .wmais,html body.chatcheio #dianaConteudo .crmenvia #chatMic,html body.chatcheio #dianaConteudo .crmenvia [data-crm="chatenviar"]{width:40px!important;height:40px!important}
- html body.chatcheio #dianaConteudo .wstatus{margin:1px 10px calc(env(safe-area-inset-bottom,0px) + 4px)!important;border-radius:14px!important}
- html body.chatcheio #dianaConteudo .wstatus span{padding:5px 4px!important;font-size:.68rem!important}
  html body.chatcheio #dianaConteudo .crmchat.full.wa{padding:2px 10px 6px!important}
 }
 

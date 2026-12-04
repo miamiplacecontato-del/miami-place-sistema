@@ -70,7 +70,7 @@ async function iaTexto(R) {
   if (!GK.tem()) return null;
   const resumo = { periodo: R.rotulo, comparado_com: R.rotuloAnt, numeros: R.linhas.map(l => ({ nome: l.nome, agora: l.atual, mes_passado: l.anterior, variacao_pct: l.pct })),
     melhores_posts: R.top.map(p => ({ tipo: p.tipoNome, data: p.data, alcance: p.reach, interacoes: p.inter, legenda: p.legenda.slice(0, 80) })),
-    por_formato_90d: R.formatos.map(f => ({ formato: f.nome, posts: f.n, alcance_medio: f.reach })), melhor_dia: R.melhorDia, melhor_hora: R.melhorHora };
+    por_formato_nos_dois_periodos: R.formatos.map(f => ({ formato: f.nome, posts: f.n, alcance_medio: f.reach })), melhor_dia: R.melhorDia, melhor_hora: R.melhorHora };
   const pedido = `Você é o estrategista de Instagram da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba-SP). O objetivo do Instagram é gerar conversas no WhatsApp e vendas.
 Abaixo, os números REAIS do Instagram @${R.conta.usuario}: período atual × mesmo período do mês passado.
 ${JSON.stringify(resumo)}

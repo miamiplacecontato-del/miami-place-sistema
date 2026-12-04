@@ -26,7 +26,7 @@ async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credential
         r.atualizado=j.atualizado;r.por=j.por;r.semLacrado=j.semLacrado;S.precos=j.tabela;pinta();toast("✅ Tabela salva — a IA já usa os preços novos")}catch(err){toast("Não salvou: "+err.message);t.disabled=false;t.textContent="Salvar tabela"}}})}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-precos]")){e.preventDefault();precosAbre()}});
 // o botão entra ao lado de "⭐ Exemplos da loja"
-{const _ex=exemplosBotao;exemplosBotao=function(){if(S._c3){favGaranta();return""}return _ex()+precosBotao()}}
+{const _ex=exemplosBotao;window.exemplosSo=_ex;/* só o ⭐ (para trocar o #exBt sem duplicar o 💲) */exemplosBotao=function(){if(S._c3){favGaranta();return""}return _ex()+precosBotao()}}
 // tela de 3 colunas: ⭐ e 💲 viram dois ícones pequenos no canto de cima, ao lado de "Conversas" (lista mais limpa)
 {const _c=c3HTML;c3HTML=function(){const h=_c.apply(this,arguments),n=Object.keys(S.danFav||{}).length;
   const ic='<span class="c3mini"><button type="button" data-exemplos title="Exemplos da loja (respostas favoritas)">⭐'+(n?"<sup>"+n+"</sup>":"")+'</button><button type="button" data-precos title="Tabela de preços">💲</button></span>';

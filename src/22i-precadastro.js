@@ -18,7 +18,7 @@ const precadOk=d=>d.cpf&&d.cpf.length===11&&(d.nome||"").trim().split(/\s+/).len
 function precadHTML(C,M){
   if(!C||String(C.id).startsWith("g:")||!M||!M.length)return"";
   const st=S.precad[C.id]||(S.precad[C.id]={});
-  if(st.feito===undefined&&!st._ler){st._ler=true;fetch("/api/dc?op=precad&chat="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&j.feito){Object.assign(st,j);render()}else st.feito=false}).catch(()=>{st.feito=false})}
+  if(st.feito===undefined&&!st._ler){st._ler=true;fetch("/api/dc?op=precad&chat="+encodeURIComponent(C.id),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&j.feito){Object.assign(st,j);/* não redesenha com o vendedor digitando (fechava o teclado): espera ele parar */const pinta=()=>{if(!S.crmChat||S.crmChat.id!==C.id)return;const a=document.activeElement;if(a&&a.id==="chatMsg"&&a.value.trim()){setTimeout(pinta,1500);return}render()};pinta()}else st.feito=false}).catch(()=>{st.feito=false})}
   if(st.feito)return`<div class="precad ok"><span>✓ <b>${esc(st.nome||"")}</b> ${st.existe?"já estava no Miami Phone":"cadastrado no Miami Phone"} (#${esc(st.id)})${st.por?" · "+esc(st.por):""}</span><button type="button" class="sm" data-pcpix>Colar Pix do sinal</button></div>`;
   const d=Object.assign(precadLe(M,C.tel||C.contactId),st.ed||{});if(!precadOk(d)&&!st.ab)return"";
   const f=(k,l,ph)=>`<label class="pcf"><small>${l}</small><input data-pcf="${k}" value="${esc(d[k]||"")}" placeholder="${ph||""}" inputmode="${/cpf|tel|cep|nasc/.test(k)?"numeric":"text"}"></label>`;
