@@ -1608,6 +1608,36 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html body.chatcheio #dianaConteudo .crmchat.full.wa{padding:2px 10px 6px!important}
 }
 
+/* ===== PASSOS DO LEAD embaixo da conversa (igual ao computador) + painéis Mídia/Template como folha de baixo ===== */
+.midx{display:none}
+@media (max-width:760px){
+ .c3etapas{display:flex;align-items:flex-start;gap:2px;padding:5px 8px 4px;border-top:1px solid rgba(229,185,79,.25);background:rgba(255,255,255,.03)}
+ .c3et{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 0;min-width:0;text-align:center}
+ .c3et small{font-size:.58rem;line-height:1.1;color:rgba(255,255,255,.5)}
+ .c3et.on small{color:#FFD978;font-weight:700}
+ .c3lin{flex:0 0 8px;height:2px;background:rgba(255,255,255,.18);margin-top:8px}
+ .c3bol{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.25);display:inline-flex;align-items:center;justify-content:center;font-size:.55rem;color:#fff;flex:none}
+ .c3et.ok .c3bol{background:#D8A93A;border-color:#D8A93A;color:#1d1a26}.c3et.on .c3bol{border-color:#FFD978;color:#FFD978}
+ .c3perd{color:#EF4444;font-weight:700;font-size:.66rem;white-space:nowrap}
+ body.chatcheio .sitecrm>.c3etapas{flex:none}
+ /* painéis que abrem em cima dos atalhos: folha de baixo, em tela, fora da fileira que rola */
+ body.chatcheio .c3tpl{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-width:none!important;max-height:78dvh!important;overflow-y:auto!important;z-index:9000!important;border-radius:20px 20px 0 0!important;background:#100d06!important;border:1px solid rgba(229,185,79,.45)!important;border-bottom:0!important;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 12px)!important;box-shadow:0 -12px 40px rgba(0,0,0,.7)!important}
+ body.chatcheio .midx{display:inline-flex;position:sticky;float:right}
+ body.chatcheio .c3mid .midtopo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+ body.chatcheio .c3mid .midfil{display:flex;gap:6px;overflow-x:auto;width:100%;order:3}
+ body.chatcheio .c3mid .midgrade{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important}
+ body.chatcheio .c3mid .midcard{min-width:0;border:1px solid rgba(229,185,79,.3);border-radius:14px;padding:6px;background:rgba(255,255,255,.04)}
+ body.chatcheio .c3mid .midprev{aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}
+ body.chatcheio .c3mid .midprev img,body.chatcheio .c3mid .midprev video{width:100%;height:100%;object-fit:cover}
+ body.chatcheio .c3mid .midnome{font-size:.72rem;margin:4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body.chatcheio .c3mid .midbts{display:flex;gap:6px}.c3mid .midbts .pri{flex:1}
+}
+@media (max-width:760px){
+ /* Copiloto recolhido: mostra só a primeira linha (antes o conteúdo era centralizado e aparecia o meio, cortado) */
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug:not(.ab){display:block!important;overflow:hidden!important;padding-top:6px!important;line-height:1.2}
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug:not(.ab)>*:not(:first-child){display:none!important}
+}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -8760,7 +8790,7 @@ function wStatus(C){const s=(S.iaSug||{})[C.id],M=((S.dc.chat||{}).msgs||[]),u=M
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
   return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button><button type="button" class="ghost sm wmenu" data-crm="chatficha" aria-label="Contato">⋮</button></div>
   ${S._c3?c3Etapas(C):""}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)+(window.innerWidth<=760?c3Mini(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>${window.innerWidth<=760?wStatus(C):""}`}
+  ${precadHTML(C,M)}${S._c3?c3Barra(C):(window.innerWidth<=760?c3Etapas(C):"")+iaSugHTML(C)+(window.innerWidth<=760?c3Mini(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":S.crmConvF==="pos"?"pos":"all")+"|"+S.crmConvQ.trim();
@@ -9505,7 +9535,7 @@ function midCard(x){const prev=x.tipo==="foto"?`<img src="${esc(x.url)}" loading
   return`<div class="midcard"><div class="midprev" data-midver="${esc(x.id)}">${prev}<span class="midtag">${MID_IC[x.tipo]||"📎"}</span></div><div class="midnome" title="${esc(x.nome)}">${esc(x.nome)}</div>
   <div class="midbts"><button type="button" class="pri sm" data-midenv="${esc(x.id)}">Enviar</button>${mpEhVendApp()?"":`<button type="button" class="ghost sm" data-midtira="${esc(x.id)}" aria-label="Tirar">✕</button>`}</div></div>`}
 function midPainel(){const L=(S.midLib||[]).filter(x=>S.midFiltro==="todos"||x.tipo===S.midFiltro);
-  return`<div class="midtopo"><b>🎬 Mídia pronta</b><span class="midfil">${[["todos","Todos"],["video","📹 Vídeos"],["foto","📸 Fotos"],["audio","🎤 Áudios"]].map(([k,n])=>`<button type="button" class="ghost sm${S.midFiltro===k?" on":""}" data-midfil="${k}">${n}</button>`).join("")}</span>
+  return`<div class="midtopo"><b>🎬 Mídia pronta</b><button type="button" class="ghost sm midx" data-midfecha aria-label="Fechar">✕</button><span class="midfil">${[["todos","Todos"],["video","📹 Vídeos"],["foto","📸 Fotos"],["audio","🎤 Áudios"]].map(([k,n])=>`<button type="button" class="ghost sm${S.midFiltro===k?" on":""}" data-midfil="${k}">${n}</button>`).join("")}</span>
    <label class="ghost sm midadd">+ Adicionar<input type="file" id="midArq" accept="video/*,image/*,audio/*" multiple hidden></label></div>
   ${S.midLib===null?'<div class="small muted" style="padding:10px">Carregando…</div>':L.length?`<div class="midgrade">${L.map(midCard).join("")}</div>`:`<div class="small muted" style="padding:10px">Nada aqui ainda. Toque em <b>+ Adicionar</b> e suba seus vídeos (aparelho na mão, unboxing), fotos reais e áudios de garantia — depois é só tocar em Enviar em qualquer conversa.</div>`}`}
 function midAbre(bt){const ant=document.getElementById("c3Mid");if(ant){ant.remove();return}const t=document.getElementById("c3Tpl");if(t)t.remove();
@@ -9556,6 +9586,8 @@ document.addEventListener("change",e=>{if(e.target&&e.target.id==="midArq"){cons
 .midaud{display:flex;align-items:center;justify-content:center;height:100%;font-size:2rem}.midtag{position:absolute;top:4px;left:4px;font-size:.8rem;background:#000a;border-radius:6px;padding:1px 4px}
 .c3mid button{display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;text-align:center;border:1px solid #2E2E36!important;padding:3px 8px!important;font-size:.7rem!important}.c3mid button.pri{background:#E5B94F!important;color:#111!important;border-color:#E5B94F!important}.c3mid .midfil .on{border-color:#A78BFA!important}
 .midnome{font-size:.72rem;padding:5px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#D4D4D8}.midbts{display:flex;gap:4px;padding:6px}.midbts .pri{flex:1}`;document.head.appendChild(st)})();
+
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-midfecha]")){const q=document.getElementById("c3Mid");if(q)q.remove()}});
 
 // 🧮 CALCULADORA DA DIANA: janelinha flutuante (arrastável), tema da DIANA, para conta rápida durante o atendimento.
 // Aba "Venda": valor do aparelho, entrada, troca e as parcelas com as taxas da loja (as mesmas do Miami Phone).
