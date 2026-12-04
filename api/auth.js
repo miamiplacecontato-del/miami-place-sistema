@@ -40,13 +40,15 @@ async function listaUsuarios(db) {
 }
 // Criação de acesso reutilizável pelo conector do Claude (MCP). Devolve o acesso público + senha + link para mandar.
 const LINK_APP = "https://gerencia-sucesso.vercel.app";
+// 04/12/2026: acesso "SÓ CRM" tem dois links (computador e celular/app) e a mesma senha
+const linksDe = u => u && u.tipo === "crm" ? { link: "https://diana-crm.vercel.app", link_celular: "https://diana-crm.vercel.app", link_computador: "https://diana.miamiplace.com.br" } : { link: LINK_APP };
 async function acessoCriar({ nome, tipo, telas, meta, metaTipo, mensagem } = {}) {
   const db = store(); if (!db) throw new Error("Banco de acessos indisponível.");
   nome = String(nome || "").trim(); if (!nome) throw new Error("Informe o nome da pessoa.");
   const senha = geraSenha(nome);
   const u = { id: id12(), nome, tipo: tipo === "site" ? "site" : tipo === "gerencia" ? "gerencia" : tipo === "midias" ? "midias" : tipo === "crm" ? "crm" : "app", telas: limpaTelas(telas), meta: +meta || 0, metaTipo: metaTipo === "loja" ? "loja" : "individual", mensagem: String(mensagem || "").slice(0, 600), senhaHash: hashSenha(senha), senhaCif: cifra(senha), criado: new Date().toISOString(), ultimo: null, bloqueado: false };
   await db.hset("usuarios", u.id, JSON.stringify(u));
-  return { usuario: publico(u), senha, link: LINK_APP };
+  return { usuario: publico(u), senha, ...linksDe(u) };
 }
 async function acessoLista() { const db = store(); if (!db) return []; return (await listaUsuarios(db)).map(publico); }
 async function gerirAcessos(req, res) {
@@ -91,7 +93,7 @@ async function gerirAcessos(req, res) {
       const raw = await db.hget("usuarios", String(b.id || ""));
       if (!raw) return send(res, 404, { error: { code: "nao_achou", message: "Acesso não encontrado." } });
       const u = JSON.parse(raw);
-      return send(res, 200, { usuario: publico(u), senha: u.senhaCif ? decifra(u.senhaCif) : null, link: LINK_APP });
+      return send(res, 200, { usuario: publico(u), senha: u.senhaCif ? decifra(u.senhaCif) : null, ...linksDe(u) });
     }
     if (op === "remover") { await db.hdel("usuarios", String(b.id || "")); return send(res, 200, { ok: true }); }
     return send(res, 400, { error: { code: "op", message: "Operação desconhecida." } });
