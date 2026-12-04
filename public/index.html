@@ -1393,6 +1393,35 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  body.chatcheio .sitecrm>.c3barra{justify-content:space-between}
  body.chatcheio .sitecrm>.c3barra button{flex:1 1 auto;padding:0 6px!important;font-size:.74rem!important}
 }
+/* usa a altura medida (--appH) no lugar de 100dvh/inset:0, que no app instalado do iPhone começam curtos */
+@media (max-width:760px){
+ .dshell{bottom:auto!important;height:var(--appH,100dvh)!important}
+ body.chatcheio:not(.teclado) #dianaConteudo{bottom:auto!important;height:calc(var(--appH,100dvh) - 44px - env(safe-area-inset-top,0px))!important}
+ html:not(.mpcrm) body.chatcheio:not(.teclado) #dianaConteudo{height:calc(var(--appH,100dvh) - 56px - env(safe-area-inset-top,0px))!important}
+}
+
+/* ===== CONVERSA NO CELULAR, ESTILO WHATSAPP (03/12, pedido do Paulo: "coisa em cima da outra" no iPhone) =====
+   Uma tela só: nome no topo (toque = contato), mensagens, UMA linha de ícones e a caixa de escrever. Sem cabeçalho da DIANA por cima. */
+@media (max-width:760px){
+ body.chatcheio:not(.teclado) #dianaConteudo,html:not(.mpcrm) body.chatcheio:not(.teclado) #dianaConteudo{position:fixed!important;left:0!important;right:0!important;top:0!important;bottom:auto!important;height:var(--appH,100dvh)!important;z-index:60}
+ body.chatcheio .dshell>div>header,body.chatcheio .dshell header,body.chatcheio .apptop{display:none!important}
+ body.chatcheio .sitecrm>.chattopo{padding-top:calc(env(safe-area-inset-top,0px) + 4px)!important;padding-bottom:6px!important;background:#15183a!important;border-radius:0!important}
+ body.chatcheio .chatquem small{color:#8EA2FF!important;-webkit-text-fill-color:#8EA2FF!important}
+ /* Copiloto: uma linha fina; ícones: uma linha fina e igual */
+ body.chatcheio .sitecrm>#iaSug{max-height:38px!important}
+ body.chatcheio .sitecrm>#iaSug:not(.ab)::after{top:9px!important}
+ body.chatcheio .sitecrm>.c3barra{padding:3px 8px!important;gap:4px!important;justify-content:space-around!important;border-top:0!important}
+ body.chatcheio .sitecrm>.c3barra button{flex:1 1 0!important;min-height:34px!important;font-size:1.05rem!important;border-radius:10px!important;background:#1d2150!important;border:0!important;padding:0!important}
+ body.chatcheio .sitecrm>.crmenvia{padding:5px 8px calc(env(safe-area-inset-bottom,0px) + 6px)!important}
+ body.chatcheio .crmenvia textarea{min-height:40px!important;padding:9px 14px!important}
+}
+@media (max-width:760px){
+ body.chatcheio:not(.teclado) .sitecrm>#chatBox.crmchat.full{flex:1 1 0!important;height:auto!important;max-height:none!important;min-height:0!important}
+ body.chatcheio .sitecrm>.crmenvia{margin-top:0!important}
+}
+@media (max-width:760px){
+ html body.chatcheio:not(.teclado) .dcrm .sitecrm>#chatBox.crmchat.full.wa{flex:1 1 0!important;height:auto!important;max-height:none!important;min-height:0!important}
+}
 
 </style>
 <style id="mpsitetema">
@@ -8539,10 +8568,12 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
   const lx=$("#gravCancela");if(lx)lx.onclick=()=>gravPara(true);
   const cam=$("#chatCam");if(cam&&fi){cam.onclick=()=>fi.click();fi.onchange=()=>{const f=fi.files&&fi.files[0];fi.value="";if(f&&/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f)}}
   if(grav)box.classList.add("gravando")}
+// atalhos do celular (igual ao WhatsApp: só os ícones, um toque cada). Mesmos botões do computador, sem o texto.
+function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").replace(/>(🧮|🎤|🎬|📋) [^<]*</g,">$1<")}
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
-  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" ${C.lead||C.tel?'data-crm="chatficha"':""}>${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"WhatsApp da DIANA · desde 18/11":C.lead||C.tel?"toque para ver o contato":esc(C.quem||"")}</small></span></button></div>
+  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button></div>
   ${S._c3?c3Etapas(C):""}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)+(window.innerWidth<=760?c3Barra(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+  ${precadHTML(C,M)}${S._c3?c3Barra(C):iaSugHTML(C)+(window.innerWidth<=760?c3Mini(C):"")}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":"all")+"|"+S.crmConvQ.trim();
@@ -8994,6 +9025,13 @@ document.addEventListener("keydown",e=>{if(!e.target||e.target.id!=="chatMsg"||e
 // TEXTO PRONTO É DA CONVERSA ABERTA (27/11): ao trocar de conversa, texto pronto (não digitado) de outra conversa sai da caixa
 document.addEventListener("click",()=>setTimeout(()=>{const C0=S.crmChat,pt=document.getElementById("c3Tpl");if(pt&&C0&&pt.dataset.chat&&pt.dataset.chat!==String(C0.id))pt.remove();const bn=document.querySelector("[data-c3tpl].iaNova");if(bn&&C0&&S.iaNovaId&&String(S.iaNovaId)!==String(C0.id))bn.classList.remove("iaNova");const ta=document.getElementById("chatMsg"),C=S.crmChat;if(!ta||!C)return;const k=String(C.id);
  if(ta.dataset.pre==="1"&&ta.dataset.prc&&ta.dataset.prc!==k){ta.value="";delete ta.dataset.pre;delete ta.dataset.prk;delete ta.dataset.prc;ta.dispatchEvent(new Event("input",{bubbles:true}));try{ta.style.height=""}catch(_){}}},60),true);
+// ALTURA REAL DA TELA (03/12, print do PWA no iPhone: sobrava faixa preta embaixo logo ao abrir o app — o iOS informa a altura menor na partida e só corrige depois).
+// Mede de novo na partida, ao voltar para o app, ao girar e ao mexer na barra; no app instalado usa a altura inteira da tela do aparelho.
+function appAltura(){try{const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+  let h=Math.max(innerHeight||0,(window.visualViewport&&visualViewport.height)||0);if(standalone&&screen.height&&Math.abs(screen.width-innerWidth)<3)h=Math.max(h,screen.height);
+  if(h>200)document.documentElement.style.setProperty("--appH",Math.round(h)+"px")}catch(_){}}
+appAltura();[0,150,500,1200,2500].forEach(t=>setTimeout(appAltura,t));
+["resize","orientationchange","pageshow","focus","visibilitychange"].forEach(ev=>addEventListener(ev,()=>{appAltura();setTimeout(appAltura,300)}));
 
 // PRÉ-RESPOSTA AUTOMÁTICA (1º contato): quando o cliente chega (anúncio, site, formulário) e ninguém respondeu ainda,
 // o campo de mensagem já abre com a apresentação pronta: "Letícia, prazer! Meu nome é Paulo..." — é só revisar e mandar junto com as tabelas.
@@ -9220,18 +9258,19 @@ const prBRL=v=>Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maxi
 function precosBotao(){return`<button type="button" data-precos class="ghost sm" style="margin:0 0 8px 6px;border-color:#1E4A2E;color:#7EE2A8">💲 Tabela de preços</button>`}
 async function precosAbre(){const r=await fetch("/api/ads?op=precos",{credentials:"same-origin"}).then(x=>x.json()).catch(()=>null);if(!r||!r.tabela)return toast("Não consegui abrir a tabela.");
   S.precos=r.tabela.map(x=>({...x}));const est=await fetch("/api/ads?op=precos_estoque",{credentials:"same-origin"}).then(x=>x.json()).catch(()=>null);const estL=(est&&est.linhas)||[];const pode=!mpEhVendApp();
-  const linha=(x,i)=>`<tr data-i="${i}"><td><input data-k="modelo" value="${esc(x.modelo)}" ${pode?"":"disabled"} placeholder="iPhone 17 Pro"></td><td><input data-k="memoria" value="${esc(x.memoria)}" ${pode?"":"disabled"} style="width:70px" placeholder="256GB"></td><td><select data-k="estado" ${pode?"":"disabled"}><option${x.estado==="lacrado"?" selected":""}>lacrado</option><option${x.estado==="seminovo"?" selected":""}>seminovo</option></select></td><td><input data-k="preco" value="${x.preco?prBRL(x.preco):""}" ${pode?"":"disabled"} style="width:100px" inputmode="decimal" placeholder="9.899,00"></td><td class="prparc" style="color:#A1A1AA;white-space:nowrap">${x.preco?"12x "+prBRL(Math.round(x.preco/12*100)/100):""}</td>${pode?`<td><button type="button" class="ghost sm" data-prtira="${i}" aria-label="Tirar">✕</button></td>`:""}</tr>`;
-  const o=document.createElement("div");o.id="prModal";o.style.cssText="position:fixed;inset:0;background:#000a;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
-  const pinta=()=>{o.innerHTML=`<div style="background:#15151B;border:1px solid #2A2A30;border-radius:14px;max-width:680px;width:100%;max-height:90vh;overflow:auto;padding:16px">
+  const linha=(x,i)=>`<div class="prc" data-i="${i}"><div class="prc1"><input data-k="modelo" value="${esc(x.modelo)}" ${pode?"":"disabled"} placeholder="iPhone 17 Pro"><input data-k="memoria" value="${esc(x.memoria)}" ${pode?"":"disabled"} placeholder="256GB" class="prmem"></div><div class="prc2"><select data-k="estado" ${pode?"":"disabled"}><option${x.estado==="lacrado"?" selected":""}>lacrado</option><option${x.estado==="seminovo"?" selected":""}>seminovo</option></select><input data-k="preco" value="${x.preco?prBRL(x.preco):""}" ${pode?"":"disabled"} inputmode="decimal" placeholder="9.899,00" class="prpre"><span class="prparc">${x.preco?"12x "+prBRL(Math.round(x.preco/12*100)/100):""}</span>${pode?`<button type="button" class="ghost sm" data-prtira="${i}" aria-label="Tirar">✕</button>`:""}</div></div>`;
+  const o=document.createElement("div");o.id="prModal";
+  if(!document.getElementById("prCss")){const st=document.createElement("style");st.id="prCss";st.textContent="#prModal{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;box-sizing:border-box!important;padding:0!important;z-index:9999!important;background:rgba(0,0,0,.72)!important;display:flex!important;align-items:flex-end!important;justify-content:center!important}#prModal .prbox{flex:none!important;width:100%!important;background:#15151B!important;border:1px solid #2A2A30;border-radius:18px 18px 0 0;width:100%;max-width:560px;height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 16px);box-sizing:border-box}#prModal .prc{border-bottom:1px solid #26262c;padding:8px 0}#prModal .prc1,#prModal .prc2{display:flex;gap:6px;align-items:center}#prModal .prc2{margin-top:6px}#prModal .prc input,#prModal .prc select{min-width:0;height:38px;font-size:.88rem;padding:0 8px;border-radius:9px;border:1px solid #2A2A30;background:#1D1D24;color:#F5F5F5;box-sizing:border-box;flex:1 1 0}#prModal .prmem{flex:0 0 84px!important}#prModal .prpre{flex:0 0 96px!important}#prModal .prc select{flex:0 0 92px}#prModal .prparc{flex:1;color:#A1A1AA;font-size:.78rem;white-space:nowrap;text-align:right}#prModal textarea{background:#1D1D24;color:#F5F5F5;border:1px solid #2A2A30;border-radius:9px;padding:8px;box-sizing:border-box}@media(min-width:760px){#prModal{align-items:center!important}#prModal .prbox{border-radius:18px;height:auto;max-height:88vh}}";document.head.appendChild(st)}
+  const pinta=()=>{o.innerHTML=`<div class="prbox">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>💲 Preços</b><button type="button" class="ghost sm" data-prfecha>Fechar</button></div>
    <div class="small muted" style="margin:6px 0 10px">A IA do Copiloto só manda preço desta tabela (ou que a loja já passou na conversa). Atualizada em ${esc(r.atualizado||"")}${r.por?" por "+esc(r.por):""}.${pode?" Mudou a etiqueta? Mude aqui e salve.":""}</div>
-   ${estL.length?`<div style="margin:0 0 12px"><b style="font-size:.84rem">📦 No estoque agora (${estL.length})</b><div class="small muted" style="margin:2px 0 6px">Puxado do estoque do Miami Phone, com a mesma conta da IA. À vista só se o cliente pedir.</div>${estL.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #26262c;font-size:.8rem"><span><b>${esc(x.modelo)} ${esc(x.memoria)}</b> · ${x.estado}${x.q>1?" ×"+x.q:""}<br><span class="muted">${esc(x.cores||"")}${x.bat?" · bat "+esc(x.bat)+"%":""}</span></span><span style="text-align:right;white-space:nowrap">${x.semPreco?"<span class=muted>sem preço</span>":`<b>12x ${prBRL(x.parcela)}</b><br><span class="muted">à vista ${prBRL(x.avista)}</span>`}</span></div>`).join("")}</div></div>`:""}<table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="color:#7A7A82;text-align:left"><th>Modelo</th><th>Memória</th><th>Condição</th><th>À vista (R$)</th><th>Cartão</th>${pode?"<th></th>":""}</tr></thead><tbody>${S.precos.map(linha).join("")}</tbody></table>
+   ${estL.length?`<div style="margin:0 0 12px"><b style="font-size:.84rem">📦 No estoque agora (${estL.length})</b><div class="small muted" style="margin:2px 0 6px">Puxado do estoque do Miami Phone, com a mesma conta da IA. À vista só se o cliente pedir.</div>${estL.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #26262c;font-size:.8rem"><span><b>${esc(x.modelo)} ${esc(x.memoria)}</b> · ${x.estado}${x.q>1?" ×"+x.q:""}<br><span class="muted">${esc(x.cores||"")}${x.bat?" · bat "+esc(x.bat)+"%":""}</span></span><span style="text-align:right;white-space:nowrap">${x.semPreco?"<span class=muted>sem preço</span>":`<b>12x ${prBRL(x.parcela)}</b><br><span class="muted">à vista ${prBRL(x.avista)}</span>`}</span></div>`).join("")}</div>`:""}<div class="small muted" style="margin:4px 0 6px"><b>Etiquetas da loja</b> (preço no cartão; à vista é por conta do desconto)</div>${S.precos.map(linha).join("")}
    <div style="margin-top:12px"><div class="small muted" style="margin-bottom:4px">Modelos que <b>não existem mais lacrados</b> no mercado — a IA explica e oferece o mesmo modelo seminovo ou o lacrado atual:</div><textarea id="prSemL" rows="2" ${pode?"":"disabled"} style="width:100%;font-size:.8rem">${esc(r.semLacrado||"")}</textarea></div>
    ${pode?`<div style="display:flex;gap:8px;margin-top:12px;justify-content:space-between"><button type="button" class="ghost sm" data-prmais>+ Modelo</button><button type="button" class="pri sm" data-prsalva>Salvar tabela</button></div>`:""}</div>`};
   pinta();document.body.appendChild(o);
-  o.addEventListener("input",e=>{const tr=e.target.closest("tr[data-i]");if(!tr)return;const x=S.precos[+tr.dataset.i];const k=e.target.dataset.k;
+  o.addEventListener("input",e=>{const tr=e.target.closest(".prc[data-i]");if(!tr)return;const x=S.precos[+tr.dataset.i];const k=e.target.dataset.k;
     if(k==="preco"){x.preco=+String(e.target.value).replace(/[^\d,]/g,"").replace(",",".")||0;tr.querySelector(".prparc").textContent=x.preco?"12x "+prBRL(Math.round(x.preco/12*100)/100):""}else x[k]=e.target.value});
-  o.addEventListener("change",e=>{const tr=e.target.closest("tr[data-i]");if(tr&&e.target.dataset.k==="estado")S.precos[+tr.dataset.i].estado=e.target.value});
+  o.addEventListener("change",e=>{const tr=e.target.closest(".prc[data-i]");if(tr&&e.target.dataset.k==="estado")S.precos[+tr.dataset.i].estado=e.target.value});
   o.addEventListener("click",async e=>{const t=e.target;if(t===o||t.closest("[data-prfecha]")){o.remove();return}
     if(t.closest("[data-prmais]")){S.precos.push({modelo:"",memoria:"",estado:"lacrado",preco:0});pinta();return}
     const tira=t.closest("[data-prtira]");if(tira){const i=+tira.dataset.prtira,ant=S.precos[i];S.precos.splice(i,1);pinta();if(typeof rcBarraDesfaz==="function")rcBarraDesfaz("Modelo tirado (salve para valer)",()=>{S.precos.splice(i,0,ant);pinta()});return}
