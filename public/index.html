@@ -8844,7 +8844,7 @@ function gravBarra(on){const box=$(".crmenvia");if(!box)return;box.classList.tog
 // microfone: pede permissão uma vez e reaproveita. No app da tela de início o iPhone não guarda a permissão:
 // cada vez que o microfone é desligado ele pergunta de novo. Por isso fica ligado o resto do dia (desliga 2 h depois do último áudio).
 let micStream=null,micSolta=null;
-async function pegaMic(){if(micStream&&micStream.getAudioTracks().some(t=>t.readyState==="live")){micStream.getAudioTracks().forEach(t=>{t.enabled=true});return micStream}micStream=await navigator.mediaDevices.getUserMedia({audio:true});return micStream}
+async function pegaMic(){if(micStream&&micStream.getAudioTracks().some(t=>t.readyState==="live")){micStream.getAudioTracks().forEach(t=>{t.enabled=true});return micStream}try{micStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,sampleRate:48000,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(_){micStream=await navigator.mediaDevices.getUserMedia({audio:true})}return micStream}
 function micDesliga(){clearTimeout(micSolta);if(micStream&&!grav){micStream.getTracks().forEach(t=>t.stop());micStream=null}}
 function micLibera(){clearTimeout(micSolta);micSolta=setTimeout(micDesliga,2*3600000)}
 async function gravInicia(){if(grav)return;
@@ -8852,7 +8852,7 @@ async function gravInicia(){if(grav)return;
   let stream;try{stream=await pegaMic()}catch(_){toast("Libere o microfone: Ajustes → Apps → Safari → Microfone → Permitir");return}
   clearTimeout(micSolta);
   const tipo=["audio/mp4","audio/ogg;codecs=opus","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
-  const rec=new MediaRecorder(stream,tipo?{mimeType:tipo,audioBitsPerSecond:48000}:{audioBitsPerSecond:48000}),partes=[];
+  const rec=new MediaRecorder(stream,tipo?{mimeType:tipo,audioBitsPerSecond:128000}:{audioBitsPerSecond:128000}),partes=[];
   grav={rec,stream,partes,ini:Date.now(),cancela:false};
   rec.ondataavailable=e=>{if(e.data&&e.data.size)partes.push(e.data)};
   rec.onstop=()=>{const g=grav;grav=null;micLibera();clearInterval(g.tick);gravBarra(false);

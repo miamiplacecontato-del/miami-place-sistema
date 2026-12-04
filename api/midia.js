@@ -29,7 +29,7 @@ async function paraOgg(buf) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aud-")), ent = path.join(dir, "entrada"), sai = path.join(dir, "voz.ogg");
   try {
     fs.writeFileSync(ent, buf);
-    await roda(["-hide_banner", "-loglevel", "error", "-y", "-i", ent, "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "32k", "-application", "voip", sai]);
+    await roda(["-hide_banner", "-loglevel", "error", "-y", "-i", ent, "-vn", "-af", "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "64k", "-vbr", "on", "-compression_level", "10", "-application", "audio", sai]);
     return fs.readFileSync(sai);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
