@@ -1647,6 +1647,31 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
 }
 @media (max-width:760px){html body.chatcheio #dianaConteudo .sitecrm>#iaSug:empty{display:none!important}}
 
+/* ===== ANIMAÇÕES DA GERÊNCIA NO CRM DO CELULAR (04/12) ===== */
+@media (max-width:760px){
+ /* troca de tela deslizando (mesmas curvas da Gerência) */
+ #dianaConteudo.wentra-dir>.dcrm{animation:entraDir .32s cubic-bezier(.25,.8,.25,1)}
+ #dianaConteudo.wentra-esq>.dcrm{animation:entraEsq .32s cubic-bezier(.25,.8,.25,1)}
+ /* aperto com quique: linhas da lista afundam pouco (a regra geral de .9 é para botões pequenos) */
+ html.mpcrm .convitem{transition:transform .18s cubic-bezier(.3,1.5,.5,1),filter .18s ease,background .15s}
+ html.mpcrm .convitem:active{transform:scale(.98)!important;filter:brightness(1.15)!important;background:rgba(229,185,79,.07)!important}
+ html.mpcrm .dabasg .dabn{transition:transform .18s cubic-bezier(.3,1.5,.5,1)}
+ html.mpcrm .dabasg .dabn:active{transform:scale(.9)}
+ html.mpcrm .dabasg .dabn:active .dabi{transform:scale(.86);transition:transform .12s ease}
+ html.mpcrm .dabasg .dabn .hap{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:.02!important;z-index:5;margin:0!important}
+ html.mpcrm .dabasg .dabn{position:relative}
+ html.mpcrm .wchips button:active,html.mpcrm .c3barra button:active{transform:scale(.93)!important}
+ /* folhas que sobem de baixo (Template, Mídia, Preços) com o mesmo "up" da Gerência */
+ body.chatcheio .c3tpl{animation:up .24s cubic-bezier(.25,.8,.25,1)}
+ #prModal{animation:fade .18s ease}#prModal .prbox{animation:up .24s cubic-bezier(.25,.8,.25,1)}
+ /* mensagem que o vendedor acabou de mandar aparece subindo */
+ @keyframes wBolha{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+ body.chatcheio .envio{animation:wBolha .22s cubic-bezier(.25,.8,.25,1)}
+ /* Copiloto abrindo */
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug{transition:max-height .25s cubic-bezier(.25,.8,.25,1)}
+}
+@media (prefers-reduced-motion:reduce){#dianaConteudo .dcrm,.c3tpl,#prModal,#prModal .prbox,.envio{animation:none!important}}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -8799,7 +8824,7 @@ function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").repl
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
   return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button><button type="button" class="ghost sm wmenu" data-crm="chatficha" aria-label="Contato">⋮</button></div>
   ${S._c3?c3Etapas(C):(window.innerWidth<=760?c3Etapas(C)+iaSugHTML(C):"")}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
-  ${precadHTML(C,M)}${S._c3?c3Barra(C):(window.innerWidth<=760?c3Mini(C):iaSugHTML(C))}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
+  ${S._c3?c3Barra(C):(window.innerWidth<=760?c3Mini(C):iaSugHTML(C))}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
 S.crmConvF="todas";S.crmConvQ="";S.crmFonte="diana"; // 26/11: tudo pelo WhatsApp próprio (WAHA). Antes: "ambos" (DataCrazy + WAHA)
 const convChave=()=>S.crmFonte+"|"+(S.crmConvF==="esperando"?"waiting":S.crmConvF==="pos"?"pos":"all")+"|"+S.crmConvQ.trim();
@@ -9966,6 +9991,31 @@ document.addEventListener("click",async e=>{
     Object.assign(st,j,{salvando:false,erro:""});toast(j.existe?"Esse CPF já está no Miami Phone":"✓ Cliente cadastrado no Miami Phone"+(j.aviso?" (veja o aviso)":""));if(j.aviso)console.info("aviso:",j.aviso)}
   catch(err){st.salvando=false;st.erro=err.message;st.ab=true;st.ed=d}
   render()});
+
+// 04/12/2026 — ANIMAÇÕES DO APP DA GERÊNCIA NO CRM DO CELULAR (pedido do Paulo: "as mesmas animações do app da gerência")
+// 1) troca de tela deslizando: lista → conversa → ficha entra pela direita; voltar entra pela esquerda (mesmo entraDir/entraEsq da Gerência)
+// 2) vibração do iPhone no menu de baixo (mesmo interruptor invisível "hap" da Gerência)
+// 3) o resto é CSS (fim do 01-estilo.css): aperto com quique, folhas subindo, bolha nova aparecendo.
+(function(){
+  const celular=()=>matchMedia("(max-width:760px)").matches;
+  // em que "fundura" está a tela: 0 = lista, 1 = conversa, 2 = outra (ficha, etc.)
+  const fundo=r=>r.querySelector(".sitecrm>.chattopo")?1:r.querySelector(".wtit,.convitem")?0:2;
+  let ant=null,ultChat=null;
+  function olha(){const r=document.getElementById("dianaConteudo");if(!r||!celular())return;
+    const f=fundo(r),chat=S.crmChat&&S.crmChat.id;
+    if(ant!==null&&(f!==ant||(f===1&&chat!==ultChat))&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+      const cls=f>=ant?"wentra-dir":"wentra-esq";r.classList.remove("wentra-dir","wentra-esq");void r.offsetWidth;r.classList.add(cls);
+      clearTimeout(olha._t);olha._t=setTimeout(()=>r.classList.remove(cls),380)}
+    ant=f;ultChat=chat;
+    // vibração no menu de baixo (o .dabn é redesenhado a cada tela, então repõe)
+    if(typeof toqueCfg==="function"&&toqueCfg().vib)r.querySelectorAll(".dabasg .dabn:not(.temhap)").forEach(el=>{
+      const i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");i.className="hap";i.tabIndex=-1;i.setAttribute("aria-hidden","true");el.appendChild(i);el.classList.add("temhap")})}
+  let mo=null;
+  function liga(){const r=document.getElementById("dianaConteudo");if(!r){setTimeout(liga,500);return}
+    if(mo)return;mo=new MutationObserver(()=>{if(liga._q)return;liga._q=requestAnimationFrame(()=>{liga._q=0;olha()})});
+    mo.observe(r,{childList:true,subtree:true});olha()}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",liga);else liga();
+})();
 
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};

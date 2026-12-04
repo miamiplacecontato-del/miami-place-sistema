@@ -1629,3 +1629,28 @@ html.dds #main .dshell .dcrm .estcats button:not(.dbtn):not(.dsx1):not(.dsx2):no
  html body.chatcheio #dianaConteudo .sitecrm>.chattopo{position:relative;z-index:5!important;background:#0c0a05!important}
 }
 @media (max-width:760px){html body.chatcheio #dianaConteudo .sitecrm>#iaSug:empty{display:none!important}}
+
+/* ===== ANIMAÇÕES DA GERÊNCIA NO CRM DO CELULAR (04/12) ===== */
+@media (max-width:760px){
+ /* troca de tela deslizando (mesmas curvas da Gerência) */
+ #dianaConteudo.wentra-dir>.dcrm{animation:entraDir .32s cubic-bezier(.25,.8,.25,1)}
+ #dianaConteudo.wentra-esq>.dcrm{animation:entraEsq .32s cubic-bezier(.25,.8,.25,1)}
+ /* aperto com quique: linhas da lista afundam pouco (a regra geral de .9 é para botões pequenos) */
+ html.mpcrm .convitem{transition:transform .18s cubic-bezier(.3,1.5,.5,1),filter .18s ease,background .15s}
+ html.mpcrm .convitem:active{transform:scale(.98)!important;filter:brightness(1.15)!important;background:rgba(229,185,79,.07)!important}
+ html.mpcrm .dabasg .dabn{transition:transform .18s cubic-bezier(.3,1.5,.5,1)}
+ html.mpcrm .dabasg .dabn:active{transform:scale(.9)}
+ html.mpcrm .dabasg .dabn:active .dabi{transform:scale(.86);transition:transform .12s ease}
+ html.mpcrm .dabasg .dabn .hap{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:.02!important;z-index:5;margin:0!important}
+ html.mpcrm .dabasg .dabn{position:relative}
+ html.mpcrm .wchips button:active,html.mpcrm .c3barra button:active{transform:scale(.93)!important}
+ /* folhas que sobem de baixo (Template, Mídia, Preços) com o mesmo "up" da Gerência */
+ body.chatcheio .c3tpl{animation:up .24s cubic-bezier(.25,.8,.25,1)}
+ #prModal{animation:fade .18s ease}#prModal .prbox{animation:up .24s cubic-bezier(.25,.8,.25,1)}
+ /* mensagem que o vendedor acabou de mandar aparece subindo */
+ @keyframes wBolha{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+ body.chatcheio .envio{animation:wBolha .22s cubic-bezier(.25,.8,.25,1)}
+ /* Copiloto abrindo */
+ html body.chatcheio #dianaConteudo .sitecrm>#iaSug{transition:max-height .25s cubic-bezier(.25,.8,.25,1)}
+}
+@media (prefers-reduced-motion:reduce){#dianaConteudo .dcrm,.c3tpl,#prModal,#prModal .prbox,.envio{animation:none!important}}
