@@ -6278,12 +6278,12 @@ function dianaNpa(){const N=S.npa,d=N.d;if((!d||d.dia!==(N.dia||npaOntem()))&&!N
  const box="background:#171719;border:1px solid #29292D;border-radius:16px;padding:16px;margin-bottom:14px";
  const ab=(k,t)=>`<button type="button" data-npaaba="${k}" style="border:1px solid ${N.aba===k?"#E5B94F":"#303034"};background:${N.aba===k?"linear-gradient(135deg,#FFD978,#E5B94F)":"#202024"};color:${N.aba===k?"#141006":"#D4D4D8"};border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-size:.84rem">${t}</button>`;
  const topo=`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div><div style="color:#E5B94F;font-size:.75rem;font-weight:700;letter-spacing:.08em">🎯 NPA · NÚMERO · PROCESSO · AÇÃO · CHECK</div><h2 style="margin:4px 0 0;font-size:1.5rem;font-weight:900">Cada vendedor, todo dia</h2><div style="color:#929299;font-size:.8rem;margin-top:4px">Do dia 1º até o dia escolhido. Comece pelo vermelho: o N mostra onde, o P mostra por quê, o A diz o que fazer e o C mostra se foi feito.</div></div>
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="date" data-npadia value="${esc(N.dia||npaOntem())}" max="${TODAY}" style="${npaInp};width:auto;max-width:180px">${npaBt("data-npafoto","📸 Foto do N para o grupo",1)}${npaBt("data-npacfgabre","⚙ Metas")}</div></div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="date" data-npadia value="${esc(N.dia||npaOntem())}" max="${TODAY}" style="${npaInp};width:auto;max-width:180px">${npaBt("data-npafoto",N.aba==="n"||!N.aba?"📸 Foto do N para o grupo":"📸 Foto desta tela ("+({p:"P",a:"A",c:"C"})[N.aba]+")",1)}${npaBt("data-npacfgabre","⚙ Metas")}</div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${ab("n","N · Números")}${ab("p","P · Processo")}${ab("a","A · Ação")}${ab("c","C · Check")}</div>`;
  if(N.erro&&!d)return dianaShell("npa",topo+`<div style="${box};color:#F87171">Não carregou: ${esc(N.erro)}</div>`);
  if(!d)return dianaShell("npa",topo+`<div style="${box};text-align:center;color:#A1A1AA;padding:40px"><i class="fa-solid fa-spinner fa-spin"></i> Somando as vendas do mês…</div>`);
  const corpo=N.aba==="p"?npaP(d):N.aba==="a"?npaA(d):N.aba==="c"?npaC(d):npaN(d);
- return dianaShell("npa",topo+(N.cfgAberto?npaCfg(d):"")+`<div style="${box}">${corpo}</div>`)}
+ return dianaShell("npa",topo+(N.cfgAberto?npaCfg(d):"")+`<div id="npaCorpo" style="${box}">${corpo}</div>`)}
 // ---------- foto do N (PNG) para mandar no grupo da gerência ----------
 function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem números para a foto");const V=d.vendedores,L=npaLinhas(d),c0=200,cw=250,W=c0+cw*V.length+40,rh=84,H=170+rh*L.length+24,s=2;
  const cv=document.createElement("canvas");cv.width=W*s;cv.height=H*s;const g=cv.getContext("2d");g.scale(s,s);g.fillStyle="#0F0F11";g.fillRect(0,0,W,H);
@@ -6296,11 +6296,21 @@ function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem
  cv.toBlob(async b=>{const nome="NPA "+d.dia+".png",arq=new File([b],nome,{type:"image/png"});
   try{if(navigator.canShare&&navigator.canShare({files:[arq]})&&/iPhone|Android/i.test(navigator.userAgent)){await navigator.share({files:[arq],title:"NPA "+dt});return}}catch(_){}
   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();a.remove();toast("📸 Foto salva: "+nome)},"image/png")}
+// 08/12/2026 (Paulo): foto da aba aberta (P, A ou C) como está na tela, com título e data, para mandar no grupo
+async function npaFotoTela(){const d=S.npa.d,el=document.getElementById("npaCorpo");if(!d||!el)return toast("Abra a tela primeiro");toast("📸 Tirando a foto…");
+ try{await carregaLib("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","html2canvas");
+  const sh=await window.html2canvas(el,{backgroundColor:"#0F0F11",scale:2,useCORS:true,logging:false,windowWidth:Math.max(1280,el.scrollWidth+40)});
+  const nomes={p:"P · PROCESSO",a:"A · AÇÃO",c:"C · CHECK"},dt=d.dia.split("-").reverse().join("/"),top=70*2,cv=document.createElement("canvas");cv.width=sh.width;cv.height=sh.height+top;
+  const g=cv.getContext("2d");g.fillStyle="#0F0F11";g.fillRect(0,0,cv.width,cv.height);g.scale(2,2);g.fillStyle="#E5B94F";g.font="800 24px Arial";g.fillText("NPA · "+(nomes[S.npa.aba]||""),20,38);g.fillStyle="#A1A1AA";g.font="14px Arial";g.fillText("Miami Place · "+dt,20,60);g.setTransform(1,0,0,1,0,0);g.drawImage(sh,0,top);
+  cv.toBlob(async b=>{const nome="NPA "+(S.npa.aba||"").toUpperCase()+" "+d.dia+".png",arq=new File([b],nome,{type:"image/png"});
+   try{if(navigator.canShare&&navigator.canShare({files:[arq]})&&/iPhone|Android/i.test(navigator.userAgent)){await navigator.share({files:[arq],title:"NPA "+dt});return}}catch(_){}
+   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();a.remove();toast("📸 Foto salva: "+nome)},"image/png")}
+ catch(e){alert("Não tirou a foto: "+e.message)}}
 // ---------- eventos ----------
 async function npaAcao(b,msg){try{await npaPost("npa",b);if(msg)toast(msg);S.npa.carr=false;npaCarrega()}catch(e){alert("Não salvou:\n\n"+e.message)}}
 document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="npa")return;const t=e.target.closest("[data-npaaba],[data-npafoto],[data-npacfgabre],[data-npacfgsalva],[data-npaest],[data-npaia],[data-npaiaadd],[data-npaanova],[data-npaaapaga],[data-npacnovo],[data-npacapaga]");if(!t)return;e.preventDefault();const N=S.npa,d=N.d;tique();
  if(t.dataset.npaaba)return N.aba=t.dataset.npaaba,mpVai(false);
- if(t.hasAttribute("data-npafoto"))return npaFoto();
+ if(t.hasAttribute("data-npafoto"))return N.aba&&N.aba!=="n"?npaFotoTela():npaFoto();
  if(t.hasAttribute("data-npacfgabre"))return N.cfgAberto=!N.cfgAberto,mpVai(false);
  if(!d)return;
  if(t.hasAttribute("data-npacfgsalva")){const c={};document.querySelectorAll("[data-npacfg]").forEach(i=>{c[i.dataset.npacfg]=+String(i.value).replace(/\./g,"").replace(",",".")});c.folgas={};document.querySelectorAll("[data-npafsem]").forEach(s=>{const k=s.dataset.npafsem,dm=document.querySelector('[data-npafdom="'+k+'"]');c.folgas[k]={sem:+s.value,dom:dm?+dm.value:0}});const fo=document.querySelector("[data-npacfgfora]");c.so=fo?fo.value.split(",").map(x=>x.trim()).filter(Boolean):[];N.cfgAberto=false;return npaAcao({acao:"cfg",cfg:c,mes:d.mes},"✓ Metas de "+d.mes.split("-").reverse().join("/")+" salvas")}
