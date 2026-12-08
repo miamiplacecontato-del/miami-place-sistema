@@ -45,4 +45,4 @@ function dianaGrupoVip(){
   card("VENDAS DE MEMBROS",n(V.deMembros),"de "+n(V.totalLoja)+" vendas ("+pc(V.pct)+") desde "+dia(V.desde))+
   card("FATURAMENTO DE MEMBROS",rs0(V.faturamentoMembros),"de "+rs0(V.faturamentoLoja)+" no total","#22C55E"))}
   <div style="color:#6b6680;font-size:.75rem;margin-top:8px">${esc(V.aviso||"")}</div></div>`;
- return dianaShell("grupovip",`<div class="dmeta">`+topo+aviso+sec1+sec2+sec3+sec4+`</div>`)}
+ return dianaShell("grupovip",`<div class="dmeta">`+topo+sec1+sec2+sec3+sec4+`</div>`)}
