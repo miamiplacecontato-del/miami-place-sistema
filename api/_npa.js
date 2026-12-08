@@ -31,13 +31,13 @@ async function numeros(q, dia, cfg) {
   const por = {}, de0 = k => por[k] || (por[k] = { vendedor: k, vendas: 0, fat: 0, lucro: 0, apar: 0, acc: 0, iphones: 0, semi: 0, lacr: 0, assist: 0, os: 0, semPag: 0 });
   for (const v of V) { const x = de0(semAc(v.vendedor) || "SEM VENDEDOR"), it = I.filter(i => +i.id === +v.id && !((i.total || 0) <= 0.009 && (i.desconto || 0) > 0) && i.total > 0), base = it.reduce((s, i) => s + i.total, 0);
     const parte = base ? it.filter(i => ehAparelho(i.tipo)).reduce((s, i) => s + i.total, 0) / base : 1;
-    x.vendas++; x.fat += v.total; x.lucro += v.total - (+v.custo || 0); x.lucroLiq = (x.lucroLiq || 0) + v.lucro; x.apar += v.total * parte; x.acc += v.total * (1 - parte); if (v.semPag) x.semPag++;
+    x.vendas++; x.fat += v.total; x.lucro += v.lucro; x.apar += v.total * parte; x.acc += v.total * (1 - parte); if (v.semPag) x.semPag++;
     it.filter(i => /IPHONE/i.test(i.tipo || "")).forEach(i => { const n = Math.max(1, Math.round(i.qt || 1)); x.iphones += n; if (/SEMI/i.test(i.estado || "")) x.semi += n; else x.lacr += n; }); }
   // assistência: OS recebidas no mês (mesma conta da comissão de 5%)
   try { const ex = await require("./_financas").comExtras(q, m, new Set()), cods = [...new Set(Object.values(ex).flatMap(e => e.os.itens.map(i => String(i.os || "")).filter(Boolean)))];
     const CE = cods.length ? await q("select so.codigo::text codigo, e.dados from public.ordens_servico so join public.os_extra e on e.id_mf=so.id_mf where so.loja_id=$1 and so.codigo::text = any($2::text[])", [LOJA, cods]) : [], custoDe = {};
     const arr = v => (Array.isArray(v) ? v : []); CE.forEach(r => { const d = r.dados || {}; custoDe[r.codigo] = arr(d.servicos).reduce((a, s) => a + (+s.custo || 0) + (+s.taxa || 0), 0) + arr(d.pecas).reduce((a, p) => a + (+p.custo || 0) * (+p.q || 1) + (+p.taxa || 0), 0); });
-    for (const [vend, e] of Object.entries(ex)) { const x = de0(semAc(vend)); x.assist += e.os.bruto; x.os += e.os.n; x.lucroOs = (x.lucroOs || 0) + e.os.bruto - e.os.itens.reduce((a, i) => a + (custoDe[String(i.os || "")] || 0), 0); } } catch (_) {}
+    for (const [vend, e] of Object.entries(ex)) { const x = de0(semAc(vend)); x.assist += e.os.bruto; x.os += e.os.n; x.lucroOs = (x.lucroOs || 0) + e.os.liq - e.os.itens.reduce((a, i) => a + (custoDe[String(i.os || "")] || 0), 0); } } catch (_) {}
   const pr = d / diasMes;
   const SO = (cfg.so && cfg.so.length ? cfg.so : CFG_PADRAO.so).map(semAc); SO.forEach(n => { if (!Object.keys(por).some(k => primeiro(k) === primeiro(n))) de0(n); });
   const diasTrab = Math.max(1, cfg.dias * pr);
