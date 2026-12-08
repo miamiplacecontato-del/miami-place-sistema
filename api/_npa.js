@@ -1,0 +1,119 @@
+// NPA (Paulo, 08/12/2026) — N: número (DNA/sintomas), P: processo (Estímulo → Orçamento → Fechamento), A: ação, C: check (acompanhamento).
+// GET /api/ads?op=npa&dia=AAAA-MM-DD → números do mês até o dia, de cada vendedor + o que o Paulo marcou/escreveu.
+// POST /api/ads?op=npa {acao:...} → grava (só gerência). Tudo fica no Supabase (tabela npa_kv), nada no Redis.
+const { Client } = require("pg");
+const ESQ = `create table if not exists public.npa_kv (k text primary key, v jsonb not null, em timestamptz default now())`;
+const LOJA = 1;
+// metas individuais do mês (o Paulo pode trocar na tela)
+const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 24, semi: 70, assist: 20000, acess: 10000, dias: 24, fora: ["PAULO"] };
+// ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
+const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["ligacao", "Ligações"], ["story", "Story / status"], ["feed", "Feed (post)"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
+// ORÇAMENTO e FECHAMENTO: notas da MyA (0–100) das conversas do mês
+const ORC = [["apresentacao", "Apresentação"], ["valor", "Valor"], ["objecoes", "Negociação / condições"], ["sondagem", "Sondagem"]], FECH = [["fechamento", "Fechamento"], ["followup", "Follow-up"]];
+const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const diaOk = d => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? d : hoje());
+const semAc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+const primeiro = s => semAc(s).split(" ")[0] || "";
+const ehAparelho = t => /IPHONE|IPAD|APPLE ?WATCH|MACBOOK|CELULAR/i.test(t || "");
+const r2 = x => Math.round(x * 100) / 100;
+
+let pronto = false;
+async function conecta() { const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); if (!pronto) { await k.query(ESQ); pronto = true; } return k; }
+async function comBanco(fn) { const k = await conecta(); try { return await fn((s, p) => k.query(s, p).then(x => x.rows)); } finally { await k.end().catch(() => {}); } }
+async function kvLer(q, chaves) { const R = await q("select k, v from public.npa_kv where k = any($1::text[])", [chaves]), o = {}; R.forEach(r => { o[r.k] = r.v; }); return o; }
+const kvGrava = (q, k, v) => q("insert into public.npa_kv (k, v, em) values ($1, $2::jsonb, now()) on conflict (k) do update set v = excluded.v, em = now()", [k, JSON.stringify(v)]);
+
+// ---------- N: números do mês até o dia ----------
+async function numeros(q, dia, cfg) {
+  const m = dia.slice(0, 7), de = m + "-01", diasMes = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate(), d = +dia.slice(8, 10);
+  const V = await require("./_miami").vendasComLucro(q, de, dia);
+  const I = V.length ? await q("select venda_id_mf id, tipo, estado, quantidade::float8 qt, valor_total::float8 total, desconto::float8 desconto from public.venda_itens where loja_id=$1 and venda_id_mf = any($2::bigint[])", [LOJA, V.map(v => v.id)]) : [];
+  const por = {}, de0 = k => por[k] || (por[k] = { vendedor: k, vendas: 0, fat: 0, lucro: 0, apar: 0, acc: 0, iphones: 0, semi: 0, lacr: 0, assist: 0, os: 0, semPag: 0 });
+  for (const v of V) { const x = de0(semAc(v.vendedor) || "SEM VENDEDOR"), it = I.filter(i => +i.id === +v.id && !((i.total || 0) <= 0.009 && (i.desconto || 0) > 0) && i.total > 0), base = it.reduce((s, i) => s + i.total, 0);
+    const parte = base ? it.filter(i => ehAparelho(i.tipo)).reduce((s, i) => s + i.total, 0) / base : 1;
+    x.vendas++; x.fat += v.total; x.lucro += v.lucro; x.apar += v.total * parte; x.acc += v.total * (1 - parte); if (v.semPag) x.semPag++;
+    it.filter(i => /IPHONE/i.test(i.tipo || "")).forEach(i => { const n = Math.max(1, Math.round(i.qt || 1)); x.iphones += n; if (/SEMI/i.test(i.estado || "")) x.semi += n; else x.lacr += n; }); }
+  // assistência: OS recebidas no mês (mesma conta da comissão de 5%)
+  try { const ex = await require("./_financas").comExtras(q, m, new Set()); for (const [vend, e] of Object.entries(ex)) { const x = de0(semAc(vend)); x.assist += e.os.bruto; x.os += e.os.n; } } catch (_) {}
+  const pr = d / diasMes;
+  const linhas = Object.values(por).filter(x => !/SEM VENDEDOR/.test(x.vendedor) && !(cfg.fora || []).map(semAc).includes(x.vendedor)).map(x => {
+    const fatTotal = x.fat + x.assist, margem = x.fat ? x.lucro / x.fat * 100 : null;
+    // déficit de lucro até agora (o que faltou para as vendas darem a margem da meta) e a margem que o PRÓXIMO iPhone
+    // (ticket médio da meta: R$ 170 mil ÷ 24 = R$ 7.084) precisa ter para cobrir o déficit e voltar para 20%
+    const deficit = cfg.margem / 100 * x.fat - x.lucro, ticket = cfg.iphone / cfg.iphones, precisa = deficit > 0.5 ? (cfg.margem / 100 * ticket + deficit) / ticket * 100 : null;
+    const semiPct = x.iphones ? x.semi / x.iphones * 100 : null;
+    const it = (real, meta) => ({ real: r2(real), metaMes: meta, metaHoje: r2(meta * pr), pct: meta ? real / (meta * pr) : null, falta: r2(Math.max(0, meta - real)), porDia: r2(Math.max(0, meta - real) / Math.max(1, Math.round(cfg.dias * (1 - pr)))) });
+    return { vendedor: x.vendedor, vendas: x.vendas, semPag: x.semPag, os: x.os,
+      fat: it(fatTotal, cfg.fat), iphone: it(x.apar, cfg.iphone), acess: it(x.acc, cfg.acess), assist: it(x.assist, cfg.assist),
+      aparelhos: { ...it(x.iphones, cfg.iphones), semi: x.semi, lacr: x.lacr, semiPct: semiPct == null ? null : r2(semiPct), pctMix: semiPct == null ? null : semiPct / cfg.semi },
+      margem: { real: margem == null ? null : r2(margem), meta: cfg.margem, pct: margem == null ? null : margem / cfg.margem, lucro: r2(x.lucro), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
+  }).sort((a, b) => b.fat.real - a.fat.real);
+  return { mes: m, dia, d, diasMes, pr, linhas };
+}
+
+// ---------- P: notas da MyA do mês (orçamento / fechamento) ----------
+async function processo(dia) {
+  try { const M = require("./_mya"), db = (() => { try { return require("./_lib").store(); } catch (_) { return null; } })();
+    const r = await Promise.race([M.ler(db, { tipo: "mes", dia }), new Promise((_, no) => setTimeout(() => no(new Error("demorou")), 25000))]);
+    return (r.vendedores || []).map(v => ({ nome: v.nome, conversas: v.conversas, avaliadas: v.avaliadas, iec: v.iec, criterios: v.criterios || {}, objecoes: v.objecoes || [], perdas: v.perdas || [], vendas: v.vendas }));
+  } catch (e) { return { erro: e.message }; } }
+
+async function painel(db, o = {}) {
+  const dia = diaOk(o.dia);
+  return comBanco(async q => {
+    const K = await kvLer(q, ["cfg", "est:" + dia, "acoes", "check"]), cfg = { ...CFG_PADRAO, ...(K.cfg || {}) };
+    // estímulos do mês: quantos dias cada item foi marcado como feito
+    const EM = await q("select k, v from public.npa_kv where k like $1", ["est:" + dia.slice(0, 7) + "-%"]), estMes = {};
+    EM.filter(r => r.k.slice(4) <= dia).forEach(r => { for (const [vend, it] of Object.entries(r.v || {})) { const e = estMes[vend] || (estMes[vend] = { dias: 0, feitos: 0, marcados: 0 }); e.dias++; for (const val of Object.values(it || {})) { if (val === "sim") e.feitos++; if (val) e.marcados++; } } });
+    const [N, P] = await Promise.all([numeros(q, dia, cfg), processo(dia)]);
+    const pDe = nome => Array.isArray(P) ? P.find(p => primeiro(p.nome) === primeiro(nome)) || null : null;
+    return { dia, cfg, estimulos: ESTIMULOS, orc: ORC, fech: FECH, mes: N.mes, d: N.d, diasMes: N.diasMes, pr: N.pr,
+      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: (K["est:" + dia] || {})[l.vendedor] || {}, estMes: estMes[l.vendedor] || null })),
+      mya: Array.isArray(P) ? null : P, acoes: K.acoes || [], check: (K.check || []).slice(-200) };
+  });
+}
+
+// ---------- gravar ----------
+const txt = (s, n) => String(s || "").slice(0, n || 800).trim();
+const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function salva(b) {
+  return comBanco(async q => {
+    const a = String(b.acao || "");
+    if (a === "cfg") { const c = {}; for (const k of ["fat", "margem", "iphone", "iphones", "semi", "assist", "acess", "dias"]) if (+b.cfg[k] > 0) c[k] = +b.cfg[k]; c.fora = Array.isArray(b.cfg.fora) ? b.cfg.fora.map(x => semAc(x)).filter(Boolean).slice(0, 20) : CFG_PADRAO.fora; await kvGrava(q, "cfg", c); return { ok: true, cfg: { ...CFG_PADRAO, ...c } }; }
+    if (a === "est") { const dia = diaOk(b.dia), k = "est:" + dia, cur = (await kvLer(q, [k]))[k] || {}, v = semAc(b.vend), it = String(b.item || "");
+      if (!v || !ESTIMULOS.some(e => e[0] === it)) throw new Error("Item inválido"); cur[v] = cur[v] || {}; if (["sim", "nao"].includes(b.valor)) cur[v][it] = b.valor; else delete cur[v][it]; await kvGrava(q, k, cur); return { ok: true }; }
+    if (/^acao_/.test(a)) { const L = (await kvLer(q, ["acoes"])).acoes || [];
+      if (a === "acao_nova") { const x = { id: id(), vend: semAc(b.vend) || "TODOS", texto: txt(b.texto, 500), prazo: diaOk(b.prazo || hoje()), feito: false, origem: b.origem === "ia" ? "ia" : "paulo", em: new Date().toISOString() }; if (!x.texto) throw new Error("Escreva a ação"); L.push(x); }
+      else { const i = L.findIndex(x => x.id === b.id); if (i < 0) throw new Error("Ação não encontrada");
+        if (a === "acao_feita") { L[i].feito = !L[i].feito; L[i].feitoEm = L[i].feito ? new Date().toISOString() : null; }
+        else if (a === "acao_apaga") L.splice(i, 1); else if (a === "acao_volta" && b.item) L.splice(i, 0, b.item); }
+      if (a === "acao_volta" && b.item && !L.some(x => x.id === b.item.id)) L.push(b.item);
+      await kvGrava(q, "acoes", L.slice(-300)); return { ok: true, acoes: L }; }
+    if (/^check_/.test(a)) { const L = (await kvLer(q, ["check"])).check || [];
+      if (a === "check_novo") { const x = { id: id(), vend: semAc(b.vend) || "TODOS", dia: diaOk(b.dia), texto: txt(b.texto, 1500), em: new Date().toISOString() }; if (!x.texto) throw new Error("Escreva o que você viu"); L.push(x); }
+      else if (a === "check_apaga") { const i = L.findIndex(x => x.id === b.id); if (i >= 0) L.splice(i, 1); }
+      else if (a === "check_volta" && b.item && !L.some(x => x.id === b.item.id)) L.push(b.item);
+      await kvGrava(q, "check", L.slice(-500)); return { ok: true, check: L }; }
+    throw new Error("Ação desconhecida");
+  });
+}
+
+// ---------- IA: o que fazer com base no que está no VERMELHO ----------
+const SIS = `Você é o gerente comercial da Miami Place (loja de iPhone lacrado e seminovo, Shopping Serramar, Caraguatatuba). O dono usa o método NPA:
+N = números (faturamento, margem, aparelhos 70% seminovo / 30% lacrado, assistência, acessório) · P = processo (Estímulo: checklist da porta, ligações, story, feed, comparecimento, atendimento, avaliação Google, pós-venda → Orçamento: apresentação, valor, negociação/condições, sondagem → Fechamento e motivo do não fechamento) · A = ação · C = check.
+Regra: comece pelo que está VERMELHO (menos de 80% do esperado até hoje) e descubra no P a causa provável. Cada ação é algo concreto que o vendedor faz HOJE ou nesta semana, com quantidade (ex.: "ligar para 10 clientes de seminovo do mês passado oferecendo troca"), ou uma frase pronta de WhatsApp. Nunca invente preço ou número que não esteja nos dados. Português do Brasil, frases curtas, sem jargão.`;
+const SCH = { type: "object", required: ["diagnostico", "acoes"], properties: { diagnostico: { type: "string" }, acoes: { type: "array", items: { type: "object", required: ["texto", "porque"], properties: { texto: { type: "string" }, porque: { type: "string" } } } } } };
+async function ia(db, b) {
+  const P = await painel(db, { dia: b.dia }), v = P.vendedores.find(x => x.vendedor === semAc(b.vend));
+  if (!v) throw new Error("Vendedor sem números no mês");
+  const checks = P.check.filter(c => c.vend === v.vendedor || c.vend === "TODOS").slice(-15).map(c => c.dia + ": " + c.texto);
+  const acoes = P.acoes.filter(a => a.vend === v.vendedor).slice(-10).map(a => (a.feito ? "[feita] " : "[aberta] ") + a.texto);
+  const dados = { dia: P.dia, diaDoMes: P.d + "/" + P.diasMes, metas: P.cfg, numeros: { fat: v.fat, margem: v.margem, iphone: v.iphone, aparelhos: v.aparelhos, assist: v.assist, acess: v.acess },
+    estimulosHoje: v.est, estimulosMes: v.estMes, myaMes: v.p, anotacoesDoGerente: checks, acoesAnteriores: acoes };
+  const A = require("./_analise")._int;
+  const j = await A.gemini(A.GEM_ANALISE, { systemInstruction: { parts: [{ text: SIS }] }, contents: [{ role: "user", parts: [{ text: "VENDEDOR: " + v.vendedor + "\nDADOS: " + JSON.stringify(dados) + "\nDevolva o diagnóstico (2 a 3 frases: onde está o vermelho e a causa provável no P) e de 3 a 5 ações." }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: SCH, temperature: 0.3 } });
+  const r = JSON.parse(A.gemTexto(j)); return { vend: v.vendedor, diagnostico: txt(r.diagnostico, 900), acoes: (r.acoes || []).slice(0, 6).map(a => ({ texto: txt(a.texto, 400), porque: txt(a.porque, 300) })) };
+}
+
+module.exports = { painel, salva, ia, ESTIMULOS, CFG_PADRAO };

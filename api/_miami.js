@@ -403,4 +403,4 @@ async function miami(b) {
     return r;
   } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
 }
-module.exports = { miami };
+module.exports = { miami, vendasComLucro };

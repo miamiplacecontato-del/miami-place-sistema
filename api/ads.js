@@ -664,6 +664,15 @@ module.exports = async (req, res) => {
   { const q1 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q1.get("op") === "ana_fav") { const H = (await store().hgetall("ana:fav").catch(() => ({}))) || {}; return send(res, 200, { itens: Object.values(H).map(v => { try { return JSON.parse(v); } catch (_) { return null; } }).filter(Boolean).sort((a, b) => String(b.em).localeCompare(String(a.em))) }); } }
   { const q2 = new URL(req.url, "http://x").searchParams; if (req.method === "GET" && q2.get("op") === "ia_fases") return send(res, 200, await require("./_analise").fases(String(q2.get("ids") || "").split(",").map(x => x.trim()).filter(x => x && !/^[gw]:/.test(x)).slice(0, 120))); }
   if (await require("./_lib").bloqueiaVendApp(req, res)) return;
+  // 🎯 NPA (api/_npa.js): números, processo, ação e check de cada vendedor — só gerência
+  { const qn = new URL(req.url, "http://x").searchParams, opn = String(qn.get("op") || "");
+    if (opn === "npa" || opn === "npa_ia") { if (await require("./_lib").soDono(req, res)) return; const NP = require("./_npa");
+      try {
+        if (req.method === "GET" && opn === "npa") return send(res, 200, await NP.painel(store(), { dia: qn.get("dia") }));
+        const bn = await readBody(req).catch(() => ({}));
+        if (opn === "npa_ia") return send(res, 200, await NP.ia(store(), bn));
+        return send(res, 200, await NP.salva(bn));
+      } catch (e) { return send(res, 400, { error: { code: "npa", message: e.message } }); } } }
   // 📣 MARKETING · ofertas do Grupo VIP (api/_mkt.js) — gerente e equipe
   { const qk = new URL(req.url, "http://x").searchParams, opk = String(qk.get("op") || "");
     if (/^mkt_/.test(opk)) { const MK = require("./_mkt"), dbk = store();
