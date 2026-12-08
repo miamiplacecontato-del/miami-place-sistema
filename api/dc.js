@@ -61,6 +61,9 @@ module.exports = async (req, res) => {
     // ECONOMIA DO REDIS (08/12/2026): cada evento do WhatsApp lia a chave no Redis; agora ela fica 5 min na memória
     const db = store(), cm = global._wahaChave, mem = cm && Date.now() - cm.em < 300000, chave = mem ? cm.v : (db ? await db.hget("waha:status", "chave").catch(() => null) : null);
     if (chave && !mem) global._wahaChave = { em: Date.now(), v: chave };
+    // 08/12/2026: com o Redis travado a chave não era lida e TODA mensagem do WhatsApp era recusada (conversas sumiram). Cópia na Vercel: WAHA_CHAVE
+    const chave2 = process.env.WAHA_CHAVE || "";
+    if (chave2 && safeEq(String(q.get("k") || ""), chave2)) { if (!chave) global._wahaChave = { em: Date.now(), v: chave2 }; } else
     if (!chave || !safeEq(String(q.get("k") || ""), chave)) return send(res, 401, { error: { code: "chave", message: "chave inválida" } });
     // 1) guarda a mensagem no nosso banco (todas, recebidas e enviadas)  2) rastreio de anúncio
     const corpo = await readBody(req).catch(() => ({}));

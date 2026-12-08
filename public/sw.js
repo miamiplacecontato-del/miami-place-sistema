@@ -1,5 +1,5 @@
 // Guarda a "casca" do app para abrir rápido e mesmo sem internet. Dados (/api) nunca ficam aqui.
-const SHELL = "gs-shell-v597";
+const SHELL = "gs-shell-v598";
 const ARQUIVOS = "gs-arquivos";
 const FILES = ["/", "/shim.js", "/manifest.webmanifest", "/icon-180.png", "/icon-192.png", "/icon-512.png"];
 
