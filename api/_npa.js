@@ -42,13 +42,17 @@ async function numeros(q, dia, cfg) {
     const fatTotal = x.fat + x.assist, margem = x.fat ? x.lucro / x.fat * 100 : null;
     // déficit de lucro até agora (o que faltou para as vendas darem a margem da meta) e a margem que o PRÓXIMO iPhone
     // (ticket médio da meta: R$ 170 mil ÷ 24 = R$ 7.084) precisa ter para cobrir o déficit e voltar para 20%
+    // LUCRO NAS PRÓXIMAS VENDAS (Paulo 08/12): para o MÊS fechar com 20% sobre a meta de vendas (iPhone + acessório),
+    // quanto lucro ainda falta, com que margem o resto das vendas tem que sair e quanto dá por iPhone que falta vender
+    const metaV = cfg.iphone + cfg.acess, lucroFalta = cfg.margem / 100 * metaV - x.lucro, vendaFalta = Math.max(0, metaV - x.fat), iphFalta = Math.max(1, cfg.iphones - x.iphones);
+    const prox = { lucroFalta: r2(Math.max(0, lucroFalta)), vendaFalta: r2(vendaFalta), margem: vendaFalta > 0 ? r2(lucroFalta / vendaFalta * 100) : null, porIphone: r2(Math.max(0, lucroFalta) / iphFalta), iphFalta, metaLucroMes: r2(cfg.margem / 100 * metaV) };
     const deficit = cfg.margem / 100 * x.fat - x.lucro, ticket = cfg.iphone / cfg.iphones, precisa = deficit > 0.5 ? (cfg.margem / 100 * ticket + deficit) / ticket * 100 : null;
     const semiPct = x.iphones ? x.semi / x.iphones * 100 : null;
     const it = (real, meta) => ({ real: r2(real), metaMes: meta, metaHoje: r2(meta * pr), pct: meta ? real / (meta * pr) : null, falta: r2(Math.max(0, meta - real)), porDia: r2(Math.max(0, meta - real) / Math.max(1, Math.round(cfg.dias * (1 - pr)))) });
     return { vendedor: x.vendedor, vendas: x.vendas, semPag: x.semPag, os: x.os,
       fat: { ...it(fatTotal, cfg.fat), mediaDia: r2(fatTotal / diasTrab), metaDia: r2(cfg.fat / cfg.dias) }, iphone: it(x.apar, cfg.iphone), acess: it(x.acc, cfg.acess), assist: it(x.assist, cfg.assist),
       aparelhos: { ...it(x.iphones, cfg.iphones), semi: x.semi, lacr: x.lacr, semiPct: semiPct == null ? null : r2(semiPct), pctMix: semiPct == null ? null : semiPct / cfg.semi },
-      margem: { real: margem == null ? null : r2(margem), meta: cfg.margem, pct: margem == null ? null : margem / cfg.margem, lucro: r2(x.lucro), metaLucro: r2(cfg.margem / 100 * x.fat), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
+      prox, margem: { real: margem == null ? null : r2(margem), meta: cfg.margem, pct: margem == null ? null : margem / cfg.margem, lucro: r2(x.lucro), metaLucro: r2(cfg.margem / 100 * x.fat), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
   }).sort((a, b) => b.fat.real - a.fat.real);
   return { mes: m, dia, d, diasMes, pr, linhas };
 }
