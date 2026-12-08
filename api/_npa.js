@@ -5,7 +5,7 @@ const { Client } = require("pg");
 const ESQ = `create table if not exists public.npa_kv (k text primary key, v jsonb not null, em timestamptz default now())`;
 const LOJA = 1;
 // metas individuais do mês (o Paulo pode trocar na tela)
-const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 24, semi: 70, assist: 20000, acess: 10000, dias: 24, fora: ["PAULO"] };
+const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 24, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
 // ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
 const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["ligacao", "Ligações"], ["story", "Story / status"], ["feed", "Feed (post)"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
 // ORÇAMENTO e FECHAMENTO: notas da MyA (0–100) das conversas do mês
@@ -36,7 +36,9 @@ async function numeros(q, dia, cfg) {
   // assistência: OS recebidas no mês (mesma conta da comissão de 5%)
   try { const ex = await require("./_financas").comExtras(q, m, new Set()); for (const [vend, e] of Object.entries(ex)) { const x = de0(semAc(vend)); x.assist += e.os.bruto; x.os += e.os.n; } } catch (_) {}
   const pr = d / diasMes;
-  const linhas = Object.values(por).filter(x => !/SEM VENDEDOR/.test(x.vendedor) && !(cfg.fora || []).map(semAc).includes(x.vendedor)).map(x => {
+  const SO = (cfg.so && cfg.so.length ? cfg.so : CFG_PADRAO.so).map(semAc); SO.forEach(n => { if (!Object.keys(por).some(k => primeiro(k) === primeiro(n))) de0(n); });
+  const diasTrab = Math.max(1, cfg.dias * pr);
+  const linhas = Object.values(por).filter(x => SO.some(n => primeiro(n) === primeiro(x.vendedor))).map(x => {
     const fatTotal = x.fat + x.assist, margem = x.fat ? x.lucro / x.fat * 100 : null;
     // déficit de lucro até agora (o que faltou para as vendas darem a margem da meta) e a margem que o PRÓXIMO iPhone
     // (ticket médio da meta: R$ 170 mil ÷ 24 = R$ 7.084) precisa ter para cobrir o déficit e voltar para 20%
@@ -44,9 +46,9 @@ async function numeros(q, dia, cfg) {
     const semiPct = x.iphones ? x.semi / x.iphones * 100 : null;
     const it = (real, meta) => ({ real: r2(real), metaMes: meta, metaHoje: r2(meta * pr), pct: meta ? real / (meta * pr) : null, falta: r2(Math.max(0, meta - real)), porDia: r2(Math.max(0, meta - real) / Math.max(1, Math.round(cfg.dias * (1 - pr)))) });
     return { vendedor: x.vendedor, vendas: x.vendas, semPag: x.semPag, os: x.os,
-      fat: it(fatTotal, cfg.fat), iphone: it(x.apar, cfg.iphone), acess: it(x.acc, cfg.acess), assist: it(x.assist, cfg.assist),
+      fat: { ...it(fatTotal, cfg.fat), mediaDia: r2(fatTotal / diasTrab), metaDia: r2(cfg.fat / cfg.dias) }, iphone: it(x.apar, cfg.iphone), acess: it(x.acc, cfg.acess), assist: it(x.assist, cfg.assist),
       aparelhos: { ...it(x.iphones, cfg.iphones), semi: x.semi, lacr: x.lacr, semiPct: semiPct == null ? null : r2(semiPct), pctMix: semiPct == null ? null : semiPct / cfg.semi },
-      margem: { real: margem == null ? null : r2(margem), meta: cfg.margem, pct: margem == null ? null : margem / cfg.margem, lucro: r2(x.lucro), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
+      margem: { real: margem == null ? null : r2(margem), meta: cfg.margem, pct: margem == null ? null : margem / cfg.margem, lucro: r2(x.lucro), metaLucro: r2(cfg.margem / 100 * x.fat), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
   }).sort((a, b) => b.fat.real - a.fat.real);
   return { mes: m, dia, d, diasMes, pr, linhas };
 }
@@ -79,7 +81,7 @@ const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6
 async function salva(b) {
   return comBanco(async q => {
     const a = String(b.acao || "");
-    if (a === "cfg") { const c = {}; for (const k of ["fat", "margem", "iphone", "iphones", "semi", "assist", "acess", "dias"]) if (+b.cfg[k] > 0) c[k] = +b.cfg[k]; c.fora = Array.isArray(b.cfg.fora) ? b.cfg.fora.map(x => semAc(x)).filter(Boolean).slice(0, 20) : CFG_PADRAO.fora; await kvGrava(q, "cfg", c); return { ok: true, cfg: { ...CFG_PADRAO, ...c } }; }
+    if (a === "cfg") { const c = {}; for (const k of ["fat", "margem", "iphone", "iphones", "semi", "assist", "acess", "dias"]) if (+b.cfg[k] > 0) c[k] = +b.cfg[k]; c.so = Array.isArray(b.cfg.so) && b.cfg.so.length ? b.cfg.so.map(x => semAc(x)).filter(Boolean).slice(0, 20) : CFG_PADRAO.so; await kvGrava(q, "cfg", c); return { ok: true, cfg: { ...CFG_PADRAO, ...c } }; }
     if (a === "est") { const dia = diaOk(b.dia), k = "est:" + dia, cur = (await kvLer(q, [k]))[k] || {}, v = semAc(b.vend), it = String(b.item || "");
       if (!v || !ESTIMULOS.some(e => e[0] === it)) throw new Error("Item inválido"); cur[v] = cur[v] || {}; if (["sim", "nao"].includes(b.valor)) cur[v][it] = b.valor; else delete cur[v][it]; await kvGrava(q, k, cur); return { ok: true }; }
     if (/^acao_/.test(a)) { const L = (await kvLer(q, ["acoes"])).acoes || [];
