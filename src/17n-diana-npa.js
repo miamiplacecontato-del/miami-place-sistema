@@ -22,7 +22,7 @@ function npaLinhas(d){const c=d.cfg,dd=d.dia.slice(8,10)+"/"+d.dia.slice(5,7),at
   return{p:ap.pctMix==null?null:Math.min(ap.pctMix,1.0001),pt:ap.semiPct==null?"—":Math.round(ap.semiPct)+"%",a:ap.semiPct==null?"sem venda":"semi / "+(100-Math.round(ap.semiPct))+"% lacrado",b:"vendeu "+ap.semi+" semi + "+ap.lacr+" lacrado",x:fS+fL?"faltam "+fS+" semi + "+fL+" lacrado (meta "+mS+" + "+mL+")":"meta "+mS+" semi + "+mL+" lacrado batida ✓"}}],
  ["Margem",v=>({p:v.margem.pct,pt:v.margem.real==null?"—":(Math.round(v.margem.real*10)/10+"").replace(".",",")+"%",a:"de "+c.margem+"%",b:"lucro limpo das vendas: "+npaRs(v.margem.lucro)})],
  ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*v.dias.pr)})],
- ["Lucro nas próximas",v=>{const pr=v.prox,f=pr.iphFalta,pd=f/Math.max(1,v.dias.rest);return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:pr.margem==null?"—":(Math.round(pr.margem*10)/10+"").replace(".",",")+"%",a:"de margem nas próximas",b:"≈ "+npaRs(pr.porIphone)+" de lucro em cada iPhone",x:"faltam "+f+" iPhone"+(f===1?"":"s")+" → "+npaUn(pd)+" por dia ("+Math.round(v.dias.rest)+" dias de trabalho)"}}],
+ ["Lucro nas próximas",v=>{const pr=v.prox,f=pr.iphFalta,pd=f/Math.max(1,v.dias.rest);return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:pr.margem==null?"—":(Math.round(pr.margem*10)/10+"").replace(".",",")+"%",a:"de margem",b:"≈ "+npaRs(pr.porIphone)+" de lucro por iPhone",x:"faltam "+f+" → "+npaUn(pd)+" iPhone/dia ("+Math.round(v.dias.rest)+" dias)"}}],
  ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:ate(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":"")})],
  ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:ate(v.acess.metaHoje)})]]}
 function npaN(d){const V=d.vendedores;if(!V.length)return`<div style="color:#A1A1AA;padding:20px">Nenhuma venda de vendedor neste mês ainda.</div>`;
@@ -79,12 +79,12 @@ function dianaNpa(){const N=S.npa,d=N.d;if((!d||d.dia!==(N.dia||npaOntem()))&&!N
 // ---------- foto do N (PNG) para mandar no grupo da gerência ----------
 function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem números para a foto");const V=d.vendedores,L=npaLinhas(d),c0=200,cw=250,W=c0+cw*V.length+40,rh=84,H=170+rh*L.length+24,s=2;
  const cv=document.createElement("canvas");cv.width=W*s;cv.height=H*s;const g=cv.getContext("2d");g.scale(s,s);g.fillStyle="#0F0F11";g.fillRect(0,0,W,H);
- const t=(x,y,txt,font,cor,al)=>{g.font=font;g.fillStyle=cor;g.textAlign=al||"left";g.fillText(txt,x,y)};
+ const t=(x,y,txt,font,cor,al,mx)=>{g.font=font;g.fillStyle=cor;g.textAlign=al||"left";if(mx)g.fillText(txt,x,y,Math.max(20,mx));else g.fillText(txt,x,y)};
  const dt=d.dia.split("-").reverse().join("/");t(20,44,"NPA · NÚMEROS DO MÊS","800 26px Arial","#E5B94F");t(20,74,"Miami Place · do dia 1º até "+dt+" (dia "+d.d+" de "+d.diasMes+")","15px Arial","#A1A1AA");
  t(20,98,"% = quanto cada um já fez da SUA meta até o dia · vermelho até 79% · amarelo 80% a 99% · verde 100% ou mais","13px Arial","#71717A");
  g.fillStyle="#1A1A1D";g.fillRect(10,116,W-20,44);t(20,144,"PARÂMETRO","800 14px Arial","#929299");V.forEach((v,i)=>t(c0+i*cw+10,144,npaNome(v.vendedor).toUpperCase()+" · "+v.vendas+" venda"+(v.vendas===1?"":"s"),"800 15px Arial","#F4F4F5"));
  L.forEach(([n,f],r)=>{const y=160+r*rh;if(r%2){g.fillStyle="#141416";g.fillRect(10,y,W-20,rh)}t(20,y+36,n,"700 16px Arial","#E4E4E7");
-  V.forEach((v,i)=>{const o=f(v),x=c0+i*cw+10;g.fillStyle=npaCor(o.p);g.beginPath();g.arc(x+7,y+30,7,0,7);g.fill();const pt=o.pt||npaPc(o.p);t(x+22,y+37,pt,"900 22px Arial",npaCor(o.p));g.font="900 22px Arial";const w=g.measureText(pt).width;t(x+30+w,y+36,o.a,"700 15px Arial","#F4F4F5");t(x,y+58,o.b,"13px Arial","#A1A1AA");if(o.x)t(x,y+77,o.x,"12px Arial","#71717A");if(o.y)t(x,y+95,o.y,"12px Arial","#71717A")})});
+  V.forEach((v,i)=>{const o=f(v),x=c0+i*cw+10;g.fillStyle=npaCor(o.p);g.beginPath();g.arc(x+7,y+30,7,0,7);g.fill();const pt=o.pt||npaPc(o.p);t(x+22,y+37,pt,"900 22px Arial",npaCor(o.p));g.font="900 22px Arial";const w=g.measureText(pt).width;t(x+30+w,y+36,o.a,"700 15px Arial","#F4F4F5",0,cw-40-w);t(x,y+58,o.b,"13px Arial","#A1A1AA",0,cw-16);if(o.x)t(x,y+77,o.x,"12px Arial","#71717A",0,cw-16);if(o.y)t(x,y+95,o.y,"12px Arial","#71717A",0,cw-16)})});
  cv.toBlob(async b=>{const nome="NPA "+d.dia+".png",arq=new File([b],nome,{type:"image/png"});
   try{if(navigator.canShare&&navigator.canShare({files:[arq]})&&/iPhone|Android/i.test(navigator.userAgent)){await navigator.share({files:[arq],title:"NPA "+dt});return}}catch(_){}
   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();a.remove();toast("📸 Foto salva: "+nome)},"image/png")}
