@@ -41,10 +41,11 @@ function ckFolha(){const f=ckForm();if(!f)return"";const c=ckRasDe(f),sem=ckSemT
   <div class="ckbts"><button type="button" class="ghost" data-ckimprime>🖨 Imprimir termo</button><button type="button" class="pri" data-cksalva>✓ Salvar checklist na OS</button></div>
  </div>`}
 const CK_CSS=`<style>.ckos{margin:0 0 12px}.ckos button{margin:0 8px 6px 0}
-.ckfolha{width:min(860px,100%);margin:0 0 16px;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(10,31,117,.08)}
+.ckfolha{width:100%;box-sizing:border-box;margin:0 0 16px;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(10,31,117,.08)}
 .cktopo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e5e7eb;background:#f8fafc}.cktopo b{font-size:1.05rem;color:#111}.cktopo small{display:block;color:#555;font-size:.78rem;margin-top:2px}
 .ckx{border:0!important;background:#eef0f4!important;color:#333!important;border-radius:50%;width:34px;height:34px;cursor:pointer}
-.ckcorpo{padding:6px 18px 14px}.cksec{margin:16px 0 6px;font-weight:800;font-size:.76rem;letter-spacing:.06em;text-transform:uppercase;color:#0a1f75}.ckgr{margin:10px 0 2px;font-size:.74rem;font-weight:700;color:#6b7280}
+.ckcorpo{padding:6px 18px 14px;columns:400px 3;column-gap:32px;column-rule:1px solid #eef0f4}
+.ckcorpo .ckl,.ckcorpo .ckacs,.ckcorpo textarea{break-inside:avoid}.ckcorpo .cksec,.ckcorpo .ckgr{break-after:avoid;break-inside:avoid}.ckcorpo .ckaviso{column-span:all}.ckcorpo .cksec:first-of-type{margin-top:10px}.cksec{margin:16px 0 6px;font-weight:800;font-size:.76rem;letter-spacing:.06em;text-transform:uppercase;color:#0a1f75}.ckgr{margin:10px 0 2px;font-size:.74rem;font-weight:700;color:#6b7280}
 .ckl{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #e5e7eb}.ckl span{font-size:.88rem;color:#111}.ckl em{font-size:.76rem;color:#9ca3af}.ckl input{width:110px;border:1px solid #d1d5db!important;background:#fff!important;color:#111!important;-webkit-text-fill-color:#111!important;border-radius:8px;padding:6px 8px}
 .ckbloq span{color:#9ca3af}.ckseg{display:flex;gap:4px;flex:none}.ckseg button{border:1px solid #d1d5db!important;background:#fff!important;color:#374151!important;-webkit-text-fill-color:#374151!important;border-radius:8px;padding:5px 9px;font-size:.76rem;cursor:pointer;white-space:nowrap}
 .ckseg button[aria-pressed=true]{background:var(--c)!important;border-color:var(--c)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:700}
