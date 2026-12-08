@@ -11,16 +11,16 @@ const npaPc=p=>p==null?"—":Math.round(p*100)+"%";
 const npaRs=v=>"R$ "+Math.round(+v||0).toLocaleString("pt-BR");
 const npaNome=v=>{const s=String(v||"").toLowerCase().split(/\s+/)[0]||"";return s.charAt(0).toUpperCase()+s.slice(1)};
 // as linhas do N (as mesmas na tela e na foto do grupo)
-function npaLinhas(d){const c=d.cfg;return[
- ["Faturamento",v=>({p:v.fat.pct,a:npaRs(v.fat.real),b:"de "+npaRs(v.fat.metaHoje)+" até hoje",x:"média "+npaRs(v.fat.mediaDia)+"/dia de "+npaRs(v.fat.metaDia)+" ("+npaPc(v.fat.mediaDia/v.fat.metaDia)+")",y:"falta "+npaRs(v.fat.falta)+" → "+npaRs(v.fat.porDia)+"/dia agora"})],
- ["iPhone (R$)",v=>({p:v.iphone.pct,a:npaRs(v.iphone.real),b:"de "+npaRs(v.iphone.metaHoje),x:"meta mês "+npaRs(c.iphone)})],
- ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"de "+(Math.round(v.aparelhos.metaHoje*10)/10+"").replace(".",",")+" até hoje",x:"meta "+c.iphones+"/mês · ~1 por dia"})],
- ["Seminovo × lacrado",v=>({p:v.aparelhos.pctMix==null?null:Math.min(v.aparelhos.pctMix,1.0001),a:v.aparelhos.semiPct==null?"—":Math.round(v.aparelhos.semiPct)+"% / "+(100-Math.round(v.aparelhos.semiPct))+"%",b:v.aparelhos.semi+" semi · "+v.aparelhos.lacr+" lacr.",x:"meta "+c.semi+"/"+(100-c.semi)})],
- ["Margem",v=>({p:v.margem.pct,a:v.margem.real==null?"—":(v.margem.real+"").replace(".",",")+"%",b:"lucro "+npaRs(v.margem.lucro)+" de "+npaRs(v.margem.metaLucro)+" (meta "+c.margem+"%)",x:v.margem.precisa!=null?"déficit "+npaRs(v.margem.deficit)+" → próximo iPhone com "+Math.round(v.margem.precisa)+"%":v.margem.real==null?"":"sobra "+npaRs(-v.margem.deficit)+" de lucro"})],
- ["Lucro do mês",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:"de "+npaRs(v.prox.metaLucroMes*d.pr)+" até hoje · meta "+npaRs(v.prox.metaLucroMes)+" no mês",x:"vendas "+npaRs(v.margem.lucro)+" + assistência "+npaRs(v.prox.lucroOs),y:"falta "+npaRs(v.prox.lucroFalta)})],
- ["Lucro nas próximas",v=>({p:v.prox.margem==null?null:v.prox.margem<=c.margem?1:c.margem/v.prox.margem,pt:v.prox.margem==null?"—":(Math.round(v.prox.margem*10)/10+"").replace(".",",")+"%",a:"de margem",b:"faltam "+npaRs(v.prox.lucroFalta)+" de lucro em "+npaRs(v.prox.vendaFalta)+" de vendas",x:"≈ "+npaRs(v.prox.porIphone)+" de lucro por iPhone ("+v.prox.iphFalta+" que faltam)",y:v.margem.precisa!=null?"agora: próximo iPhone com "+Math.round(v.margem.precisa)+"% cobre o déficit":"meta de lucro do mês "+npaRs(v.prox.metaLucroMes)})],
- ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:"de "+npaRs(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":""),x:npaRs(c.assist/c.dias)+"/dia de trabalho"})],
- ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:"de "+npaRs(v.acess.metaHoje),x:npaRs(c.acess/c.dias)+"/dia de trabalho"})]]}
+function npaLinhas(d){const c=d.cfg,ate=v=>"de "+npaRs(v)+" até hoje";return[
+ ["Faturamento",v=>({p:v.fat.pct,a:npaRs(v.fat.real),b:ate(v.fat.metaHoje),x:"precisa "+npaRs(v.fat.porDia)+"/dia"})],
+ ["iPhone (R$)",v=>({p:v.iphone.pct,a:npaRs(v.iphone.real),b:ate(v.iphone.metaHoje)})],
+ ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"de "+(Math.round(v.aparelhos.metaHoje*10)/10+"").replace(".",",")+" até hoje"})],
+ ["Seminovo × lacrado",v=>({p:v.aparelhos.pctMix==null?null:Math.min(v.aparelhos.pctMix,1.0001),a:v.aparelhos.semiPct==null?"—":Math.round(v.aparelhos.semiPct)+"% / "+(100-Math.round(v.aparelhos.semiPct))+"%",b:v.aparelhos.semi+" semi · "+v.aparelhos.lacr+" lacrado"})],
+ ["Margem",v=>({p:v.margem.pct,a:v.margem.real==null?"—":(v.margem.real+"").replace(".",",")+"%",b:"meta "+c.margem+"%"})],
+ ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*d.pr)})],
+ ["Lucro nas próximas",v=>({p:v.prox.margem==null?null:v.prox.margem<=c.margem?1:c.margem/v.prox.margem,pt:v.prox.margem==null?"—":(Math.round(v.prox.margem*10)/10+"").replace(".",",")+"%",a:"de margem",b:"≈ "+npaRs(v.prox.porIphone)+" de lucro por iPhone"})],
+ ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:ate(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":"")})],
+ ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:ate(v.acess.metaHoje)})]]}
 function npaN(d){const V=d.vendedores;if(!V.length)return`<div style="color:#A1A1AA;padding:20px">Nenhuma venda de vendedor neste mês ainda.</div>`;
  const th="text-align:left;padding:10px 12px;color:#929299;font-size:.74rem;font-weight:800;letter-spacing:.05em;border-bottom:1px solid #29292D;white-space:nowrap";
  const cel=o=>`<td style="padding:10px 12px;border-bottom:1px solid #202024;vertical-align:top;min-width:150px"><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:1.15rem;color:${npaCor(o.p)};-webkit-text-fill-color:${npaCor(o.p)}">${o.pt||npaPc(o.p)}</b><span style="color:#F4F4F5;font-weight:700;font-size:.86rem">${esc(o.a)}</span></div><div style="color:#A1A1AA;font-size:.74rem">${esc(o.b)}</div>${o.x?`<div style="color:#71717A;font-size:.72rem">${esc(o.x)}</div>`:""}${o.y?`<div style="color:#71717A;font-size:.72rem">${esc(o.y)}</div>`:""}</td>`;
@@ -67,7 +67,7 @@ function dianaNpa(){const N=S.npa,d=N.d;if((!d||d.dia!==(N.dia||TODAY))&&!N.carr
  const corpo=N.aba==="p"?npaP(d):N.aba==="a"?npaA(d):N.aba==="c"?npaC(d):npaN(d);
  return dianaShell("npa",topo+(N.cfgAberto?npaCfg(d):"")+`<div style="${box}">${corpo}</div>`)}
 // ---------- foto do N (PNG) para mandar no grupo da gerência ----------
-function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem números para a foto");const V=d.vendedores,L=npaLinhas(d),c0=200,cw=250,W=c0+cw*V.length+40,rh=108,H=170+rh*L.length+70,s=2;
+function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem números para a foto");const V=d.vendedores,L=npaLinhas(d),c0=200,cw=250,W=c0+cw*V.length+40,rh=84,H=170+rh*L.length+24,s=2;
  const cv=document.createElement("canvas");cv.width=W*s;cv.height=H*s;const g=cv.getContext("2d");g.scale(s,s);g.fillStyle="#0F0F11";g.fillRect(0,0,W,H);
  const t=(x,y,txt,font,cor,al)=>{g.font=font;g.fillStyle=cor;g.textAlign=al||"left";g.fillText(txt,x,y)};
  const dt=d.dia.split("-").reverse().join("/");t(20,44,"NPA · NÚMEROS DO MÊS","800 26px Arial","#E5B94F");t(20,74,"Miami Place · do dia 1º até "+dt+" (dia "+d.d+" de "+d.diasMes+")","15px Arial","#A1A1AA");
@@ -75,7 +75,6 @@ function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem
  g.fillStyle="#1A1A1D";g.fillRect(10,116,W-20,44);t(20,144,"PARÂMETRO","800 14px Arial","#929299");V.forEach((v,i)=>t(c0+i*cw+10,144,npaNome(v.vendedor).toUpperCase()+" · "+v.vendas+" venda"+(v.vendas===1?"":"s"),"800 15px Arial","#F4F4F5"));
  L.forEach(([n,f],r)=>{const y=160+r*rh;if(r%2){g.fillStyle="#141416";g.fillRect(10,y,W-20,rh)}t(20,y+36,n,"700 16px Arial","#E4E4E7");
   V.forEach((v,i)=>{const o=f(v),x=c0+i*cw+10;g.fillStyle=npaCor(o.p);g.beginPath();g.arc(x+7,y+30,7,0,7);g.fill();const pt=o.pt||npaPc(o.p);t(x+22,y+37,pt,"900 22px Arial",npaCor(o.p));g.font="900 22px Arial";const w=g.measureText(pt).width;t(x+30+w,y+36,o.a,"700 15px Arial","#F4F4F5");t(x,y+58,o.b,"13px Arial","#A1A1AA");if(o.x)t(x,y+77,o.x,"12px Arial","#71717A");if(o.y)t(x,y+95,o.y,"12px Arial","#71717A")})});
- t(20,H-26,"Meta individual: faturamento "+npaRs(d.cfg.fat)+" · margem "+d.cfg.margem+"% · "+d.cfg.iphones+" aparelhos ("+d.cfg.semi+"/"+(100-d.cfg.semi)+" semi/lacrado) · assistência "+npaRs(d.cfg.assist)+" · acessório "+npaRs(d.cfg.acess),"13px Arial","#929299");
  cv.toBlob(async b=>{const nome="NPA "+d.dia+".png",arq=new File([b],nome,{type:"image/png"});
   try{if(navigator.canShare&&navigator.canShare({files:[arq]})&&/iPhone|Android/i.test(navigator.userAgent)){await navigator.share({files:[arq],title:"NPA "+dt});return}}catch(_){}
   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();a.remove();toast("📸 Foto salva: "+nome)},"image/png")}
