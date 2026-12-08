@@ -8,6 +8,8 @@ if(process.argv.includes("--conferir")){console.log(atual===html?"igual":"DIFERE
 // confere o JavaScript antes de gravar: erro de digitação não chega ao ar
 const js=ordem.filter(n=>n.endsWith(".js")).map(n=>fs.readFileSync(path.join(R,"src",n),"utf8")).join("\n");
 try{new Function(js)}catch(e){console.error("ERRO no JavaScript, nada gravado:",e.message);process.exit(1)}
+// Mac da loja (iMac 2013, macOS Catalina = Safari 14/15): regex com lookbehind "(?<=" / "(?<!" é erro de sintaxe lá e a página inteira não abre (v592)
+{const ruim=["(?<=","(?<!","??=","||=","&&=","static {"].filter(p=>js.includes(p));if(ruim.length){console.error("ERRO: o Safari do Mac da loja não entende "+ruim.join(" ")+" — troque antes de montar. Nada gravado.");process.exit(1)}}
 if(atual===html&&fs.existsSync(path.join(R,"public/diana.html"))){console.log("sem mudança");process.exit(0)}
 fs.writeFileSync(alvo,html);
 // cópia para diana.miamiplace.com.br: o iPhone lê o nome do app do HTML ("Adicionar à Tela de Início"), então o nome tem que estar fixo na página desse endereço

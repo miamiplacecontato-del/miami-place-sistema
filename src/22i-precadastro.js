@@ -8,7 +8,7 @@ function precadLe(msgs,tel){
   const ult=(re,g)=>{let r="",m;const rg=new RegExp(re.source,re.flags.includes("g")?re.flags:re.flags+"g");while((m=rg.exec(R)))r=(m[g||1]||"").trim();return r};
   const d={nome:ult(/nome\s*completo\s*[:\-]\s*([^\n]+)/i),nasc:"",cep:"",numero:"",cpf:"",tel:"",email:""};
   const nasc=ult(/nascimento\s*[:\-]?\s*([^\n]+)/i),mN=(nasc||R).match(/(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})/);if(mN)d.nasc=mN[1].padStart(2,"0")+"/"+mN[2].padStart(2,"0")+"/"+(mN[3].length===2?(+mN[3]>30?"19":"20")+mN[3]:mN[3]);
-  const cl=ult(/cep[^:\n]*[:\-]\s*([^\n]+)/i),mC=cl?cl.match(/(?<!\d)(\d{5})\s*-?\s*(\d{3})(?!\d)\s*[,\-]?\s*(?:n[ºo°.]*\s*)?([^\n]*)/i):R.match(/(?<!\d)(\d{5})-(\d{3})(?!\d)/);if(mC){d.cep=mC[1]+mC[2];d.numero=(mC[3]||"").replace(/^[,\s\-]+/,"").trim()}
+  const cl=ult(/cep[^:\n]*[:\-]\s*([^\n]+)/i),mC=cl?cl.match(/(?:^|[^0-9])(\d{5})\s*-?\s*(\d{3})(?!\d)\s*[,\-]?\s*(?:n[ºo°.]*\s*)?([^\n]*)/i):R.match(/(?:^|[^0-9])(\d{5})-(\d{3})(?!\d)/);if(mC){d.cep=mC[1]+mC[2];d.numero=(mC[3]||"").replace(/^[,\s\-]+/,"").trim()}
   const cp=ult(/cpf\s*[:\-]?\s*([\d.\-\s]{11,18})/i),mP=(cp||R).match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/);if(mP)d.cpf=D(mP[0]);
   const tl=ult(/telefone\s*[:\-]?\s*([^\n]+)/i);d.tel=D(tl).slice(-11)||D(tel).slice(-11);
   if(!d.nome){const ls=R.split(/\n/).map(x=>x.trim()).filter(x=>/^[A-Za-zÀ-ÿ'. ]{5,}$/.test(x)&&x.split(/\s+/).length>=2&&!/cpf|e-?mail|cep|nascimento|telefone/i.test(x));if(ls.length)d.nome=ls[ls.length-1]}
