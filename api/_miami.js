@@ -290,10 +290,26 @@ const consultas = {
     const t = (await q(`select count(*)::int n, coalesce(sum(valor),0)::float8 soma from public.caixa where loja_id=$1 and to_char(data,'YYYY-MM')=$2 and ${cond}`, [LOJA, m]))[0];
     return { itens, totais: t, mes: m };
   },
+  // PAINEL DA MANUTENÇÃO (Paulo, 08/12/2026): tudo das OS num lugar — recebido, lucro, situação, abertas há quantos dias, por vendedor, serviços mais feitos, 6 meses
+  async osPainel(q, b) {
+    const F = require("./_financas"), m = mesOk(b.mes) || new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
+    const fin = await F.osMes(q, m); let vend = {}; try { vend = await F.comExtras(q, m, new Set()); } catch (_) {}
+    const meses = []; for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 - i, 1)); meses.push(d.toISOString().slice(0, 7)); }
+    const serie = []; for (const x of meses) { const o = x === m ? fin : await F.osMes(q, x); serie.push({ mes: x, recebido: o.recebido, lucro: o.lucro, n: o.n }); }
+    const L = await q("select o.id_mf id, o.codigo, o.cliente_nome, o.situacao, left(o.dados->>'dataCriacao',10) criada, left(o.dados->>'dataFinalizacao',10) finalizada, (o.dados->>'valorTotal')::float8 vt, o.dados->>'vendedorNome' vend, o.dados->>'tecnicoNome' tec, left(o.dados->>'defeito',120) defeito, e.dados ex from public.ordens_servico o left join public.os_extra e on e.id_mf=o.id_mf where o.loja_id=$1 order by o.id_mf desc limit 400", [LOJA]);
+    const arr = v => (Array.isArray(v) ? v : []);
+    const lista = L.map(o => { const x = o.ex || {}, sv = arr(x.servicos), pc = arr(x.pecas), pg = arr(x.pagamentos).filter(p => (p.mov || "Receita") === "Receita");
+      const vServ = sv.reduce((a, z) => a + (+z.cobranca || 0) - (+z.desconto || 0), 0) + pc.reduce((a, z) => a + (+z.venda || 0) * (+z.q || 1) - (+z.desconto || 0), 0), pago = pg.reduce((a, z) => a + (+z.valor || 0), 0);
+      const ap = arr(x.aparelhos)[0]; return { id: o.id, codigo: o.codigo, cliente: o.cliente_nome, situacao: o.situacao || "Sem situação", criada: o.criada, finalizada: o.finalizada, vend: o.vend || "", tec: o.tec || x.tecnico || "", defeito: o.defeito || "",
+        total: Math.max(+o.vt || 0, vServ, pago), pago, custo: sv.reduce((a, z) => a + (+z.custo || 0) + (+z.taxa || 0), 0) + pc.reduce((a, z) => a + (+z.custo || 0) * (+z.q || 1) + (+z.taxa || 0), 0),
+        servicos: sv.map(z => z.servico).filter(Boolean), aparelho: ap ? (typeof ap === "string" ? ap : ap.descricao || ap.modelo || "") : "", loja: /REPARO LOJA/i.test(o.cliente_nome || "") }; });
+    return { mes: m, fin: { recebido: fin.recebido, liquido: fin.liquido, custo: fin.custo, lucro: fin.lucro, n: fin.n, consertoLoja: fin.consertoLoja, consertos: fin.consertos },
+      vend: Object.entries(vend).map(([k, v]) => ({ vendedor: k, n: v.os.n, bruto: v.os.bruto, liq: v.os.liq, com: v.os.com })).filter(x => x.n).sort((a, b2) => b2.bruto - a.bruto), serie, lista };
+  },
   async os(q, b) {
-    const f = ["loja_id=$1"], p = [LOJA], t = String(b.q || "").trim();
-    if (t) { p.push(like(t)); const n = "$" + p.length; f.push(`(cliente_nome ilike ${n} or dados->>'defeito' ilike ${n} or codigo::text = trim(both '%' from ${n}))`); }
-    return { itens: await q(`select id_mf id, codigo, cliente_nome, cliente_id_mf cliente_id, situacao, left(dados->>'dataCriacao',10) criada, (dados->>'valorTotal')::float8 total, left(dados->>'defeito',90) defeito from public.ordens_servico where ${f.join(" and ")} order by id_mf desc limit 200`, p) };
+    const f = ["o.loja_id=$1"], p = [LOJA], t = String(b.q || "").trim();
+    if (t) { p.push(like(t)); const n = "$" + p.length; f.push(`(o.cliente_nome ilike ${n} or o.dados->>'defeito' ilike ${n} or o.codigo::text = trim(both '%' from ${n}))`); }
+    return { itens: await q(`select o.id_mf id, o.codigo, o.cliente_nome, o.cliente_id_mf cliente_id, o.situacao, left(o.dados->>'dataCriacao',10) criada, greatest(coalesce((o.dados->>'valorTotal')::float8,0), coalesce((select sum(coalesce((x->>'cobranca')::float8,0)-coalesce((x->>'desconto')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'servicos')='array' then e.dados->'servicos' else '[]'::jsonb end) x),0) + coalesce((select sum(coalesce((x->>'venda')::float8,0)*coalesce(nullif(x->>'q','')::float8,1)-coalesce((x->>'desconto')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'pecas')='array' then e.dados->'pecas' else '[]'::jsonb end) x),0), coalesce((select sum(coalesce((x->>'valor')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'pagamentos')='array' then e.dados->'pagamentos' else '[]'::jsonb end) x where coalesce(x->>'mov','Receita')='Receita'),0)) total, left(o.dados->>'defeito',90) defeito from public.ordens_servico o left join public.os_extra e on e.id_mf=o.id_mf where ${f.join(" and ")} order by o.id_mf desc limit 200`, p) };
   },
   async osdash(q) {
     return { itens: await q(`select id_mf id, codigo, cliente_nome, situacao, left(dados->>'dataCriacao',10) criada, left(dados->>'dataFinalizacao',10) finalizada, dados->>'tecnicoNome' tecnico, (dados->>'valorTotal')::float8 total, left(dados->>'defeito',90) defeito from public.ordens_servico where loja_id=$1 order by id_mf desc limit 2000`, [LOJA]) };
