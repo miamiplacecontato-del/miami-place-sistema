@@ -7,7 +7,7 @@ const LOJA = 1;
 // metas individuais do mês (o Paulo pode trocar na tela)
 const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 25, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
 // ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
-const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["ligacao", "Ligações"], ["story", "Story / status"], ["feed", "Feed (post)"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
+const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["ligacao", "Ligações"], ["story", "Story / status"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
 // ORÇAMENTO e FECHAMENTO: notas da MyA (0–100) das conversas do mês
 const ORC = [["apresentacao", "Apresentação"], ["valor", "Valor"], ["objecoes", "Negociação / condições"], ["sondagem", "Sondagem"]], FECH = [["fechamento", "Fechamento"], ["followup", "Follow-up"]];
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -105,7 +105,7 @@ async function painel(db, o = {}) {
     // estímulos do mês: quantos dias cada item foi marcado como feito
     const AU = await autoDe(q, dia);
     const EM = await q("select k, v from public.npa_kv where k like $1", ["est:" + dia.slice(0, 7) + "-%"]), estMes = {};
-    EM.filter(r => r.k.slice(4) <= dia).forEach(r => { for (const [vend, it] of Object.entries(r.v || {})) { const e = estMes[vend] || (estMes[vend] = { dias: 0, feitos: 0, marcados: 0 }); e.dias++; for (const val of Object.values(it || {})) { if (val === "sim") e.feitos++; if (val) e.marcados++; } } });
+    EM.filter(r => r.k.slice(4) <= dia).forEach(r => { for (const [vend, it] of Object.entries(r.v || {})) { const e = estMes[vend] || (estMes[vend] = { dias: 0, feitos: 0, marcados: 0 }); e.dias++; for (const val of ESTIMULOS.map(([ek]) => (it || {})[ek])) { if (val === "sim") e.feitos++; if (val) e.marcados++; } } });
     const [N, P] = await Promise.all([numeros(q, dia, cfg), processo(dia)]);
     const pDe = nome => Array.isArray(P) ? P.find(p => primeiro(p.nome) === primeiro(nome)) || null : null;
     return { dia, cfg, estimulos: ESTIMULOS, orc: ORC, fech: FECH, mes: N.mes, d: N.d, diasMes: N.diasMes, pr: N.pr,
