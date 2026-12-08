@@ -11,7 +11,8 @@ const D = path.join(process.env.VAULT || "C:/Users/cpaul/Downloads/SEGUNDO CEREB
   fs.mkdirSync(D, { recursive: true });
   execSync(`git archive --format=zip -o "${path.join(D, "codigo-gerencia-app.zip")}" HEAD`, { cwd: APP });
   const B = require(path.join(APP, "api/_backup"));
-  const r = await B.exportaRedis(); fs.writeFileSync(path.join(D, "dados-do-app-redis.json"), JSON.stringify(r));
+  // Redis fora do ar (ex.: limite do plano Upstash) não pode impedir o backup do código e do banco
+  let r = null; try { r = await B.exportaRedis(); fs.writeFileSync(path.join(D, "dados-do-app-redis.json"), JSON.stringify(r)); } catch (e) { console.log("AVISO: Redis fora do backup: " + String(e.message || e).slice(0, 120)); fs.writeFileSync(path.join(D, "REDIS-FICOU-DE-FORA.txt"), String(e.message || e)); }
   const d = await B.exporta(); fs.writeFileSync(path.join(D, "banco-de-dados-completo.json.gz"), zlib.gzipSync(JSON.stringify(d)));
   fs.writeFileSync(path.join(D, "banco-tabelas.txt"), Object.entries(d.tabelas).map(([t, x]) => t + ": " + x.linhas.length).join("\n"));
   fs.writeFileSync(path.join(D, `LEIA-ME - Backup ${ver}.md`), `# 💾 Backup completo — ${ver} (${dia})\n\n${oque ? oque + "\n\n" : ""}- \`codigo-gerencia-app.zip\` — código (sem senhas)\n- \`banco-de-dados-completo.json.gz\` — Supabase (${Object.keys(d.tabelas).length} tabelas)\n- \`dados-do-app-redis.json\` — Redis (${Object.keys((r && r.dados) || {}).length} chaves)\n\nRestaurar o Redis: \`node scripts/restaurar-redis.js "<arquivo>"\` com as chaves UPSTASH_REDIS_REST_* do .env.segredos.\n`);
