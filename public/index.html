@@ -6217,7 +6217,8 @@ function npaCarrega(){const N=S.npa;if(N.carr)return;N.carr=true;N.erro="";
  fetch("/api/ads?op=npa&dia="+(N.dia||npaOntem()),{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);N.d=j;N.em=Date.now()})
   .catch(e=>{N.erro=e.message}).finally(()=>{N.carr=false;if(S.dianaSub==="npa")mpVai(false)})}
 async function npaPost(op,b){const r=await fetch("/api/ads?op="+op,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j}
-const npaCor=p=>p==null?"#71717A":p>=1?"#22C55E":p>=.8?"#EAB308":"#EF4444";
+// cor pelo % que aparece (arredondado): até 79% vermelho, 80–99% amarelo, 100%+ verde
+const npaCor=p=>{if(p==null)return"#71717A";const n=Math.round(p*100);return n>=100?"#22C55E":n>=80?"#EAB308":"#EF4444"};
 const npaPc=p=>p==null?"—":Math.round(p*100)+"%";
 const npaRs=v=>"R$ "+Math.round(+v||0).toLocaleString("pt-BR");
 const npaNome=v=>{const s=String(v||"").toLowerCase().split(/\s+/)[0]||"";return s.charAt(0).toUpperCase()+s.slice(1)};
@@ -6282,7 +6283,7 @@ function npaFoto(){const d=S.npa.d;if(!d||!d.vendedores.length)return toast("Sem
  const cv=document.createElement("canvas");cv.width=W*s;cv.height=H*s;const g=cv.getContext("2d");g.scale(s,s);g.fillStyle="#0F0F11";g.fillRect(0,0,W,H);
  const t=(x,y,txt,font,cor,al)=>{g.font=font;g.fillStyle=cor;g.textAlign=al||"left";g.fillText(txt,x,y)};
  const dt=d.dia.split("-").reverse().join("/");t(20,44,"NPA · NÚMEROS DO MÊS","800 26px Arial","#E5B94F");t(20,74,"Miami Place · do dia 1º até "+dt+" (dia "+d.d+" de "+d.diasMes+")","15px Arial","#A1A1AA");
- t(20,98,"% = quanto cada um já fez da SUA meta até o dia · vermelho < 80% · amarelo 80–99% · verde 100%+","13px Arial","#71717A");
+ t(20,98,"% = quanto cada um já fez da SUA meta até o dia · vermelho até 79% · amarelo 80% a 99% · verde 100% ou mais","13px Arial","#71717A");
  g.fillStyle="#1A1A1D";g.fillRect(10,116,W-20,44);t(20,144,"PARÂMETRO","800 14px Arial","#929299");V.forEach((v,i)=>t(c0+i*cw+10,144,npaNome(v.vendedor).toUpperCase()+" · "+v.vendas+" venda"+(v.vendas===1?"":"s"),"800 15px Arial","#F4F4F5"));
  L.forEach(([n,f],r)=>{const y=160+r*rh;if(r%2){g.fillStyle="#141416";g.fillRect(10,y,W-20,rh)}t(20,y+36,n,"700 16px Arial","#E4E4E7");
   V.forEach((v,i)=>{const o=f(v),x=c0+i*cw+10;g.fillStyle=npaCor(o.p);g.beginPath();g.arc(x+7,y+30,7,0,7);g.fill();const pt=o.pt||npaPc(o.p);t(x+22,y+37,pt,"900 22px Arial",npaCor(o.p));g.font="900 22px Arial";const w=g.measureText(pt).width;t(x+30+w,y+36,o.a,"700 15px Arial","#F4F4F5");t(x,y+58,o.b,"13px Arial","#A1A1AA");if(o.x)t(x,y+77,o.x,"12px Arial","#71717A");if(o.y)t(x,y+95,o.y,"12px Arial","#71717A")})});
