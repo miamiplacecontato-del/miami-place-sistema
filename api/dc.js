@@ -11,7 +11,40 @@ const crypto = require("crypto");
 const PREV = { audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 Figurinha" };
 // nome editado / achado pela IA e campos livres do cliente (chave = 8 últimos dígitos do telefone)
 const EXTRA_SQL = "create table if not exists public.crm_contato_extra (tel8 text primary key, nome text, nome_manual boolean not null default false, campos jsonb not null default '[]'::jsonb, por text, atualizado_em timestamptz not null default now()); alter table public.crm_contato_extra enable row level security;";
-async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false } = {}) {
+// PÓS-COMPRA (Paulo, 08/12/2026): sai das VENDAS REAIS, não mais do que a IA achou na conversa. Entra todo cliente com
+// venda concluída de APARELHO (iPhone, iPad, Apple Watch, AirPods, MacBook) ou de CABO/ADAPTADOR/CARREGADOR ORIGINAL Apple.
+// Capa, película, assistência e cabo/fonte de outra marca (Hmaston, Kaidi) não contam. Sem prazo: cliente que comprou fica.
+// Quem nunca conversou no WhatsApp aparece também (conversa nova pelo número do cadastro). Ordem: compra mais recente primeiro.
+const POS_ITEM = `upper(coalesce(i.tipo,'')) not in ('CAPA','PELICULA','PELICULA 3D','PELICULA CAMERA','ASSISTENCIA') and coalesce(i.produto,'') !~* '(hmaston|hmaaston|kaidi)'
+  and (upper(coalesce(i.tipo,'')) in ('IPHONE','CELULAR','IPAD','APPLE WATCH','AIRPODS','MACBOOK','APARELHO')
+    or (coalesce(i.produto,'') ~* '(iphone|ipad|apple watch|airpods|macbook)' and coalesce(i.produto,'') !~* '(capa|case|pel[ií]cula|cabo|adaptador|carregador|fonte|pulseira)')
+    or (coalesce(i.produto,'') ~* '(cabo|adaptador|carregador|fonte)' and coalesce(i.produto,'') ~* '(apple|original)'))`;
+async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "" } = {}) {
+  const R = (await k.query(`with q as (select v.id_mf, v.data, v.cliente_id_mf, v.vendedor, v.cliente_nome, string_agg(distinct i.produto, ' + ') prods
+              from public.vendas v join public.venda_itens i on i.venda_id_mf = v.id_mf and i.loja_id = v.loja_id
+              where v.status = 'concluido' and ${POS_ITEM} group by 1,2,3,4,5),
+            c as (select distinct on (right(regexp_replace(cl.telefone,'\\D','','g'), 8)) right(regexp_replace(cl.telefone,'\\D','','g'), 8) tel8, regexp_replace(cl.telefone,'\\D','','g') dig,
+                coalesce(nullif(trim(cl.nome),''), q.cliente_nome) nome, q.data, q.prods, q.vendedor svend, (select count(*) from q q2 where q2.cliente_id_mf = q.cliente_id_mf)::int ncompras
+              from q join public.clientes cl on cl.id_mf = q.cliente_id_mf where length(regexp_replace(coalesce(cl.telefone,''),'\\D','','g')) >= 10
+              order by right(regexp_replace(cl.telefone,'\\D','','g'), 8), q.data desc),
+            u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' order by chat, criado_em desc),
+            t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc),
+            ch as (select distinct on (right(t.telefone, 8)) right(t.telefone, 8) tel8, t.chat, u.texto, u.tipo, u.de_mim, u.criado_em from t join u using (chat) order by right(t.telefone, 8), u.criado_em desc)
+            select c.*, ch.chat, ch.texto, ch.tipo, ch.de_mim, ch.criado_em, cv.vendedor from c left join ch using (tel8) left join public.conv_vendedor cv on cv.chat = ch.chat
+            where ($1 = '' or c.nome ilike '%' || $1 || '%' or c.prods ilike '%' || $1 || '%' or ($2 <> '' and c.dig like '%' || $2 || '%'))
+            and ($5 = '' or lower(split_part(trim(coalesce(c.svend,'')), ' ', 1)) = $5 or coalesce(trim(cv.vendedor),'') = '' or lower(trim(cv.vendedor)) = 'miami place'
+                 or exists (select 1 from unnest(string_to_array(lower(cv.vendedor), ',')) x where split_part(trim(x), ' ', 1) = $5))
+            order by c.data desc limit $3 offset $4`, [busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0]])).rows;
+  const dt = d => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" });
+  return R.map(r => { const tel = r.dig.length >= 12 && r.dig.startsWith("55") ? r.dig : "55" + r.dig, chat = r.chat || tel + "@c.us", quem = r.vendedor || r.svend || "";
+    return { id: "w:" + chat, name: r.nome || "+" + tel, contactName: r.nome || "+" + tel, contactId: tel, tel, isGroup: false, grupo: false, diana: true,
+      waiting: !!r.chat && !r.de_mim, lastFromClient: r.chat ? !r.de_mim : null, attendants: quem ? String(quem).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "",
+      lastMessageDate: new Date(r.data).toISOString(), lastMessageBody: (r.chat ? "🛍️ " : "🆕 sem conversa · 🛍️ ") + dt(r.data) + " · " + String(r.prods || "").slice(0, 120) + (r.ncompras > 1 ? " · " + r.ncompras + " compras" : ""),
+      compra: { data: r.data, itens: r.prods, vendedor: r.svend, compras: r.ncompras, semConversa: !r.chat }, leadId: null }; });
+}
+// NÃO INICIADO (Paulo, 08/12/2026): status=novo → só conversas que o CLIENTE começou e que ninguém da loja respondeu (nenhuma mensagem nossa).
+async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false, novo = false } = {}) {
+  if (pos) return wPosCompra(k, { busca, dig, take, skip, eu });
   const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
             t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc),
@@ -20,7 +53,8 @@ async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip
             where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ce.cnome ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
             and ($6 = '' or coalesce(trim(v.vendedor),'') = '' or lower(trim(v.vendedor)) = 'miami place' or exists (select 1 from unnest(string_to_array(lower(v.vendedor), ',')) x where split_part(trim(x), ' ', 1) in ($6, $7)))
             and ($8::boolean is false or right(coalesce(t.telefone,''), 8) in (select r from pos))
-            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
+            and ($9::boolean is false or (u.chat not like '%@g.us' and not exists (select 1 from public.wa_mensagens m where m.chat = u.chat and m.de_mim)))
+            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos, !!novo])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
   const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {};
   return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
             waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
@@ -234,7 +268,7 @@ module.exports = async (req, res) => {
         if (q.get("op") === "wconvs") {
           const espera = q.get("status") === "waiting", busca = String(q.get("q") || "").trim(), dig = busca.replace(/\D/g, "");
           const take = Math.min(100, +q.get("take") || 50), skip = Math.max(0, +q.get("skip") || 0);
-          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm, pos: q.get("status") === "pos" });
+          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm, pos: q.get("status") === "pos", novo: q.get("status") === "novo" });
           const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
           return send(res, 200, { data, count: tot });
         }
