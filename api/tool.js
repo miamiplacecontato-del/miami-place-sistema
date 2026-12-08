@@ -296,6 +296,8 @@ async function montaCatalogo() {
   };
   ven.sort((a, b) => String(a.dataVenda).localeCompare(String(b.dataVenda))).forEach(x => guarda(x, false));
   est.filter(x => !x.excluido).sort((a, b) => String(a.dataEntrada).localeCompare(String(b.dataEntrada))).forEach(x => guarda(x, true));
+  const dbN = store(), novos = dbN ? await dbN.hgetall("est:modelosNovos").catch(() => null) : null; // modelos criados no Miami Phone (08/12/2026)
+  for (const v of Object.values(novos || {})) { const m = typeof v === "string" ? JSON.parse(v) : v; if (m && m.id && !mod[m.id]) mod[m.id] = m; }
   const ord = o => Object.entries(o).map(([id, nome]) => ({ id: +id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt", { numeric: true }));
   const tam = n => parseInt(n) * (/TB/i.test(n) ? 1024 : 1);
   return { em: Date.now(), modelos: Object.values(mod).sort((a, b) => (b.aparelho - a.aparelho) || a.tipo.localeCompare(b.tipo) || a.nome.localeCompare(b.nome, "pt", { numeric: true })),
@@ -476,6 +478,7 @@ async function modeloSalvar(res, b) {
     let m = (cat.modelos || []).find(x => x.id === id);
     if (m) Object.assign(m, { nome, tipoId, tipo }); else { const ref = (cat.modelos || []).find(x => x.tipoId === tipoId) || {}; m = { id, nome, tipo, tipoId, aparelho: !!ref.aparelho, categoriaId: ref.categoriaId, subCategoriaId: ref.subCategoriaId, marcaId: ref.marcaId }; cat.modelos.push(m); }
     if (db) await db.hset("est:catalogo2", "v", JSON.stringify(cat)).catch(() => {});
+    if (db) await db.hset("est:modelosNovos", String(id), JSON.stringify(m)).catch(() => {});
     send(res, 200, { ok: true, modelo: m });
   } catch (e) { send(res, ["valor", "duplicado"].includes(e.code) ? 400 : 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 300) } }); }
 }
@@ -488,7 +491,7 @@ async function modeloExcluir(res, b) {
     if (usa) throw new McpError("valor", "Esse modelo ainda tem produto no estoque (" + (usa.descricao || usa.id) + "): não dá para excluir");
     const txt = (r => typeof r === "string" ? r : JSON.stringify(r))(await (await session(ct)).call("MERCADO_FONE_-_Excluir_Modelo", { id }));
     if (/erro|error|falh|n[aã]o foi poss/i.test(txt) && !/"success"\s*:\s*true/i.test(txt)) throw new McpError("mercado_fone", "O Mercado Fone não deixou excluir (talvez tenha venda com esse modelo): " + txt.slice(0, 200));
-    const db = store(), cat = await catLe(db); cat.modelos = (cat.modelos || []).filter(x => x.id !== id);
+    const db = store(), cat = await catLe(db); cat.modelos = (cat.modelos || []).filter(x => x.id !== id); if (db) await db.hdel("est:modelosNovos", String(id)).catch(() => {});
     if (db) await db.hset("est:catalogo2", "v", JSON.stringify(cat)).catch(() => {});
     send(res, 200, { ok: true });
   } catch (e) { send(res, ["valor"].includes(e.code) ? 400 : 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 300) } }); }
