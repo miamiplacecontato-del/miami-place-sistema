@@ -58,7 +58,9 @@ module.exports = async (req, res) => {
   }
   // webhook do WAHA (sem login): a chave na URL é gerada pelo app (op=waha_cfg) e guardada no Redis
   if (q.get("op") === "waha") {
-    const db = store(), chave = db ? await db.hget("waha:status", "chave").catch(() => null) : null;
+    // ECONOMIA DO REDIS (08/12/2026): cada evento do WhatsApp lia a chave no Redis; agora ela fica 5 min na memória
+    const db = store(), cm = global._wahaChave, mem = cm && Date.now() - cm.em < 300000, chave = mem ? cm.v : (db ? await db.hget("waha:status", "chave").catch(() => null) : null);
+    if (chave && !mem) global._wahaChave = { em: Date.now(), v: chave };
     if (!chave || !safeEq(String(q.get("k") || ""), chave)) return send(res, 401, { error: { code: "chave", message: "chave inválida" } });
     // 1) guarda a mensagem no nosso banco (todas, recebidas e enviadas)  2) rastreio de anúncio
     const corpo = await readBody(req).catch(() => ({}));
@@ -296,21 +298,22 @@ module.exports = async (req, res) => {
     // pulso: as 25 conversas mais recentes só com a hora da última mensagem (o app pergunta a cada 5 s para saber o que mudou).
     // Guardado 4 s no Redis para várias telas abertas não estourarem o limite do DataCrazy.
     if (q.get("op") === "pulso") {
-      const db = store(), raw = db ? await db.hget("dc:pulso", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
-      if (c && Date.now() - c.em < 3000) return send(res, 200, paraMim(c));
+      // ECONOMIA DO REDIS (08/12/2026): o pulso roda a cada 5 s em cada tela aberta; o atalho de 3 s agora fica na memória do servidor, não no Redis
+      const db = null, c = global._pulsoMem || null;
+      if (c && Date.now() - c.em < 4000) return send(res, 200, paraMim(c));
       // 26/11: tudo pelo WhatsApp próprio (WAHA → Supabase). O DataCrazy só volta se CRM_FONTE=datacrazy na Vercel.
       if (process.env.CRM_FONTE !== "datacrazy") {
         const k = await require("./_mensagens").conecta(); let W = [];
         try { W = await wConvs(k, { take: 25 }); } catch (e) { if (c) return send(res, 200, paraMim(c)); throw e; } finally { await k.end().catch(() => {}); }
         const out = { em: Date.now(), l: W.map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient, d: x })) };
-        if (db) db.hset("dc:pulso", "v", JSON.stringify(out)).catch(() => {});
+        global._pulsoMem = out;
         return send(res, 200, paraMim(out));
       }
       const [r, W] = await Promise.all([dc.conversas({ status: "all", take: 25 }).catch(() => (c ? null : { data: [] })), (async () => { const k = await require("./_mensagens").conecta();
         try { return (await k.query("select distinct on (chat) chat, de_mim, criado_em from public.wa_mensagens where criado_em > now() - interval '7 days' and chat ~ '@(c\.us|lid|s\.whatsapp\.net)$' order by chat, criado_em desc")).rows.sort((x, y) => y.criado_em - x.criado_em).slice(0, 25); } finally { await k.end().catch(() => {}); } })().catch(() => [])]);
       const lDc = r ? r.data.filter(x => !x.isGroup).map(x => ({ id: x.id, u: x.lastMessageDate, w: x.waiting, c: x.lastFromClient, d: x })) : c.l.filter(x => !String(x.id).startsWith("w:"));
       const out = { em: Date.now(), l: lDc.concat(W.map(x => ({ id: "w:" + x.chat, u: new Date(x.criado_em).toISOString(), w: !x.de_mim, c: !x.de_mim }))) };
-      if (db) db.hset("dc:pulso", "v", JSON.stringify(out)).catch(() => {});
+      global._pulsoMem = out;
       return send(res, 200, out);
     }
     // ficha do cliente direto no DataCrazy (0,1–0,5 s; pelo n8n levava vários segundos ou travava).

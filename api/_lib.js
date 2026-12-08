@@ -43,9 +43,13 @@ const assinaGer = uid => crypto.createHmac("sha256", sigKey()).update("gerencia-
 const gerToken = uid => "g." + uid + "." + assinaGer(uid);
 // A senha de cada usuário é guardada só como hash (não dá para ler de volta).
 const hashSenha = senha => crypto.createHmac("sha256", sigKey()).update("pw:" + String(senha)).digest("hex");
+// ECONOMIA DO REDIS (08/12/2026: o plano grátis estourou em 8 dias): cada pedido de um vendedor lia o usuário 2–3 vezes.
+// Agora fica 60 s na memória do servidor (troca de senha/acesso vale em até 1 min).
+const _usuMem = new Map();
 async function leUsuario(uid) {
   const db = store(); if (!db || !uid) return null;
-  try { const raw = await db.hget("usuarios", uid); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  const m = _usuMem.get(uid); if (m && Date.now() - m.em < 60000) return m.u;
+  try { const raw = await db.hget("usuarios", uid), u = raw ? JSON.parse(raw) : null; _usuMem.set(uid, { em: Date.now(), u }); return u; } catch { return null; }
 }
 // Lê o cookie e devolve {papel, uid?} (sem ir ao banco) ou null.
 function leSessao(req) {
@@ -165,8 +169,22 @@ function fileStore() {
     async keys() { return Object.keys(load()); }
   };
 }
+// CONTADOR DO REDIS (08/12/2026): conta os comandos por chave e grava a soma no Supabase (tabela redis_uso) a cada 3 min,
+// para saber quem gasta o limite do plano. Nunca atrapalha o pedido: se falhar, só perde a contagem.
+const _rdUso = {}; let _rdFlush = Date.now();
+function rdConta(args) {
+  const k = String(args[0] || "") + " " + String(args[1] || "").slice(0, 60); _rdUso[k] = (_rdUso[k] || 0) + 1;
+  if (Date.now() - _rdFlush < 180000 || !process.env.SUPABASE_DB_URL) return; _rdFlush = Date.now();
+  const L = Object.entries(_rdUso); for (const [x] of L) delete _rdUso[x]; if (!L.length) return;
+  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  (async () => { const { Client } = require("pg"), c = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
+    try { await c.connect(); await c.query("create table if not exists public.redis_uso (dia date not null, chave text not null, n bigint not null default 0, primary key (dia, chave))");
+      await c.query("insert into public.redis_uso (dia, chave, n) select $1::date, x.k, x.n from unnest($2::text[], $3::bigint[]) as x(k, n) on conflict (dia, chave) do update set n = public.redis_uso.n + excluded.n", [dia, L.map(x => x[0]), L.map(x => x[1])]);
+    } catch (_) {} finally { await c.end().catch(() => {}); } })();
+}
 function redisStore(cfg) {
   const cmd = async (...args) => {
+    try { rdConta(args); } catch (_) {}
     const r = await fetch(cfg.url, { method: "POST", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" }, body: JSON.stringify(args) });
     const j = await r.json();
     if (j.error) throw new Error(j.error);
