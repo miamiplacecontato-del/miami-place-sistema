@@ -6219,14 +6219,14 @@ function npaCarrega(){const N=S.npa;if(N.carr)return;N.carr=true;N.erro="";
 async function npaPost(op,b){const r=await fetch("/api/ads?op="+op,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j}
 // cor pelo % que aparece (arredondado): até 79% vermelho, 80–99% amarelo, 100%+ verde
 const npaCor=p=>{if(p==null)return"#71717A";const n=Math.round(p*100);return n>=100?"#22C55E":n>=80?"#EAB308":"#EF4444"};
-const npaPc=p=>p==null?"—":Math.round(p*100)+"%";
+const npaUn=n=>(Math.round((+n||0)*10)/10+"").replace(".",","),npaPc=p=>p==null?"—":Math.round(p*100)+"%";
 const npaRs=v=>"R$ "+Math.round(+v||0).toLocaleString("pt-BR");
 const npaNome=v=>{const s=String(v||"").toLowerCase().split(/\s+/)[0]||"";return s.charAt(0).toUpperCase()+s.slice(1)};
 // as linhas do N (as mesmas na tela e na foto do grupo)
 function npaLinhas(d){const c=d.cfg,dd=d.dia.slice(8,10)+"/"+d.dia.slice(5,7),ate=v=>"meta dele até "+dd+": "+npaRs(v);return[
  ["Faturamento",v=>({p:v.fat.pct,a:npaRs(v.fat.real),b:ate(v.fat.metaHoje),x:"precisa "+npaRs(v.fat.porDia)+"/dia"})],
  ["iPhone (R$)",v=>({p:v.iphone.pct,a:npaRs(v.iphone.real),b:ate(v.iphone.metaHoje)})],
- ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"meta dele até "+dd+": "+Math.max(1,Math.round(v.aparelhos.metaHoje))+" un."})],
+ ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"meta dele até "+dd+": "+Math.max(1,Math.round(v.aparelhos.metaHoje))+" un.",x:"média "+npaUn(v.aparelhos.real/Math.max(1,c.dias*d.pr))+"/dia de "+npaUn(c.iphones/c.dias)+" · precisa "+npaUn(v.aparelhos.porDia)+"/dia"})],
  ["Seminovo × lacrado",v=>({p:v.aparelhos.pctMix==null?null:Math.min(v.aparelhos.pctMix,1.0001),a:v.aparelhos.semiPct==null?"—":Math.round(v.aparelhos.semiPct)+"% / "+(100-Math.round(v.aparelhos.semiPct))+"%",b:v.aparelhos.semi+" semi · "+v.aparelhos.lacr+" lacrado"})],
  ["Margem",v=>({p:v.margem.pct,pt:v.margem.real==null?"—":(Math.round(v.margem.real*10)/10+"").replace(".",",")+"%",a:"de "+c.margem+"%",b:"lucro limpo das vendas: "+npaRs(v.margem.lucro)})],
  ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*d.pr)})],

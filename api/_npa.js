@@ -5,7 +5,7 @@ const { Client } = require("pg");
 const ESQ = `create table if not exists public.npa_kv (k text primary key, v jsonb not null, em timestamptz default now())`;
 const LOJA = 1;
 // metas individuais do mês (o Paulo pode trocar na tela)
-const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 24, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
+const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 25, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
 // ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
 const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["ligacao", "Ligações"], ["story", "Story / status"], ["feed", "Feed (post)"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
 // ORÇAMENTO e FECHAMENTO: notas da MyA (0–100) das conversas do mês
