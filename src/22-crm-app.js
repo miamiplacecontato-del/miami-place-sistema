@@ -547,6 +547,8 @@ function iaSugHTML(C){if(!C||/^g:/.test(String(C.id)))return"";const s=S.iaSug[C
  const curto=!aberto?(s.mensagem?resp(s.mensagem,0):`<div style="margin-top:6px;color:#A1A1AA">${esc(s.acao||s.conselho)}</div>`):"";
  const corpo=aberto?[
   s.mensagem?sec("Resposta recomendada",(s.objetivo?`<div style="color:#A1A1AA;font-size:.74rem">Objetivo: ${esc(s.objetivo)}</div>`:"")+resp(s.mensagem,0)):"",
+  s.dor?sec("🎯 Dor do cliente",`<div style="background:#1A1012;border:1px solid #5A2A30;border-radius:10px;padding:8px 10px;color:#F4D4D8">${esc(s.dor)}</div>`):"",
+  (s.perguntas||[]).length?sec("❓ Perguntas-chave que faltam",s.perguntas.map((p,i)=>`<div style="display:flex;gap:6px;align-items:center;margin-top:5px;background:#101016;border:1px solid #26262C;border-radius:10px;padding:6px 8px"><span style="flex:1;color:#E4E4E7;font-size:.86rem">${esc(p)}</span><button type="button" class="ghost sm" data-iausa="${50+i}">Usar</button></div>`).join("")):"",
   (s.alternativas||[]).length?`<details style="margin-top:6px"><summary style="cursor:pointer;color:#A1A1AA;font-size:.76rem">Outras opções (${s.alternativas.length})</summary>${s.alternativas.map((a,i)=>resp(a,i+1)).join("")}</details>`:"",
   s.midia&&s.midiaRoteiro?sec("Mande também",`<div style="background:#1A1410;border:1px solid #5A3A1E;border-radius:10px;padding:8px 10px;color:#FCD9B0"><b>${{video:"📹 Vídeo de 30 s",audio:"🎤 Áudio curto",foto:"📸 Foto real",prova_social:"⭐ Prova social"}[s.midia]||"📎 Mídia"}</b><div style="margin-top:4px;color:#E4E4E7">${esc(s.midiaRoteiro)}</div></div>`):"",
   s.acao?sec("Próxima ação",`<b style="color:#E4E4E7">${esc(s.acao)}</b>${s.acaoMotivo?`<div style="color:#A1A1AA;margin-top:2px">Por quê: ${esc(s.acaoMotivo)}</div>`:""}`):"",
@@ -558,7 +560,7 @@ function iaSugHTML(C){if(!C||/^g:/.test(String(C.id)))return"";const s=S.iaSug[C
  ].join(""):"";
  const caixa=emb?"margin:0":largo?"position:fixed;right:16px;top:72px;bottom:76px;width:340px;overflow-y:auto;z-index:40;box-shadow:0 10px 30px #0008":"margin:0 8px 6px;max-height:55vh;overflow-y:auto";
  return`<div id="iaSug" data-largo="${largo?1:0}" style="${caixa};padding:10px 12px;border:1px solid #2A2A30;border-radius:12px;background:#15151B;font-size:.8rem">${topo}${curto}${corpo}</div>${largo?"<style>#chatBox,.chattopo,.crmenvia{margin-right:356px!important}</style>":""}`}
-function iaTextoDe(i){const s=S.iaSug[(S.crmChat||{}).id]||{};return i==0?s.mensagem||"":(s.alternativas||[])[i-1]||""}
+function iaTextoDe(i){const s=S.iaSug[(S.crmChat||{}).id]||{};return i>=50?(s.perguntas||[])[i-50]||"":i==0?s.mensagem||"":(s.alternativas||[])[i-1]||""}
 document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=e.target.closest("[data-iausa],[data-iaenvia],[data-iatoggle],[data-iareler]");if(!t)return;e.preventDefault();const C=S.crmChat;if(!C)return;
  if(t.hasAttribute("data-iatoggle")){S.iaAberto=!S.iaAberto;const b=document.getElementById("iaSug");if(b)b.outerHTML=iaSugHTML(C);return}
  if(t.hasAttribute("data-iareler")){t.disabled=true;t.textContent="Relendo…";try{const r=await fetch("/api/ads",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"analise_refaz",id:C.id})});if(!r.ok)throw new Error(r.status===403?"só o gerente pode pedir agora":"HTTP "+r.status);await iaBusca(C);toast("✓ Copiloto atualizado")}catch(err){toast("Não deu: "+err.message);t.disabled=false;t.textContent="🔄 Reler agora"}return}
@@ -623,6 +625,40 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.targ
  const L=[...(s.mensagem?[["🤖 Resposta da IA",s.mensagem]]:[]),...(s.alternativas||[]).map(a=>["🤖 Outra opção",a]),...Object.values(S.danFav||{}).filter(x=>!x.cliente&&x.em!=="conversa"&&x.texto&&x.texto.length>8).slice(0,12).map(x=>["⭐ Exemplo da loja",x.texto])];
  const p=document.createElement("div");p.id="c3Tpl";p.className="c3tpl";p.dataset.chat=String(C.id);p.innerHTML=L.length?L.map(([k,x])=>`<button type="button" data-c3usa="${esc(x)}"><small>${k}</small><span>${esc(x)}</span></button>`).join(""):'<div class="small muted" style="padding:10px">Sem respostas prontas para esta conversa ainda.</div>';
  t.closest(".c3barra").appendChild(p)});
+// ===== NOME EDITÁVEL + CAMPOS DO CLIENTE (07/12) — servidor: api/dc.js op=contato / contato_salva (tabela crm_contato_extra) =====
+// O nome que você editar vale na lista, no CRM e no quadro. Se ninguém editar, a IA põe o nome que o cliente disser ("meu nome é Vitor").
+S.cext=S.cext||{};
+const CEXT_SUG=["E-mail","CPF","Cidade","iPhone atual","Bateria do atual","Aniversário","Forma de pagamento","Indicado por"];
+function cextT8(tel){return String(tel||"").replace(/[^0-9]/g,"").slice(-8)}
+async function cextSalva(k,corpo){const r=await fetch("/api/dc?op=contato_salva",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({tel:k},corpo))});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+function cextCarrega(k){if(k.length<8||S.cext[k])return;S.cext[k]={carr:1,campos:[]};fetch("/api/dc?op=contato&tel="+k,{credentials:"same-origin"}).then(r=>r.json()).then(j=>{S.cext[k]=Object.assign({campos:[]},j.error?{erro:j.error.message}:j)}).catch(e=>{S.cext[k]={erro:e.message,campos:[]}}).finally(()=>cextPinta(k))}
+function cextPinta(k){document.querySelectorAll('[data-cextbox="'+k+'"]').forEach(b=>{b.outerHTML=cextHTML(k)})}
+function cextHTML(tel){const k=cextT8(tel);if(k.length<8)return"";cextCarrega(k);const X=S.cext[k]||{campos:[]},L=X.campos||[],sug=CEXT_SUG.filter(n=>!L.some(c=>c.k===n));
+ return`<div class="c3sec cext" data-cextbox="${k}"><div class="c3tit">🗂 Campos do cliente</div>${X.carr?'<div class="small muted">Carregando…</div>':X.erro?'<div class="small" style="color:#F87171">'+esc(X.erro)+'</div>':L.map((c,i)=>`<div class="cextl"><b>${esc(c.k)}</b><input data-cextv="${i}" value="${esc(c.v)}" placeholder="preencher"><button type="button" data-cextx="${i}" title="Excluir este campo">×</button></div>`).join("")||'<div class="small muted">Nenhum campo ainda.</div>'}
+ <div class="cextnovo"><input data-cextnk placeholder="Criar campo (ex.: CPF)" maxlength="40"><button type="button" data-cextadd>+ Campo</button></div>
+ ${sug.length?`<div class="cextsug">${sug.slice(0,6).map(n=>`<button type="button" data-cextsug="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>`:""}</div>
+ <style>.cextl{display:flex;align-items:center;gap:6px;margin-top:5px}.cextl b{flex:0 0 38%;font-size:.76rem;color:#A1A1AA;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cextl input,.cextnovo input{flex:1;min-width:0;background:#101016!important;border:1px solid #2A2A30!important;border-radius:8px;color:#E4E4E7!important;-webkit-text-fill-color:#E4E4E7!important;padding:6px 8px;font:inherit;font-size:.8rem}.cextl button{border:0!important;background:none!important;color:#7A7A82!important;font-size:1rem;cursor:pointer;padding:2px 6px}.cextl button:hover{color:#F87171!important}.cextnovo{display:flex;gap:6px;margin-top:8px}.cextnovo button,.cextsug button{border:1px dashed #3A3A42!important;background:#16161B!important;color:#C4C4CC!important;-webkit-text-fill-color:#C4C4CC!important;border-radius:8px;padding:5px 9px;font-size:.74rem;cursor:pointer;white-space:nowrap}.cextsug{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.cnome{cursor:pointer}.cnome .cnomelapis{opacity:.45;font-size:.8em;font-weight:400}.cnome:hover .cnomelapis{opacity:1}.cnomein{background:#101016;border:1px solid #6D7CFF;border-radius:8px;color:#fff;padding:4px 8px;font:inherit;font-weight:700;width:100%}</style>`}
+function cextMuda(k,fn,txt,desfaz){const X=S.cext[k];if(!X)return;const antes=JSON.parse(JSON.stringify(X.campos||[]));fn(X.campos=X.campos||[]);cextPinta(k);
+ cextSalva(k,{campos:X.campos}).then(()=>{if(txt){if(desfaz&&typeof rcBarraDesfaz==="function")rcBarraDesfaz(txt,()=>{X.campos=antes;cextPinta(k);cextSalva(k,{campos:antes}).catch(()=>{})});else toast(txt)}}).catch(e=>{X.campos=antes;cextPinta(k);toast("Não salvou: "+e.message)})}
+document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-cextadd],[data-cextsug],[data-cextx],[data-cnomeed]");if(!t)return;e.preventDefault();e.stopPropagation();
+ if(t.hasAttribute("data-cnomeed")){const v=t.dataset.cnomenm||"";t.outerHTML='<input class="cnomein" data-cnomein="'+esc(t.dataset.cnomeed)+'" data-cnomeid="'+esc(t.dataset.cnomeid||"")+'" data-cnomeant="'+esc(v)+'" value="'+esc(v)+'" maxlength="80" placeholder="Nome do cliente">';const i=document.querySelector("[data-cnomein]");if(i){i.focus();i.select()}return}
+ const box=t.closest("[data-cextbox]");if(!box)return;const k=box.dataset.cextbox;
+ if(t.hasAttribute("data-cextx")){const i=+t.dataset.cextx,c=(S.cext[k].campos||[])[i];return cextMuda(k,L=>L.splice(i,1),"Campo "+(c?c.k:"")+" excluído",true)}
+ const nm=t.hasAttribute("data-cextsug")?t.dataset.cextsug:((box.querySelector("[data-cextnk]")||{}).value||"").trim();if(!nm)return toast("Escreva o nome do campo");
+ if((S.cext[k].campos||[]).some(c=>c.k.toLowerCase()===nm.toLowerCase()))return toast("Esse campo já existe");
+ cextMuda(k,L=>L.push({k:nm.slice(0,40),v:""}),"");setTimeout(()=>{const b=document.querySelector('[data-cextbox="'+k+'"]'),ins=b&&b.querySelectorAll("[data-cextv]");if(ins&&ins.length)ins[ins.length-1].focus()},40)},true);
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.closest||!t.hasAttribute("data-cextv"))return;const box=t.closest("[data-cextbox]"),k=box&&box.dataset.cextbox,X=k&&S.cext[k];if(!X)return;const c=(X.campos||[])[+t.dataset.cextv];if(!c||c.v===t.value.trim())return;
+ const ant=c.v;c.v=t.value.trim();cextSalva(k,{campos:X.campos}).then(()=>toast("✓ "+c.k+" salvo")).catch(er=>{c.v=ant;cextPinta(k);toast("Não salvou: "+er.message)})});
+document.addEventListener("keydown",e=>{const t=e.target;if(!t||!t.hasAttribute)return;if(t.hasAttribute("data-cextnk")&&e.key==="Enter"){e.preventDefault();const b=t.closest("[data-cextbox]"),a=b&&b.querySelector("[data-cextadd]");if(a)a.click()}
+ if(t.hasAttribute("data-cnomein")){if(e.key==="Enter"){e.preventDefault();t.blur()}else if(e.key==="Escape"){t.dataset.cancela="1";t.blur()}}});
+function cnomeHTML(C,tel){return`<b class="cnome" data-cnomeed="${esc(tel||"")}" data-cnomeid="${esc(C.id||"")}" data-cnomenm="${esc(C.nome||"")}" title="Toque para editar o nome">${esc(C.nome||"Cliente")} <span class="cnomelapis">✎</span></b>`}
+// troca o nome em todo lugar da tela que mostra essa conversa
+function cnomeAplica(id,tel,nome){const k=cextT8(tel),bate=o=>o&&typeof o==="object"&&(o.id===id||(k.length===8&&cextT8(o.tel||o.contactId)===k));
+ const anda=(o,d)=>{if(!o||typeof o!=="object"||d>4)return;if(Array.isArray(o)){o.forEach(x=>{if(bate(x)){if("name" in x)x.name=nome;if("contactName" in x)x.contactName=nome;if("nome" in x)x.nome=nome}else anda(x,d+1)})}else for(const v of Object.values(o))anda(v,d+1)};
+ if(S.crmChat&&bate(S.crmChat))S.crmChat.nome=nome;if(S.dan&&S.dan.det&&(S.dan.det.id===id||bate({tel:S.dan.det.telCard})))S.dan.det.nomeCard=nome;anda(S.dc,0);anda(S.wq&&S.wq.d,0)}
+document.addEventListener("focusout",e=>{const t=e.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-cnomein"))return;const tel=t.dataset.cnomein,id=t.dataset.cnomeid,k=cextT8(tel),nome=t.value.replace(/\s+/g," ").trim();
+ if(t.dataset.cancela||k.length<8){render();return}const ant=t.dataset.cnomeant||"";if(nome===ant){render();return}
+ cnomeAplica(id,tel,nome||ant);render();cextSalva(k,{nome}).then(()=>{if(typeof rcBarraDesfaz==="function")rcBarraDesfaz(nome?"Nome mudado para "+nome:"Nome voltou ao do WhatsApp",()=>{cnomeAplica(id,tel,ant);render();cextSalva(k,{nome:ant}).catch(()=>{})});else toast("✓ Nome salvo")}).catch(er=>{cnomeAplica(id,tel,ant);render();toast("Não salvou: "+er.message)})});
 // coluna da direita
 function c3Detalhes(C){if(!C)return`<div class="c3vazio">Escolha uma conversa para ver os detalhes.</div>`;const s=(S.iaSug||{})[C.id]||{},w=String(C.id).startsWith("w:"),g=String(C.id).startsWith("g:");
  const tel=C.tel||C.contactId||"",cor=C3_COR[s.fase]||"#929299",M=(S.dc.chat||{}).msgs||[];
@@ -631,12 +667,13 @@ function c3Detalhes(C){if(!C)return`<div class="c3vazio">Escolha uma conversa pa
  const linha=[M.length?["Primeira mensagem",M[0].createdAt]:null,M.length?["Última mensagem",M[M.length-1].createdAt]:null,s.analisado_em?["Lida pela IA",s.analisado_em]:null].filter(Boolean).map(([k,d])=>`<div class="c3tl"><span>${k}</span><b>${new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</b></div>`).join("")
   +((s.historico||[]).slice(0,6).map(h=>`<div class="c3tl"><span>→ ${esc(h.fase)}${h.objecao?" · "+esc(h.objecao):""}</span><b>${new Date(h.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</b></div>`).join(""));
  return`<div class="c3cab"><span>Detalhes</span></div>
-  <div class="c3quem">${avatar(C.nome||"?",C.foto,"")}<div><b>${esc(C.nome||"Cliente")}</b><small>${esc(tel?fone(tel):"")}</small></div></div>
+  <div class="c3quem">${avatar(C.nome||"?",C.foto,"")}<div>${cnomeHTML(C,tel)}<small>${esc(tel?fone(tel):"")}</small></div></div>
   <div class="c3chips">${s.faseNome?`<span class="c3chip" style="color:${cor};border-color:${cor}55;background:${cor}18">${esc(s.faseNome)}</span>`:""}${s.temperatura?`<span class="c3chip" style="color:${IA_TEMP[s.temperatura]};border-color:${IA_TEMP[s.temperatura]}55;background:${IA_TEMP[s.temperatura]}18">${s.temperatura==="quente"?"🔥 ":""}${esc(s.temperatura)}</span>`:""}</div>
   <div class="c3bts">${C.lead||tel?'<button type="button" class="ghost sm" data-crm="chatficha">↗ Página completa</button>':""}${!g?'<button type="button" class="ghost sm" data-iareler>🔄 Reler IA</button>':""}</div>
   ${s.resumo?`<div class="c3resumo"><div class="c3tit">✦ Resumo IA</div>${esc(s.resumo)}</div>`:""}
   <div class="c3info"><div>👤 <b id="c3quem">${esc(quemAtende(C)||"Sem vendedor")}</b><small>vendedor</small></div><div>🟢 <b>${w?"99794-8428":g?"Grupo":"99710-7799"}</b><small>WhatsApp</small></div></div>
   ${g?"":iaSugHTML(C)}
+  ${g?"":cextHTML(tel)}
   ${sec("Etapa do funil",etapa)}${sec("Linha do tempo",linha)}`}
 const C3_CSS=`<style>
 #dianaConteudo:has(>.c3){padding:2px 4px 4px!important}

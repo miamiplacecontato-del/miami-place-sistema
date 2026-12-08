@@ -9,18 +9,20 @@ const crypto = require("crypto");
 
 // conversas do WhatsApp próprio (WAHA → Supabase), no mesmo formato das do DataCrazy; o vendedor vem de public.conv_vendedor
 const PREV = { audio: "🎤 Áudio", imagem: "📷 Foto", video: "🎥 Vídeo", arquivo: "📎 Arquivo", figurinha: "💬 Figurinha" };
+// nome editado / achado pela IA e campos livres do cliente (chave = 8 últimos dígitos do telefone)
+const EXTRA_SQL = "create table if not exists public.crm_contato_extra (tel8 text primary key, nome text, nome_manual boolean not null default false, campos jsonb not null default '[]'::jsonb, por text, atualizado_em timestamptz not null default now()); alter table public.crm_contato_extra enable row level security;";
 async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false } = {}) {
   const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
             t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc),
             pos as (select distinct right(a.tel, 8) r from public.conv_analise a where $8::boolean and a.dados->>'fase' in ('comprou','pos_venda') and coalesce(a.tel,'') <> '')
-            select u.*, n.contato, t.telefone, v.vendedor from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat)
-            where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
+            select u.*, n.contato, t.telefone, v.vendedor, ce.cnome from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true
+            where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ce.cnome ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
             and ($6 = '' or coalesce(trim(v.vendedor),'') = '' or lower(trim(v.vendedor)) = 'miami place' or exists (select 1 from unnest(string_to_array(lower(v.vendedor), ',')) x where split_part(trim(x), ' ', 1) in ($6, $7)))
             and ($8::boolean is false or right(coalesce(t.telefone,''), 8) in (select r from pos))
-            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], String(process.env.NOME_GERENTE || "Paulo Cesar").trim().toLowerCase().split(" ")[0], !!pos])).rows;
+            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
   const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {};
-  return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
+  return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
             waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
 }
 // nomes dos grupos do WhatsApp (ex.: "VIP Miami Place 💎"), guardados 10 min
@@ -190,14 +192,34 @@ module.exports = async (req, res) => {
           a as (select distinct on (right(tel,8)) right(tel,8) f, dados from public.conv_analise where dados is not null and coalesce(tel,'') <> '' and ultima_msg > now() - ($1 || ' days')::interval - interval '30 days' order by right(tel,8), ultima_msg desc)
           select u.chat, u.de_mim, u.criado_em, n.contato, t.telefone, v.vendedor, a.dados->>'fase' fase, a.dados->>'temperatura' temp, a.dados->>'chance_fechar' chance,
             coalesce(nullif(a.dados->>'iphone_procurado',''), nullif(a.dados->>'produto','')) modelo, a.dados->>'valor_citado' valor, e.etapa manual, e.em manual_em
-          from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join a on a.f = right(t.telefone, 8) left join public.conv_etapa e using (chat)
+            , ce.cnome
+          from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join a on a.f = right(t.telefone, 8) left join public.conv_etapa e using (chat) left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true
           order by u.criado_em desc limit 800`, [String(dias)])).rows;
         const cards = [];
         for (const r of R) { const auto = FASE[r.fase] || "novo", man = r.manual && r.manual_em && +new Date(r.manual_em) >= +new Date(r.criado_em) ? r.manual : null, et = man || auto;
           if (et === "fora") continue;
-          const nome = r.contato || (r.telefone ? "+" + r.telefone : "Cliente");
+          if (euCrm && !require("./_lib").vendedorVe(r.vendedor, euCrm)) continue; // vendedor SÓ vê os clientes dele (e os sem dono)
+          const nome = r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente");
           cards.push({ id: "w:" + r.chat, nome, tel: r.telefone || "", vendedor: r.vendedor || "", etapa: et, manual: !!man, temp: r.temp || "", chance: r.chance != null && r.chance !== "" ? +r.chance : null, modelo: r.modelo || "", valor: r.valor || "", ult: new Date(r.criado_em).toISOString(), esperando: !r.de_mim }); }
         return send(res, 200, { etapas: ETAPAS, cards, dias });
+      } finally { await k.end().catch(() => {}); }
+    }
+    if (q.get("op") === "contato" || q.get("op") === "contato_salva") {
+      const k = await require("./_mensagens").conecta();
+      try {
+        await k.query(EXTRA_SQL);
+        if (q.get("op") === "contato") { const t8 = String(q.get("tel") || "").replace(/\D/g, "").slice(-8); if (t8.length < 8) return send(res, 400, { error: { code: "tel", message: "Telefone inválido" } });
+          const r = (await k.query("select nome, nome_manual, campos, atualizado_em, por from public.crm_contato_extra where tel8=$1", [t8])).rows[0] || {};
+          return send(res, 200, { nome: r.nome || "", manual: !!r.nome_manual, campos: Array.isArray(r.campos) ? r.campos : [], em: r.atualizado_em || null, por: r.por || "" }); }
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        const b = await readBody(req).catch(() => ({})), t8 = String(b.tel || "").replace(/\D/g, "").slice(-8); if (t8.length < 8) return send(res, 400, { error: { code: "tel", message: "Telefone inválido" } });
+        const quem = await require("./_lib").nomeAssinatura(req).catch(() => null);
+        const campos = Array.isArray(b.campos) ? b.campos.slice(0, 40).map(c => ({ k: String((c && c.k) || "").trim().slice(0, 40), v: String((c && c.v) || "").trim().slice(0, 500) })).filter(c => c.k) : null;
+        const nome = typeof b.nome === "string" ? b.nome.replace(/\s+/g, " ").trim().slice(0, 80) : null;
+        await k.query(`insert into public.crm_contato_extra (tel8, nome, nome_manual, campos, por) values ($1, $2, $3, coalesce($4::jsonb, '[]'::jsonb), $5)
+          on conflict (tel8) do update set nome = case when $2::text is null then crm_contato_extra.nome else $2 end, nome_manual = case when $2::text is null then crm_contato_extra.nome_manual else $3 end,
+          campos = coalesce($4::jsonb, crm_contato_extra.campos), por = $5, atualizado_em = now()`, [t8, nome, nome != null && nome !== "", campos ? JSON.stringify(campos) : null, quem]);
+        return send(res, 200, { ok: true });
       } finally { await k.end().catch(() => {}); }
     }
     if (q.get("op") === "wconvs" || q.get("op") === "wmsgs" || q.get("op") === "wsend") {
@@ -226,7 +248,7 @@ module.exports = async (req, res) => {
         const r = await require("./_dianamotor").waTexto(c, chat, texto);
         if (!r.ok) return send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });
         // conversa sem vendedor: quem respondeu primeiro pela DIANA vira o vendedor dela (antes vinha dos atendentes do DataCrazy)
-        if (quem) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'diana') on conflict (chat) do nothing", [chat, String(quem).slice(0, 80)]).catch(() => {});
+        if (quem) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'diana') on conflict (chat) do " + (euCrm ? "update set vendedor=excluded.vendedor, em=now(), origem='diana'" : "nothing"), [chat, String(quem).slice(0, 80)]).catch(() => {});
         return send(res, 200, { ok: true, id: r.id });
       } finally { await k.end().catch(() => {}); }
     }

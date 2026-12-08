@@ -105,8 +105,8 @@ async function authed(req) {
   return !!(cron && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && safeEq(h.slice(7), cron));
 }
 // o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
-const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "precad", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo"]);
-const CRM_ADS = new Set(["ana_fav", "minha_op", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos", "precos_estoque"]);
+const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "precad", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo", "contato", "contato_salva"]);
+const CRM_ADS = new Set(["analise_conversa", "ana_fav", "minha_op", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos", "precos_estoque"]);
 function crmPode(pathname, op) {
   if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;
   if (/^\/api\/dc$/.test(pathname)) return CRM_DC.has(op);
@@ -226,8 +226,8 @@ function vendedorVe(donos, eu) {
   if (!eu) return true;
   const L = (Array.isArray(donos) ? donos.map(d => (d && d.name) || d) : String(donos || "").split(/,/)).map(s => String(s || "").trim()).filter(s => s && s.toLowerCase() !== "miami place");
   if (!L.length) return true;
-  const me = primeiroNome(eu), ger = primeiroNome(process.env.NOME_GERENTE || "Paulo Cesar");
-  return L.some(n => { const p = primeiroNome(n); return p === me || p === ger; });
+  const me = primeiroNome(eu);
+  return L.some(n => primeiroNome(n) === me);
 }
 const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t.trim()) return t; const cab = "*" + nome + ":*"; return t.startsWith(cab) ? t : cab + "\n" + t; };
 // dono do sistema: Paulo / acesso GERÊNCIA (cookie de gerente) ou automação com Bearer. Equipe e vendedores não.

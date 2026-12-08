@@ -122,6 +122,9 @@ async function osMes(q, m) {
 // ---------- Comissão: a MESMA regra da aba Comissões do app ----------
 // 1% em iPhone/iPad/Watch/MacBook e 10% em acessório, sobre o valor já sem a taxa da maquininha (antes de out/2026: 1% em tudo).
 // A partir de nov/2026, Luiz, Lívia e Paulo ficam na Comissão Justa: base da faixa × multiplicador do atingimento da meta individual.
+// DEZ/2026 (Paulo, 07/12): VOLTA 1% em iPhone/aparelho e 10% em acessório (sem Comissão Justa), + 5% da MANUTENÇÃO (OS) e + BÔNUS PIX:
+// 10% da diferença quando o cliente paga no Pix o valor 2 (parcelado) em vez do valor 1 (à vista) do cadastro. Tudo sobre o valor limpo (sem a taxa da maquininha).
+const COM_VOLTA = "2026-12", COM_OS = 0.05, COM_PIX = 0.10;
 const COM_APARELHO = 0.01, COM_ACESSORIO = 0.10, COM_INICIO = "2026-10-01", META_IND_INI = "2026-11", META_IND_PADRAO = 122000, META_PESSOAS = ["LUIZ GUILHERME", "LIVIA", "GABRIEL"];
 const COM_FAIXAS = [{ n: "Consultor", base: 1500 }, { n: "Especialista", base: 2000 }, { n: "Elite", base: 2700 }], COM_PONTOS = [[.4, .2], [.5, .3], [.6, .4], [.7, .5], [.8, .65], [.9, .85], [1, 1]];
 const ehAparelho = t => /IPHONE|IPAD|APPLE ?WATCH|MACBOOK|CELULAR/i.test(t || "");
@@ -135,7 +138,30 @@ async function vendasCom(q, m, vendasComLucro, ign) {
   return V.map(v => { const liq = v.lucro + v.custo; if (v.dia < COM_INICIO) return { ...v, liq, apar: liq, acc: 0, simples: liq * COM_APARELHO };
     const it = I.filter(i => +i.id === +v.id && !((i.total || 0) <= 0.009 && (i.desconto || 0) > 0) && i.total > 0), base = it.reduce((s, i) => s + i.total, 0);
     const parte = base ? it.filter(i => ehAparelho(i.tipo)).reduce((s, i) => s + i.total, 0) / base : 1, apar = liq * parte, acc = liq * (1 - parte);
-    return { ...v, liq, apar, acc, simples: apar * COM_APARELHO + acc * (v.dia >= META_IND_INI + "-01" ? COM_APARELHO : COM_ACESSORIO) }; }); // de nov/2026 em diante não há mais 10% em acessório
+    return { ...v, liq, apar, acc, simples: apar * COM_APARELHO + acc * (v.dia >= META_IND_INI + "-01" && v.dia < COM_VOLTA + "-01" ? COM_APARELHO : COM_ACESSORIO) }; }); // só nov/2026 ficou sem os 10% de acessório // de nov/2026 em diante não há mais 10% em acessório
+}
+// EXTRAS DA COMISSÃO por vendedor (dez/2026+): OS recebidas no mês (5% do valor limpo) e bônus Pix (10% da diferença valor 2 − valor 1)
+async function comExtras(q, m, ign) {
+  const out = {}, de = k => out[k] || (out[k] = { os: { n: 0, bruto: 0, liq: 0, com: 0, itens: [] }, pix: { n: 0, dif: 0, com: 0, itens: [] } }), N = s => String(s || "").trim().toUpperCase() || "SEM VENDEDOR", r2 = x => Math.round(x * 100) / 100;
+  // OS: o caixa do Mercado Fone ("Pagamento da OS #60") vale; se a OS só tem o lançamento do Miami Phone, vale esse. O vendedor vem da OS.
+  const C = await q("select c.valor::float8 valor, c.forma, c.parcelas, c.fonte, c.os_id_mf::text os, c.observacao from public.caixa c where c.loja_id=$1 and c.origem='OS' and to_char(c.data,'YYYY-MM')=$2 and c.valor > 0", [LOJA, m]);
+  const O = await q("select id_mf::text id, codigo::text codigo, dados->>'vendedorNome' vend, cliente_nome cli from public.ordens_servico where loja_id=$1", [LOJA]);
+  const porCod = {}, porId = {}; O.forEach(o => { porCod[o.codigo] = o; porId[o.id] = o; });
+  const doMf = new Set(C.filter(c => c.fonte !== "os").map(c => (String(c.observacao || "").match(/OS\s*#\s*(\d+)/i) || [])[1]).filter(Boolean));
+  for (const c of C) { const o = c.fonte === "os" ? porId[c.os] : porCod[(String(c.observacao || "").match(/OS\s*#\s*(\d+)/i) || [])[1]];
+    if (c.fonte === "os" && o && doMf.has(o.codigo)) continue; // já veio pelo caixa do Mercado Fone
+    const liq = liquido(c.forma, c.valor, c.parcelas), x = de(N(o && o.vend)).os; x.n++; x.bruto += c.valor; x.liq += liq; x.com += liq * COM_OS; x.itens.push({ os: o ? o.codigo : "", cliente: o ? o.cli : "", forma: c.forma, valor: c.valor, liquido: r2(liq), comissao: r2(liq * COM_OS) }); }
+  // PIX: venda sem cartão (Pix, dinheiro, troca) → cada aparelho pago acima do valor 1 ganha 10% da diferença, até o valor 2
+  const V = await q(`select v.id_mf::text id, v.vendedor, v.cliente_nome cli, to_char(v.data,'YYYY-MM-DD') dia from public.vendas v where v.loja_id=$1 and to_char(v.data,'YYYY-MM')=$2 and v.status='concluido'`, [LOJA, m]);
+  const ids = V.filter(v => !ign.has(v.id)).map(v => v.id);
+  if (ids.length) { const P = await q("select venda_id_mf::text id, string_agg(coalesce(forma,''), '|') formas from public.venda_pagamentos where venda_id_mf = any($1::bigint[]) group by 1", [ids]), fp = {}; P.forEach(p => { fp[p.id] = p.formas; });
+    const I = await q("select i.venda_id_mf::text id, i.produto, i.descricao_completa, i.tipo, i.valor_total::float8 total, i.quantidade::float8 qt, p.venda::float8 v1, p.venda2::float8 v2 from public.venda_itens i left join public.produtos p on p.loja_id=i.loja_id and p.id_mf=i.produto_id_mf where i.venda_id_mf = any($1::bigint[])", [ids]);
+    for (const v of V) { const f = fp[v.id] || ""; if (!f || /CR[EÉ]DITO|D[EÉ]BITO|PARCEL|CART[AÃ]O|LINK/i.test(f) || !/PIX|DINHEIRO|ESP[EÉ]CIE/i.test(f)) continue;
+      for (const i of I.filter(i => i.id === v.id && ehAparelho(i.tipo || i.produto))) { const q1 = Math.max(1, i.qt || 1), un = i.total / q1;
+        if (!(i.v1 > 0) || !(i.v2 > i.v1) || !(un > i.v1)) continue; const dif = (Math.min(un, i.v2) - i.v1) * q1, x = de(N(v.vendedor)).pix;
+        x.n++; x.dif += dif; x.com += dif * COM_PIX; x.itens.push({ venda: v.id, dia: v.dia, cliente: v.cli, produto: i.descricao_completa || i.produto, valor1: i.v1, valor2: i.v2, pago: r2(un), diferenca: r2(dif), bonus: r2(dif * COM_PIX) }); } } }
+  for (const e of Object.values(out)) for (const k of ["os", "pix"]) for (const c of ["bruto", "liq", "com", "dif"]) if (e[k][c] != null) e[k][c] = r2(e[k][c]);
+  return out;
 }
 async function comissoes(q, m, vendasComLucro) {
   const cfg = await cfgApp(), metas = cfg.metas || {}, ign = new Set([...(cfg.cxIgnorar || [])].map(String)), metaInd = x => +((metas[x] || {}).ind) || META_IND_PADRAO;
@@ -144,10 +170,17 @@ async function comissoes(q, m, vendasComLucro) {
   // faixa do mês: vem do fechamento dos meses anteriores (bateu 100% sobe, não bateu desce)
   const nivel = {}; if (m > META_IND_INI) { for (let x = META_IND_INI; x < m; x = somaMes(x + "-01", 1).slice(0, 7)) { const A = await vendasCom(q, x, vendasComLucro, ign); for (const p of META_PESSOAS) { const vend = A.filter(v => v.vendedor === p).reduce((s, v) => s + v.apar + v.acc, 0), n = nivel[p] || 0; nivel[p] = vend / metaInd(x) >= 1 ? Math.min(2, n + 1) : Math.max(0, n - 1); } } }
   const linhas = Object.values(por).map(x => {
-    if (m >= META_IND_INI && META_PESSOAS.includes(x.vendedor)) { const meta = metaInd(m), ating = (x.apar + x.acc) / meta, nv = nivel[x.vendedor] || 0, mult = comMult(ating);
+    if (m >= META_IND_INI && m < COM_VOLTA && META_PESSOAS.includes(x.vendedor)) { const meta = metaInd(m), ating = (x.apar + x.acc) / meta, nv = nivel[x.vendedor] || 0, mult = comMult(ating);
       return { ...x, regra: "Comissão Justa", faixa: COM_FAIXAS[nv].n, meta, ating, mult, comissao: Math.round(COM_FAIXAS[nv].base * mult * 100) / 100 }; }
-    return { ...x, regra: m + "-01" < COM_INICIO || m >= META_IND_INI ? "1% das vendas" : "1% aparelho + 10% acessório", comissao: Math.round(x.simples * 100) / 100 };
-  }).sort((a, b) => b.comissao - a.comissao || b.total - a.total);
+    return { ...x, regra: m >= COM_VOLTA ? "1% aparelho + 10% acessório" : m + "-01" < COM_INICIO || m >= META_IND_INI ? "1% das vendas" : "1% aparelho + 10% acessório", comissao: Math.round(x.simples * 100) / 100 };
+  });
+  // manutenção (5%) e bônus Pix (10% da diferença) — de dez/2026 em diante
+  if (m >= COM_VOLTA) { const ex = await comExtras(q, m, ign); const nome = k => String(k || "").trim().toUpperCase();
+    for (const [vend, e] of Object.entries(ex)) { let x = linhas.find(l => nome(l.vendedor) === vend) || linhas.find(l => nome(l.vendedor).split(" ")[0] === vend.split(" ")[0]);
+      if (!x) linhas.push(x = { vendedor: vend, vendas: 0, total: 0, liq: 0, apar: 0, acc: 0, simples: 0, regra: "1% aparelho + 10% acessório", comissao: 0 });
+      x.os = e.os; x.pix = e.pix; x.comissao = Math.round((x.comissao + e.os.com + e.pix.com) * 100) / 100; }
+    linhas.forEach(x => { x.regra = "1% aparelho + 10% acessório + 5% manutenção + bônus Pix"; }); }
+  linhas.sort((a, b) => b.comissao - a.comissao || b.total - a.total);
   return { linhas, total: linhas.reduce((a, x) => a + x.comissao, 0) };
 }
 async function comissaoMes(q, b, vendasComLucro) {
@@ -166,4 +199,4 @@ async function lucroMes(q, b, vendasComLucro) {
   const limpo = vend.lucro + os.lucro - os.consertoLoja - despesas - comissao - trocas.prejuizo;
   return { mes: m, vendas: vend, os, trocas, comissoes: comissao, comissaoCalculada: com.total, comissaoPaga: comPaga, despesas, porCategoria: Object.entries(porCat).filter(([c]) => c !== RETIRADA && c !== COM_PAGA).map(([categoria, valor]) => ({ categoria, valor })).sort((a, b) => b.valor - a.valor), aPagar: D.totais.aPagar, retiradas, limpo, sobra: limpo - retiradas };
 }
-module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes };
+module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes, comExtras, COM_VOLTA };
