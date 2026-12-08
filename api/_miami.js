@@ -111,7 +111,7 @@ const consultas = {
     const L = await vendasComLucro(q, de, ate), M = await vendasComLucro(q, ini, hoje), r = resumo(L), m = resumo(M);
     const dia = +hoje.slice(8, 10), dm = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7), 0)).getUTCDate(), pj = x => x / Math.max(1, dia) * dm;
     const chartDe = de === ate ? ini : de, chartAte = de === ate ? hoje : ate, CH = de === ate ? M : L, porDia = {}; CH.forEach(v => { const x = porDia[v.dia] || (porDia[v.dia] = { d: v.dia, v: 0, n: 0 }); x.v += v.total; x.n++; });
-    const os = await q("select coalesce(situacao,'Sem situação') s, count(*)::int n from public.ordens_servico where loja_id=$1 and left(dados->>'dataCriacao',10) between $2 and $3 group by 1 order by 2 desc", [LOJA, chartDe, chartAte]);
+    const os = await q("select coalesce(situacao,'Sem situação') s, count(*)::int n from public.ordens_servico o where o.loja_id=$1 and not exists (select 1 from public.os_extra xx where xx.id_mf=o.id_mf and xx.dados->>'excluida'='true') and left(dados->>'dataCriacao',10) between $2 and $3 group by 1 order by 2 desc", [LOJA, chartDe, chartAte]);
     const fora = (await q("select count(*)::int n, coalesce(sum(total),0)::float8 soma from public.vendas where loja_id=$1 and status='concluido' and data::date between $2::date and $3::date and id_mf = any($4::bigint[])", [LOJA, de, ate, [...CX_IGN]]))[0];
     return { de, ate, fora, ...r, ticket: r.vendas ? r.fat / r.vendas : 0, lucroMedio: r.vendas ? r.lucro / r.vendas : 0, liquido: r.custo + r.lucro, pct: r.custo + r.lucro > 0 ? r.lucro / (r.custo + r.lucro) * 100 : 0, proj: { fat: pj(m.fat), lucro: pj(m.lucro), vendas: pj(m.vendas), qtd: pj(m.qtd) }, grafico: { de: chartDe, ate: chartAte, dias: Object.values(porDia) }, os, ultimas: L.slice(0, 30).map(v => ({ id: v.id, data: v.data, vendedor: v.vendedor, cliente: v.cliente, resumo: v.resumo, produtos: v.produtos, desconto: v.desconto, total: v.total, lucro: v.lucro, semPag: v.semPag })) };
   },
@@ -296,7 +296,7 @@ const consultas = {
     const fin = await F.osMes(q, m); let vend = {}; try { vend = await F.comExtras(q, m, new Set()); } catch (_) {}
     const meses = []; for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 - i, 1)); meses.push(d.toISOString().slice(0, 7)); }
     const serie = []; for (const x of meses) { const o = x === m ? fin : await F.osMes(q, x); serie.push({ mes: x, recebido: o.recebido, lucro: o.lucro, n: o.n }); }
-    const L = await q("select o.id_mf id, o.codigo, o.cliente_nome, o.situacao, left(o.dados->>'dataCriacao',10) criada, left(o.dados->>'dataFinalizacao',10) finalizada, (o.dados->>'valorTotal')::float8 vt, o.dados->>'vendedorNome' vend, o.dados->>'tecnicoNome' tec, left(o.dados->>'defeito',120) defeito, e.dados ex from public.ordens_servico o left join public.os_extra e on e.id_mf=o.id_mf where o.loja_id=$1 order by o.id_mf desc limit 400", [LOJA]);
+    const L = await q("select o.id_mf id, o.codigo, o.cliente_nome, o.situacao, left(o.dados->>'dataCriacao',10) criada, left(o.dados->>'dataFinalizacao',10) finalizada, (o.dados->>'valorTotal')::float8 vt, o.dados->>'vendedorNome' vend, o.dados->>'tecnicoNome' tec, left(o.dados->>'defeito',120) defeito, e.dados ex from public.ordens_servico o left join public.os_extra e on e.id_mf=o.id_mf where o.loja_id=$1 and (e.dados->>'excluida') is distinct from 'true' order by o.id_mf desc limit 400", [LOJA]);
     const arr = v => (Array.isArray(v) ? v : []);
     const lista = L.map(o => { const x = o.ex || {}, sv = arr(x.servicos), pc = arr(x.pecas), pg = arr(x.pagamentos).filter(p => (p.mov || "Receita") === "Receita");
       const vServ = sv.reduce((a, z) => a + (+z.cobranca || 0) - (+z.desconto || 0), 0) + pc.reduce((a, z) => a + (+z.venda || 0) * (+z.q || 1) - (+z.desconto || 0), 0), pago = pg.reduce((a, z) => a + (+z.valor || 0), 0);
@@ -307,12 +307,12 @@ const consultas = {
       vend: Object.entries(vend).map(([k, v]) => ({ vendedor: k, n: v.os.n, bruto: v.os.bruto, liq: v.os.liq, com: v.os.com })).filter(x => x.n).sort((a, b2) => b2.bruto - a.bruto), serie, lista };
   },
   async os(q, b) {
-    const f = ["o.loja_id=$1"], p = [LOJA], t = String(b.q || "").trim();
+    const f = ["o.loja_id=$1", "(e.dados->>'excluida') is distinct from 'true'"], p = [LOJA], t = String(b.q || "").trim();
     if (t) { p.push(like(t)); const n = "$" + p.length; f.push(`(o.cliente_nome ilike ${n} or o.dados->>'defeito' ilike ${n} or o.codigo::text = trim(both '%' from ${n}))`); }
     return { itens: await q(`select o.id_mf id, o.codigo, o.cliente_nome, o.cliente_id_mf cliente_id, o.situacao, left(o.dados->>'dataCriacao',10) criada, greatest(coalesce((o.dados->>'valorTotal')::float8,0), coalesce((select sum(coalesce((x->>'cobranca')::float8,0)-coalesce((x->>'desconto')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'servicos')='array' then e.dados->'servicos' else '[]'::jsonb end) x),0) + coalesce((select sum(coalesce((x->>'venda')::float8,0)*coalesce(nullif(x->>'q','')::float8,1)-coalesce((x->>'desconto')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'pecas')='array' then e.dados->'pecas' else '[]'::jsonb end) x),0), coalesce((select sum(coalesce((x->>'valor')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'pagamentos')='array' then e.dados->'pagamentos' else '[]'::jsonb end) x where coalesce(x->>'mov','Receita')='Receita'),0)) total, left(o.dados->>'defeito',90) defeito from public.ordens_servico o left join public.os_extra e on e.id_mf=o.id_mf where ${f.join(" and ")} order by o.id_mf desc limit 200`, p) };
   },
   async osdash(q) {
-    return { itens: await q(`select id_mf id, codigo, cliente_nome, situacao, left(dados->>'dataCriacao',10) criada, left(dados->>'dataFinalizacao',10) finalizada, dados->>'tecnicoNome' tecnico, (dados->>'valorTotal')::float8 total, left(dados->>'defeito',90) defeito from public.ordens_servico where loja_id=$1 order by id_mf desc limit 2000`, [LOJA]) };
+    return { itens: await q(`select id_mf id, codigo, cliente_nome, situacao, left(dados->>'dataCriacao',10) criada, left(dados->>'dataFinalizacao',10) finalizada, dados->>'tecnicoNome' tecnico, (dados->>'valorTotal')::float8 total, left(dados->>'defeito',90) defeito from public.ordens_servico o where o.loja_id=$1 and not exists (select 1 from public.os_extra xx where xx.id_mf=o.id_mf and xx.dados->>'excluida'='true') order by o.id_mf desc limit 2000`, [LOJA]) };
   },
   async os1(q, b) {
     const id = String(+b.id); if (!(+b.id > 0)) throw new Error("Ordem inválida");
@@ -330,7 +330,7 @@ const consultas = {
     const v = await um("select count(*) filter (where status='concluido')::int concluidas, count(*)::int total, coalesce(sum(total) filter (where status='concluido'),0)::float8 soma, count(*) filter (where status='concluido' and to_char(data,'YYYY-MM')=$2)::int mes_n, coalesce(sum(total) filter (where status='concluido' and to_char(data,'YYYY-MM')=$2),0)::float8 mes_soma from public.vendas where loja_id=$1", [LOJA, mes]);
     const c = await um("select count(*)::int n from public.clientes where loja_id=$1", [LOJA]);
     const x = await um("select count(*)::int n, coalesce(sum(valor),0)::float8 saldo, coalesce(sum(valor) filter (where to_char(data,'YYYY-MM')=$2),0)::float8 mes from public.caixa where loja_id=$1", [LOJA, mes]);
-    const o = await um("select count(*)::int n, count(*) filter (where situacao='Em andamento')::int abertas from public.ordens_servico where loja_id=$1", [LOJA]);
+    const o = await um("select count(*)::int n, count(*) filter (where situacao='Em andamento')::int abertas from public.ordens_servico o where o.loja_id=$1 and not exists (select 1 from public.os_extra xx where xx.id_mf=o.id_mf and xx.dados->>'excluida'='true')", [LOJA]);
     const min = await um("select count(*)::int n from public.produtos where loja_id=$1 and quantidade_minima>0 and quantidade<quantidade_minima", [LOJA]);
     const niver = await um("select count(*)::int n from public.clientes where loja_id=$1 and to_char(nascimento,'MM-DD')=to_char(now() at time zone 'America/Sao_Paulo','MM-DD')", [LOJA]);
     return { mes, sync: ok, ultimo, estoque: e, vendas: v, clientes: c.n, caixa: x, os: o, abaixo_minimo: min.n, aniversariantes: niver.n };
@@ -392,7 +392,7 @@ const consultas = {
     if (!c) throw new Error("Cliente não encontrado no banco");
     const vendas = await q(`select ${COL_VENDA} from public.vendas where loja_id=$1 and cliente_id_mf=$2 order by data desc limit 200`, [LOJA, id]);
     const t = (await q("select count(*) filter (where status='concluido')::int compras, coalesce(sum(total) filter (where status='concluido'),0)::float8 gasto, to_char(max(data) filter (where status='concluido'),'YYYY-MM-DD') ultima, count(*)::int todas from public.vendas where loja_id=$1 and cliente_id_mf=$2", [LOJA, id]))[0];
-    const os = await q("select id_mf id, codigo, situacao from public.ordens_servico where loja_id=$1 and cliente_id_mf=$2 order by id_mf desc limit 50", [LOJA, id]);
+    const os = await q("select id_mf id, codigo, situacao from public.ordens_servico o where o.loja_id=$1 and not exists (select 1 from public.os_extra xx where xx.id_mf=o.id_mf and xx.dados->>'excluida'='true') and cliente_id_mf=$2 order by id_mf desc limit 50", [LOJA, id]);
     const t2 = (await q("select dados->'cliente'->>'telefoneSecundario' v from mf_bruto.registros where tipo='venda' and dados->>'clienteId'=$1 and coalesce(dados->'cliente'->>'telefoneSecundario','')<>'' limit 1", [id]))[0];
     c.telefone2 = t2 ? t2.v : null;
     return { cliente: c, vendas, os, totais: t };
