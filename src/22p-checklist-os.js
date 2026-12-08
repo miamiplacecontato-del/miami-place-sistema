@@ -93,7 +93,7 @@ function ckImprime(f,c){if(!c||!c.itens||!c.itens.display)return toast("Faça o 
   ${termo}
   <p><b>Condições do serviço</b> (Código de Defesa do Consumidor — Lei 8.078/1990):</p><ul>
    <li>Nenhum serviço além do autorizado será feito sem a minha aprovação prévia do orçamento (art. 40 do CDC).</li>
-   <li>A garantia do serviço e das peças trocadas é de 90 dias a partir da retirada (art. 26, II, do CDC) e não cobre queda, contato com líquido, mau uso ou abertura do aparelho por terceiros.</li>
+   <li>A garantia do serviço e das peças trocadas é de 9 (nove) meses a partir da retirada e não cobre queda, contato com líquido, mau uso ou abertura do aparelho por terceiros.</li>
    <li>Aparelhos com sinais de queda, líquido ou oxidação podem apresentar novos defeitos durante ou depois do reparo, sem relação com o serviço executado.</li>
    <li>Recomendo fazer backup antes do serviço: a loja não se responsabiliza por perda de dados (fotos, contatos, aplicativos). Os dados do aparelho serão acessados só o necessário para o teste e o reparo, conforme a LGPD (Lei 13.709/2018).</li>
    <li>Depois do aviso de que o aparelho está pronto, devo retirá-lo em até 90 dias.</li></ul>

@@ -4335,15 +4335,52 @@ function osPdfMonta(o,jsPDF){const d=o.dados||{},x=o.extra||{},ap=(x.aparelhos||
   campo("ATENDENTE",d.vendedorNome,X[0],lin(2),col);campo("APARELHO",aparelho,X[1],lin(2),col);campo("BATERIA",bat?String(bat).replace("%","")+"%":"",X[2],lin(2),col);
   campo("IMEI",imei,X[0],lin(3),(W-3)/2);campo("SERIAL",serial,E+(W-3)/2+3,lin(3),(W-3)/2);
   const yd=lin(4);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(90);doc.text("DEFEITO",E,yd);doc.setTextColor(0);doc.setFontSize(9.5);doc.text(doc.splitTextToSize(String(d.defeito||""),W).slice(0,3),E,yd+4.4);
-  const yo=yd+18;doc.setFontSize(7.5);doc.setTextColor(90);doc.text("OBSERVAÇÕES",E,yo);doc.setTextColor(0);doc.setDrawColor(190);doc.setLineWidth(.15);for(const k of [6,12,18])doc.line(E,yo+k,D,yo+k);
-  // data e hora em que o PDF foi gerado (pedido do Paulo 01/12) + duas assinaturas: cliente e Miami Place
+  // 08/12/2026 (Paulo): PDF COMPLETO da OS — serviços, peças, pagamentos, totais, checklist de entrada, condições (garantia 9 meses) e assinaturas. Quebra página sozinho.
   const agora=new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(",","");
   doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(90);doc.text("Gerada em "+agora,(E+D)/2,15,{align:"center"});doc.setTextColor(0);
-  const yc=yo+26;doc.setFontSize(8.5);doc.text("Declaro que conferi e estou de acordo com as informações desta ordem de serviço.",E,yc);
-  const ya=yc+20,mw=(W-16)/2,cli=o.cliente_nome||d.clienteNome||"";doc.setDrawColor(40);doc.setLineWidth(.3);doc.line(E,ya,E+mw,ya);doc.line(D-mw,ya,D,ya);
+  const R=v=>"R$ "+(+v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}),arr=v=>Array.isArray(v)?v:[];
+  let y=yd+4.4+Math.min(3,doc.splitTextToSize(String(d.defeito||""),W).length)*4+3;
+  const cabe=h=>{if(y+h>284){doc.addPage();y=16}};
+  const titulo=t=>{cabe(12);doc.setFillColor(238,241,248);doc.rect(E,y,W,6.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(10,31,117);doc.text(t,E+2,y+4.3);doc.setTextColor(0);y+=9};
+  const texto=(rot,v)=>{if(!v)return;const L=doc.splitTextToSize(String(v),W-28);cabe(L.length*4+2);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(rot,E,y);doc.setFont("helvetica","normal");doc.text(L,E+28,y);y+=L.length*4+1.5};
+  // tabela simples: colunas [titulo, largura, alinhamento]
+  const tabela=(C,linhas)=>{const pos=[];let cx=E;C.forEach(c=>{pos.push(cx);cx+=c[1]});const cab=()=>{doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.setTextColor(90);C.forEach((c,i)=>doc.text(c[0],c[2]==="r"?pos[i]+c[1]-1:pos[i]+1,y,{align:c[2]==="r"?"right":"left"}));doc.setTextColor(0);y+=1.6;doc.setDrawColor(200);doc.setLineWidth(.15);doc.line(E,y,D,y);y+=3.6};
+   cabe(10);cab();doc.setFont("helvetica","normal");doc.setFontSize(8.5);
+   linhas.forEach(l=>{const t0=doc.splitTextToSize(String(l[0]||""),C[0][1]-2);if(y+t0.length*3.8>284){doc.addPage();y=16;cab();doc.setFont("helvetica","normal");doc.setFontSize(8.5)}
+    l.forEach((v,i)=>{if(i===0)doc.text(t0,pos[0]+1,y);else doc.text(String(v==null?"":v),C[i][2]==="r"?pos[i]+C[i][1]-1:pos[i]+1,y,{align:C[i][2]==="r"?"right":"left"})});y+=t0.length*3.8+1.2});y+=2};
+  texto("Diagnóstico",d.diagnostico||x.diagnostico);texto("Solução",d.solucao||x.solucao);
+  const ex=x.aparelhos&&x.aparelhos.length>1?x.aparelhos.slice(1).map(a=>typeof a==="string"?a:[a.modelo||a.descricao,a.gb,a.cor,a.imei?"IMEI "+a.imei:""].filter(Boolean).join(" ")).join(" · "):"";texto("Outros aparelhos",ex);
+  // SERVIÇOS
+  const SV=arr(x.servicos),PC=arr(x.pecas),PG=arr(x.pagamentos);
+  const tSv=SV.reduce((a,s)=>a+(+s.cobranca||0)-(+s.desconto||0),0),tPc=PC.reduce((a,p)=>a+(+p.venda||0)*(+p.q||1)-(+p.desconto||0),0);
+  titulo("SERVIÇOS");if(SV.length)tabela([["Serviço",W-70,"l"],["Valor",24,"r"],["Desconto",22,"r"],["Total",24,"r"]],SV.map(s=>[s.servico,R(s.cobranca),s.desconto?R(s.desconto):"—",R((+s.cobranca||0)-(+s.desconto||0))]));else{doc.setFontSize(8.5);doc.text("Nenhum serviço lançado.",E,y);y+=6}
+  titulo("PEÇAS E PRODUTOS");if(PC.length)tabela([["Descrição",W-82,"l"],["Qtd",12,"r"],["Unitário",24,"r"],["Desconto",22,"r"],["Total",24,"r"]],PC.map(p=>[p.nome,String(+p.q||1),R(p.venda),p.desconto?R(p.desconto):"—",R((+p.venda||0)*(+p.q||1)-(+p.desconto||0))]));else{doc.setFontSize(8.5);doc.text("Nenhuma peça ou produto.",E,y);y+=6}
+  const rec=PG.filter(p=>(p.mov||"Receita")==="Receita"),pago=rec.filter(p=>/pago/i.test(p.sit||"Pago")).reduce((a,p)=>a+(+p.valor||0),0),total=Math.max(tSv+tPc,+d.valorTotal||0,rec.reduce((a,p)=>a+(+p.valor||0),0));
+  titulo("PAGAMENTOS");if(PG.length)tabela([["Forma",W-74,"l"],["Parcelas",20,"r"],["Situação",28,"l"],["Valor",26,"r"]],PG.map(p=>[(p.mov&&p.mov!=="Receita"?p.mov+" · ":"")+(p.nome||"—"),(p.parc||"1")+"x",p.sit||"Pago",R(p.valor)]));else{doc.setFontSize(8.5);doc.text("Nenhum pagamento lançado.",E,y);y+=6}
+  // TOTAIS
+  cabe(24);const tx=D-70;doc.setFontSize(9);[["Serviços",tSv],["Peças e produtos",tPc]].forEach(([t,v])=>{doc.setFont("helvetica","normal");doc.text(t,tx,y);doc.text(R(v),D,y,{align:"right"});y+=4.6});
+  doc.setDrawColor(40);doc.setLineWidth(.3);doc.line(tx,y-2.6,D,y-2.6);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("TOTAL DA OS",tx,y+1.4);doc.text(R(total),D,y+1.4,{align:"right"});y+=6.4;
+  doc.setFontSize(9);doc.setFont("helvetica","normal");doc.text("Pago",tx,y);doc.text(R(pago),D,y,{align:"right"});y+=4.6;const sal=total-pago;doc.setFont("helvetica","bold");if(sal>0.009)doc.setTextColor(185,28,28);doc.text(sal>0.009?"Falta pagar":"Saldo",tx,y);doc.text(R(Math.max(0,sal)),D,y,{align:"right"});doc.setTextColor(0);y+=7;
+  // CHECKLIST DE ENTRADA
+  const c=x.checkEntrada;titulo("CHECKLIST DE ENTRADA"+(c&&c.em?" · feito em "+new Date(c.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(",","")+(c.por?" por "+c.por:""):""));
+  if(c&&c.itens&&typeof CK_FUNC!=="undefined"){const sem=c.itens.display==="nao",st=v=>v?CK_ST[v][0]:"—",half=(W-6)/2;
+   if(sem){cabe(10);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(185,28,28);doc.text(doc.splitTextToSize("Display sem imagem: as outras funções não puderam ser testadas (TERMO DE TELA QUEBRADA).",W),E,y);doc.setTextColor(0);y+=8}
+   const F=CK_FUNC.flatMap(g=>g[1]).map(([k,n])=>[n,sem&&k!=="display"?"Não testado":st(c.itens[k]),c.itens[k]==="nao"]),meio=Math.ceil(F.length/2);
+   cabe(Math.ceil(F.length/2)*4.4+4);doc.setFontSize(8.3);const y0=y;F.forEach((f,i)=>{const cx=i<meio?E:E+half+6,cy=y0+(i<meio?i:i-meio)*4.4;doc.setFont("helvetica","normal");doc.setTextColor(0);doc.text(f[0],cx,cy);doc.setFont("helvetica","bold");if(f[2])doc.setTextColor(185,28,28);doc.text(f[1],cx+half,cy,{align:"right"});doc.setTextColor(0)});y=y0+meio*4.4+3;
+   const FI=CK_FIS.map(([k,n])=>[n,c.fis[k]==="sim"?"SIM":c.fis[k]==="nao"?"Não":"—",c.fis[k]==="sim"]),m2=Math.ceil(FI.length/2);cabe(m2*4.4+8);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(90);doc.text("ESTADO FÍSICO",E,y);doc.setTextColor(0);y+=4.4;const y1=y;
+   FI.forEach((f,i)=>{const cx=i<m2?E:E+half+6,cy=y1+(i<m2?i:i-m2)*4.4;doc.setFont("helvetica","normal");doc.setFontSize(8.3);doc.text(f[0],cx,cy);doc.setFont("helvetica","bold");if(f[2])doc.setTextColor(185,28,28);doc.text(f[1],cx+half,cy,{align:"right"});doc.setTextColor(0)});y=y1+m2*4.4+2;
+   const sn=v=>v==="sim"?"Sim":v==="nao"?"Não":"—";texto("Bateria",sem?"não testada":c.bateria?c.bateria+"%":"—");texto("Senha",sn(c.senhaOk)+" · Buscar iPhone desativado: "+sn(c.icloud));
+   texto("Acessórios",CK_ACS.filter(([k])=>c.acs&&c.acs[k]).map(([,n])=>n).join(", ")||"nenhum ficou na loja");texto("Serviço",c.servico);texto("Observações",c.obs)}
+  else{doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text("Checklist de entrada ainda não foi feito nesta OS.",E,y);y+=6}
+  // CONDIÇÕES E ASSINATURAS
+  titulo("CONDIÇÕES DO SERVIÇO");doc.setFont("helvetica","normal");doc.setFontSize(7.8);
+  ["Nenhum serviço além do autorizado será feito sem a aprovação prévia do orçamento pelo cliente (art. 40 do CDC).","A garantia do serviço e das peças trocadas é de 9 (nove) meses a partir da retirada e não cobre queda, contato com líquido, mau uso ou abertura do aparelho por terceiros.","Aparelhos com sinais de queda, líquido ou oxidação podem apresentar novos defeitos durante ou depois do reparo, sem relação com o serviço executado.","Recomendamos backup antes do serviço: a loja não se responsabiliza por perda de dados. Os dados do aparelho são acessados só o necessário para o teste e o reparo (LGPD, Lei 13.709/2018).","Depois do aviso de que o aparelho está pronto, o cliente deve retirá-lo em até 90 dias."].forEach(t=>{const L=doc.splitTextToSize("• "+t,W);cabe(L.length*3.6+1);doc.text(L,E,y);y+=L.length*3.6+.8});
+  y+=2;cabe(34);doc.setFontSize(8.5);doc.text("Declaro que conferi e estou de acordo com as informações, o checklist e as condições desta ordem de serviço.",E,y);
+  const ya=y+20,mw=(W-16)/2,cli=o.cliente_nome||d.clienteNome||"";doc.setDrawColor(40);doc.setLineWidth(.3);doc.line(E,ya,E+mw,ya);doc.line(D-mw,ya,D,ya);
   doc.setFontSize(8.5);doc.text("Assinatura do cliente",E+mw/2,ya+4,{align:"center"});doc.text("MIAMI PLACE",D-mw/2,ya+4,{align:"center"});
   doc.setFontSize(7.5);doc.setTextColor(90);if(cli)doc.text(doc.splitTextToSize(String(cli),mw)[0],E+mw/2,ya+8,{align:"center"});doc.text("Data: "+agora.slice(0,10),D-mw/2,ya+8,{align:"center"});doc.setTextColor(0);
-  return{doc,nome:"OS "+(o.codigo||o.id)+".pdf",fim:ya+8}}
+  const np=doc.getNumberOfPages();for(let i=1;i<=np;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(140);doc.text("OS "+(o.codigo||o.id)+" · página "+i+" de "+np,D,292,{align:"right"});doc.setTextColor(0)}
+  return{doc,nome:"OS "+(o.codigo||o.id)+".pdf",fim:np>1?285:ya+8}}
 async function osPdf(id){toast("Gerando o PDF…");try{const r=await fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"mp",v:"osedita",id})}),j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);await carregaLib(LIB_PDF,"jspdf");const{doc,nome}=osPdfMonta(j,window.jspdf.jsPDF);await reciboEntrega(doc,nome,"Ordem de Serviço");tique()}catch(e){alert("Não gerou o PDF:\n\n"+e.message)}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ospdf]");if(!b)return;e.preventDefault();e.stopPropagation();osPdf(+b.dataset.ospdf)},true);
 function mpOs1(d){const o=d.os,L=(t,v)=>v?mpLinha("",t,esc(v),""):"";return`<div class="card"><div class="row sp" style="flex-wrap:nowrap;gap:10px"><h3 style="margin:0">OS ${esc(o.codigo||o.id)}</h3><span class="row" style="gap:8px;flex-wrap:nowrap">${MP_SITE?`<button type="button" class="pri sm" data-oseditar="${o.id}">✎ Editar</button>`:""}<button type="button" class="ghost sm" data-ospdf="${o.id}">PDF</button><span class="mptag">${esc(o.situacao||"")}</span></span></div>${o.cliente_id?mpLinha(`data-mpabre="cliente|${o.cliente_id}"`,esc(o.cliente_nome||"Cliente"),"Ver a ficha","›"):""}${L("Aberta em",mpData((o.criada||"").slice(0,10)))}${L("Previsão",mpData((o.prevista||"").slice(0,10)))}${L("Finalizada em",mpData((o.finalizada||"").slice(0,10)))}${L("Técnico",o.tecnico)}${L("Defeito",o.defeito)}${L("Diagnóstico",o.diagnostico)}${L("Solução",o.solucao)}${L("Observação",o.observacao)}${mpLinha("","Total","serviços "+brl(o.servicos)+" · peças "+brl(o.pecas)+" · produtos "+brl(o.produtos),"<b>"+brl(o.total)+"</b>")}</div>`}
@@ -10854,7 +10891,7 @@ function ckImprime(f,c){if(!c||!c.itens||!c.itens.display)return toast("Faça o 
   ${termo}
   <p><b>Condições do serviço</b> (Código de Defesa do Consumidor — Lei 8.078/1990):</p><ul>
    <li>Nenhum serviço além do autorizado será feito sem a minha aprovação prévia do orçamento (art. 40 do CDC).</li>
-   <li>A garantia do serviço e das peças trocadas é de 90 dias a partir da retirada (art. 26, II, do CDC) e não cobre queda, contato com líquido, mau uso ou abertura do aparelho por terceiros.</li>
+   <li>A garantia do serviço e das peças trocadas é de 9 (nove) meses a partir da retirada e não cobre queda, contato com líquido, mau uso ou abertura do aparelho por terceiros.</li>
    <li>Aparelhos com sinais de queda, líquido ou oxidação podem apresentar novos defeitos durante ou depois do reparo, sem relação com o serviço executado.</li>
    <li>Recomendo fazer backup antes do serviço: a loja não se responsabiliza por perda de dados (fotos, contatos, aplicativos). Os dados do aparelho serão acessados só o necessário para o teste e o reparo, conforme a LGPD (Lei 13.709/2018).</li>
    <li>Depois do aviso de que o aparelho está pronto, devo retirá-lo em até 90 dias.</li></ul>
