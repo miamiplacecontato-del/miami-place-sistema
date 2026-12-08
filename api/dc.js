@@ -211,7 +211,8 @@ module.exports = async (req, res) => {
     // QUADRO DO FUNIL no WhatsApp próprio (26/11, saída do DataCrazy): a IA põe cada cliente na etapa lendo a conversa
     // (conv_analise.dados.fase); o vendedor pode mudar (conv_etapa) — a mudança vale até o cliente mandar mensagem nova.
     if (q.get("op") === "wfunil" || q.get("op") === "wfunil_move") {
-      const ETAPAS = [["novo", "Novo / sem resposta"], ["atendimento", "Em atendimento"], ["orcamento", "Orçamento passado"], ["negociacao", "Negociação"], ["visita", "Visita / compra combinada"], ["comprou", "Comprou"], ["perdido", "Perdido"]];
+      // "Aguardando atendimento" (Paulo, 08/12/2026): o CLIENTE escreveu e ninguém da loja respondeu nada ainda (nem automação)
+      const ETAPAS = [["novo", "Novo / sem resposta"], ["aguardando", "Aguardando atendimento"], ["atendimento", "Em atendimento"], ["orcamento", "Orçamento passado"], ["negociacao", "Negociação"], ["visita", "Visita / compra combinada"], ["comprou", "Comprou"], ["perdido", "Perdido"]];
       const FASE = { inicio_sem_resposta: "novo", atendimento: "atendimento", orcamento: "orcamento", negociacao: "negociacao", visita: "visita", compra_futura: "visita", comprou: "comprou", pos_venda: "comprou", perdido: "perdido", nao_era_venda: "fora" };
       const k = await require("./_mensagens").conecta();
       try {
@@ -231,11 +232,11 @@ module.exports = async (req, res) => {
           a as (select distinct on (right(tel,8)) right(tel,8) f, dados from public.conv_analise where dados is not null and coalesce(tel,'') <> '' and ultima_msg > now() - ($1 || ' days')::interval - interval '30 days' order by right(tel,8), ultima_msg desc)
           select u.chat, u.de_mim, u.criado_em, n.contato, t.telefone, v.vendedor, a.dados->>'fase' fase, a.dados->>'temperatura' temp, a.dados->>'chance_fechar' chance,
             coalesce(nullif(a.dados->>'iphone_procurado',''), nullif(a.dados->>'produto','')) modelo, a.dados->>'valor_citado' valor, e.etapa manual, e.em manual_em
-            , ce.cnome
+            , ce.cnome, exists (select 1 from public.wa_mensagens m where m.chat = u.chat and m.de_mim) respondido
           from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join a on a.f = right(t.telefone, 8) left join public.conv_etapa e using (chat) left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true
           order by u.criado_em desc limit 800`, [String(dias)])).rows;
         const cards = [];
-        for (const r of R) { const auto = FASE[r.fase] || "novo", man = r.manual && r.manual_em && +new Date(r.manual_em) >= +new Date(r.criado_em) ? r.manual : null, et = man || auto;
+        for (const r of R) { const auto = !r.respondido ? "aguardando" : FASE[r.fase] || "novo", man = r.manual && r.manual_em && +new Date(r.manual_em) >= +new Date(r.criado_em) ? r.manual : null, et = man || auto;
           if (et === "fora") continue;
           if (euCrm && !require("./_lib").vendedorVe(r.vendedor, euCrm)) continue; // vendedor SÓ vê os clientes dele (e os sem dono)
           const nome = r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente");

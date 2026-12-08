@@ -317,7 +317,7 @@ function qdCard(n){const d=qdDias(n.movido),cor=d>=7?"c-bad":d>=3?"c-warn":"c-go
    <div class="row sp qrod"><span class="small ${cor}">⏱ ${d?d+" dia"+(d===1?"":"s"):"hoje"} na etapa</span>${n.total?`<b class="small">${brl(n.total)}</b>`:""}</div></div>`}
 // ===== QUADRO DO FUNIL no WhatsApp próprio (26/11 — saída do DataCrazy) =====
 // A IA põe cada cliente na etapa lendo a conversa; ⇄ muda a etapa na mão (vale até o cliente mandar mensagem nova). Servidor: api/dc.js op=wfunil.
-const WQ_COR={novo:"#94a3b8",atendimento:"#3B82F6",orcamento:"#A855F7",negociacao:"#F59E0B",visita:"#22C55E",comprou:"#E5B94F",perdido:"#EF4444"};
+const WQ_COR={novo:"#94a3b8",aguardando:"#F97316",atendimento:"#3B82F6",orcamento:"#A855F7",negociacao:"#F59E0B",visita:"#22C55E",comprou:"#E5B94F",perdido:"#EF4444"};
 function wqCarrega(forca){const Q=S.wq=S.wq||{};if(Q.carr||(!forca&&Q.d&&Date.now()-Q.em<30000))return;Q.carr=true;
   dcDireto("op=wfunil").then(j=>{Q.d=j;Q.em=Date.now();Q.erro=""}).catch(e=>{Q.erro=e.message}).finally(()=>{Q.carr=false;if(S.tab==="crm"&&S.crmSub==="funil"&&!S.crmChat)render()})}
 function wqCard(c){const Q=S.wq,d=Math.floor((Date.now()-Date.parse(c.ult))/864e5),cor=d>=7?"c-bad":d>=3?"c-warn":"c-good",tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"}[c.temp];
