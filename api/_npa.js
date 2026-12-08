@@ -7,7 +7,7 @@ const LOJA = 1;
 // metas individuais do mês (o Paulo pode trocar na tela)
 const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 25, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
 // ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
-const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["ligacao", "Ligações"], ["story", "Story / status"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
+const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["zerar", "Zerar WhatsApp"], ["ligacao", "Ligações"], ["story", "Story / status"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
 // ORÇAMENTO e FECHAMENTO: notas da MyA (0–100) das conversas do mês
 const ORC = [["apresentacao", "Apresentação"], ["valor", "Valor"], ["objecoes", "Negociação / condições"], ["sondagem", "Sondagem"]], FECH = [["fechamento", "Fechamento"], ["followup", "Follow-up"]];
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -87,8 +87,13 @@ async function processo(dia) {
 // - WhatsApp: conversas que cada vendedor atendeu no dia (análise das conversas)
 // - Pós-venda: clientes que compraram com ele nos 7 dias antes e se a loja mandou mensagem depois da compra (12 h ou mais)
 async function autoDe(q, dia) {
-  const o = {}, de0 = n => o[primeiro(semAc(n))] || (o[primeiro(semAc(n))] = { wa: 0, pos: { tot: 0, feitos: 0, falta: [] } });
+  const o = {}, de0 = n => o[primeiro(semAc(n))] || (o[primeiro(semAc(n))] = { wa: 0, zap: { pend: 0, conv: 0 }, pos: { tot: 0, feitos: 0, falta: [] } });
   try { (await q("select atendente, count(*)::int n from public.conv_analise where (ultima_msg at time zone 'America/Sao_Paulo')::date = $1::date group by 1", [dia])).forEach(r => { de0(r.atendente).wa += r.n; }); } catch (_) {}
+  // ZERAR WHATSAPP (Paulo 08/12): conversas dos últimos 3 dias em que, no fim do dia, a última mensagem era do CLIENTE (ficou sem resposta)
+  try { (await q(`with ult as (select distinct on (w.chat) w.chat, w.de_mim from public.wa_mensagens w
+      where w.criado_em < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo' and w.criado_em >= ($1::date - 2)::timestamp at time zone 'America/Sao_Paulo'
+        and w.chat not like '%@g.us' and w.chat not like 'status%' and w.chat not like '%newsletter%' order by w.chat, w.criado_em desc)
+      select a.atendente, count(*) filter (where not u.de_mim)::int pend, count(*)::int conv from ult u join public.conv_analise a on a.conv_id = 'w:' || u.chat group by 1`, [dia])).forEach(r => { const z = de0(r.atendente).zap; z.pend += r.pend; z.conv += r.conv; }); } catch (_) {}
   try { const R = await q(`select v.vendedor, v.cliente_nome, exists (select 1 from public.wa_mensagens w where w.de_mim and right(regexp_replace(coalesce(w.telefone,''),'[^0-9]','','g'),8) = right(regexp_replace(c.telefone,'[^0-9]','','g'),8) and w.criado_em >= v.data + interval '12 hours' and w.criado_em < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo') feito
       from public.vendas v join public.clientes c on c.loja_id = v.loja_id and c.id_mf = v.cliente_id_mf
       where v.loja_id = $2 and v.status = 'concluido' and (v.data at time zone 'America/Sao_Paulo')::date between $1::date - 7 and $1::date - 1 and length(regexp_replace(coalesce(c.telefone,''),'[^0-9]','','g')) >= 10 and regexp_replace(c.telefone,'[^0-9]','','g') !~ '^1?2?0+$'`, [dia, LOJA]);
@@ -109,7 +114,7 @@ async function painel(db, o = {}) {
     const [N, P] = await Promise.all([numeros(q, dia, cfg), processo(dia)]);
     const pDe = nome => Array.isArray(P) ? P.find(p => primeiro(p.nome) === primeiro(nome)) || null : null;
     return { dia, cfg, estimulos: ESTIMULOS, orc: ORC, fech: FECH, mes: N.mes, d: N.d, diasMes: N.diasMes, pr: N.pr,
-      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: (K["est:" + dia] || {})[l.vendedor] || {}, estMes: estMes[l.vendedor] || null, auto: AU[primeiro(semAc(l.vendedor))] || { wa: 0, pos: { tot: 0, feitos: 0, falta: [] } } })),
+      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: (K["est:" + dia] || {})[l.vendedor] || {}, estMes: estMes[l.vendedor] || null, auto: AU[primeiro(semAc(l.vendedor))] || { wa: 0, zap: { pend: 0, conv: 0 }, pos: { tot: 0, feitos: 0, falta: [] } } })),
       mya: Array.isArray(P) ? null : P, acoes: K.acoes || [], check: (K.check || []).slice(-200) };
   });
 }
