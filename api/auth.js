@@ -110,6 +110,8 @@ module.exports = async (req, res) => {
 
   // Gerência dos acessos: POST /api/auth?acesso=1
   if (req.method === "POST" && new URL(req.url || "/", "http://x").searchParams.has("acesso")) return gerirAcessos(req, res);
+  // Rastreador (08/12/2026): erros e passos de cada aparelho (grava até sem login) · op:"lista" só o gerente — api/_rastro.js
+  if (req.method === "POST" && new URL(req.url || "/", "http://x").searchParams.has("rastro")) return require("./_rastro").rota(req, res);
 
   if (req.method === "GET") {
     if (!(await authed(req))) return send(res, 401, { ok: false, papel: null });

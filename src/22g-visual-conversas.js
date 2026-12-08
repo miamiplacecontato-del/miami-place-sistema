@@ -3,7 +3,7 @@
 // cabeçalho do cliente sem caixas vazias e barra de digitar mais bonita. Celular não muda.
 function topoAbas(){const box0=document.getElementById("dTopAbas");
   if(!document.querySelector(".c3")||innerWidth<900){if(box0)box0.remove();return}
-  const hd=document.querySelector("header:has(.dbusca)");if(!hd)return;let box=box0;
+  const bu=document.querySelector("header .dbusca"),hd=bu&&bu.closest("header");if(!hd)return; // sem :has() — no Safari do Mac (14/15) ele dava erro e a tela parava aqui (08/12/2026)let box=box0;
   if(!box||box.parentElement!==hd){if(box)box.remove();box=document.createElement("div");box.id="dTopAbas";const b=hd.querySelector(".dbusca");b?b.after(box):hd.appendChild(box)}
   const grp=[...document.querySelectorAll("#dianaConteudo>div[data-noprint]")].find(x=>x.querySelector("[data-ddnav]")),ab=document.querySelector("#dianaConteudo .c3abas");
   let mudou=false;if(grp){box.querySelectorAll("div[data-noprint]").forEach(x=>x!==grp&&x.remove());if(grp.parentElement!==box){box.prepend(grp);mudou=true}}
