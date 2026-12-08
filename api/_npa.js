@@ -83,6 +83,19 @@ async function processo(dia) {
     return (r.vendedores || []).map(v => ({ nome: v.nome, conversas: v.conversas, avaliadas: v.avaliadas, iec: v.iec, criterios: v.criterios || {}, objecoes: v.objecoes || [], perdas: v.perdas || [], vendas: v.vendas }));
   } catch (e) { return { erro: e.message }; } }
 
+// ---------- o que o SISTEMA confere sozinho (Paulo 08/12: "a IA analisar se está sendo feito") ----------
+// - WhatsApp: conversas que cada vendedor atendeu no dia (análise das conversas)
+// - Pós-venda: clientes que compraram com ele nos 7 dias antes e se a loja mandou mensagem depois da compra (12 h ou mais)
+async function autoDe(q, dia) {
+  const o = {}, de0 = n => o[primeiro(semAc(n))] || (o[primeiro(semAc(n))] = { wa: 0, pos: { tot: 0, feitos: 0, falta: [] } });
+  try { (await q("select atendente, count(*)::int n from public.conv_analise where (ultima_msg at time zone 'America/Sao_Paulo')::date = $1::date group by 1", [dia])).forEach(r => { de0(r.atendente).wa += r.n; }); } catch (_) {}
+  try { const R = await q(`select v.vendedor, v.cliente_nome, exists (select 1 from public.wa_mensagens w where w.de_mim and right(regexp_replace(coalesce(w.telefone,''),'[^0-9]','','g'),8) = right(regexp_replace(c.telefone,'[^0-9]','','g'),8) and w.criado_em >= v.data + interval '12 hours' and w.criado_em < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo') feito
+      from public.vendas v join public.clientes c on c.loja_id = v.loja_id and c.id_mf = v.cliente_id_mf
+      where v.loja_id = $2 and v.status = 'concluido' and (v.data at time zone 'America/Sao_Paulo')::date between $1::date - 7 and $1::date - 1 and length(regexp_replace(coalesce(c.telefone,''),'[^0-9]','','g')) >= 10 and regexp_replace(c.telefone,'[^0-9]','','g') !~ '^1?2?0+$'`, [dia, LOJA]);
+    const vist = new Set(); R.forEach(r => { const k = primeiro(semAc(r.vendedor)) + "|" + r.cliente_nome; if (vist.has(k)) return; vist.add(k); const x = de0(r.vendedor).pos; x.tot++; if (r.feito) x.feitos++; else x.falta.push(String(r.cliente_nome || "").split(" ").slice(0, 2).join(" ")); }); } catch (_) {}
+  return o;
+}
+
 async function painel(db, o = {}) {
   const dia = diaOk(o.dia);
   return comBanco(async q => {
@@ -90,12 +103,13 @@ async function painel(db, o = {}) {
     const K = await kvLer(q, ["cfg", "est:" + dia, "acoes", "check"]), CM = await q("select k, v from public.npa_kv where k like 'cfg:%' and k <= $1 order by k desc limit 1", ["cfg:" + dia.slice(0, 7)]);
     const cfgMes = CM[0] ? CM[0].v : K.cfg || {}, cfg = { ...CFG_PADRAO, ...cfgMes, metaDoMes: CM[0] ? CM[0].k.slice(4) : null };
     // estímulos do mês: quantos dias cada item foi marcado como feito
+    const AU = await autoDe(q, dia);
     const EM = await q("select k, v from public.npa_kv where k like $1", ["est:" + dia.slice(0, 7) + "-%"]), estMes = {};
     EM.filter(r => r.k.slice(4) <= dia).forEach(r => { for (const [vend, it] of Object.entries(r.v || {})) { const e = estMes[vend] || (estMes[vend] = { dias: 0, feitos: 0, marcados: 0 }); e.dias++; for (const val of Object.values(it || {})) { if (val === "sim") e.feitos++; if (val) e.marcados++; } } });
     const [N, P] = await Promise.all([numeros(q, dia, cfg), processo(dia)]);
     const pDe = nome => Array.isArray(P) ? P.find(p => primeiro(p.nome) === primeiro(nome)) || null : null;
     return { dia, cfg, estimulos: ESTIMULOS, orc: ORC, fech: FECH, mes: N.mes, d: N.d, diasMes: N.diasMes, pr: N.pr,
-      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: (K["est:" + dia] || {})[l.vendedor] || {}, estMes: estMes[l.vendedor] || null })),
+      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: (K["est:" + dia] || {})[l.vendedor] || {}, estMes: estMes[l.vendedor] || null, auto: AU[primeiro(semAc(l.vendedor))] || { wa: 0, pos: { tot: 0, feitos: 0, falta: [] } } })),
       mya: Array.isArray(P) ? null : P, acoes: K.acoes || [], check: (K.check || []).slice(-200) };
   });
 }
@@ -136,7 +150,7 @@ async function ia(db, b) {
   const checks = P.check.filter(c => c.vend === v.vendedor || c.vend === "TODOS").slice(-15).map(c => c.dia + ": " + c.texto);
   const acoes = P.acoes.filter(a => a.vend === v.vendedor).slice(-10).map(a => (a.feito ? "[feita] " : "[aberta] ") + a.texto);
   const dados = { dia: P.dia, diaDoMes: P.d + "/" + P.diasMes, metas: P.cfg, numeros: { fat: v.fat, margem: v.margem, iphone: v.iphone, aparelhos: v.aparelhos, assist: v.assist, acess: v.acess },
-    estimulosHoje: v.est, estimulosMes: v.estMes, myaMes: v.p, anotacoesDoGerente: checks, acoesAnteriores: acoes };
+    estimulosHoje: v.est, estimulosMes: v.estMes, sistemaConferiu: v.auto, myaMes: v.p, anotacoesDoGerente: checks, acoesAnteriores: acoes };
   const A = require("./_analise")._int;
   const j = await A.gemini(A.GEM_ANALISE, { systemInstruction: { parts: [{ text: SIS }] }, contents: [{ role: "user", parts: [{ text: "VENDEDOR: " + v.vendedor + "\nDADOS: " + JSON.stringify(dados) + "\nDevolva o diagnóstico (2 a 3 frases: onde está o vermelho e a causa provável no P) e de 3 a 5 ações." }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: SCH, temperature: 0.3 } });
