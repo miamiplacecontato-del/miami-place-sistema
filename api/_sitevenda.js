@@ -36,7 +36,7 @@ async function salvar(b, ops) {
   const vend = ok(O.vendedores, b.vendedorId), tipo = ok(O.tipos, b.tipoVendaId); if (!vend) throw Object.assign(new Error("Escolha o vendedor"), { code: "valor" }); if (!tipo) throw Object.assign(new Error("Escolha o tipo de venda"), { code: "valor" });
   const status = b.status === "orcamento" ? "orcamento" : "concluido";
   const itens = (b.itens || []).map(i => { const q = Math.max(1, Math.round(+i.quantidade || 1)), vu = r2(i.valorUnitario || i.valorCliente), d = r2(i.desconto); return { produtoId: +i.produtoId, q, vu, vc: r2(i.valorCliente || vu), d, total: Math.max(0, r2(r2(i.valorCliente || vu) * q - d)), obs: i.observacao ? String(i.observacao).slice(0, 200) : null }; });
-  const termo = (["lacr", "semi"].includes(b.termo) || /^t_[a-z0-9]{4,24}$/.test(String(b.termo || ""))) ? b.termo : null, canal = b.canal ? String(b.canal).slice(0, 40) : null, obsInt = b.obsInterna ? String(b.obsInterna).slice(0, 500) : null;
+  const termo = (["lacr", "semi", "mat6s", "mat6l", "mat18s", "mat18l"].includes(b.termo) || /^t_[a-z0-9]{4,24}$/.test(String(b.termo || ""))) ? b.termo : null, canal = b.canal ? String(b.canal).slice(0, 40) : null, obsInt = b.obsInterna ? String(b.obsInterna).slice(0, 500) : null;
   if (!itens.length || itens.some(i => !i.produtoId)) throw Object.assign(new Error("Coloque pelo menos um produto"), { code: "valor" });
   const pags = (b.pagamentos || []).map(p => { const f = ok(O.formas, p.formaPagamentoId); return { f, valor: r2(p.valor), parcela: p.parcela ? Math.min(21, Math.max(1, +p.parcela | 0)) : null, det: p.detalhes ? String(p.detalhes).slice(0, 200) : null }; });
   if (pags.some(p => !p.f || p.valor <= 0)) throw Object.assign(new Error("Confira os pagamentos"), { code: "valor" });

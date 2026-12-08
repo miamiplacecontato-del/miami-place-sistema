@@ -333,7 +333,7 @@ async function reciboMonta(D){await carregaLib(LIB_PDF,"jspdf");await reciboTerm
   fonte(8.2,"bold");quebra(14);tx("OBSERVAÇÃO",X0,y);y+=11;if(D.obs){fonte(8);doc.splitTextToSize(String(D.obs),X1-X0).forEach(l=>{quebra(10);tx(l,X0,y);y+=10})}y+=9;
   const tipo=D.termo||(I.some(x=>/SEMI/i.test(x.estado||""))?"semi":I.some(x=>/NOVO/i.test(x.estado||""))?"lacr":"");
   fonte(8.2,"bold");quebra(14);tx("DADOS ADICIONAIS",X0,y);y+=18;
-  if(tipo)for(const p of window.RECIBO_TERMOS[tipo]){fonte(8);const L=doc.splitTextToSize(p,X1-X0);quebra(L.length*9.6+4);L.forEach(l=>{tx(l,X0,y);y+=9.6});y+=8.6}
+  if(tipo)for(const p of ((typeof matPar==="function"&&matPar(tipo,D.data))||window.RECIBO_TERMOS[tipo])){fonte(8);const L=doc.splitTextToSize(p,X1-X0);quebra(L.length*9.6+4);L.forEach(l=>{tx(l,X0,y);y+=9.6});y+=8.6}
   // assinaturas
   quebra(62);y+=22;doc.line(X0,y,279,y);doc.line(298,y,X1,y);y+=16;fonte(8);tx(c.nome||"",(X0+279)/2,y,{align:"center"});tx("MIAMI PLACE",(298+X1)/2,y,{align:"center"});y+=14;fonte(8.2,"normal","times");tx("OBRIGADO PELA PREFERÊNCIA.",(X0+X1)/2,y,{align:"center"});
   return{doc,nome:"Recibo "+num+".pdf",tipo}}
