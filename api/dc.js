@@ -219,6 +219,49 @@ module.exports = async (req, res) => {
         return send(res, 200, { ok: true });
       } finally { await k.end().catch(() => {}); }
     }
+    // 09/12/2026 (Paulo): APAGAR ABA DE VENDEDOR no Pipeline = passar as conversas desse nome para outro vendedor (ou sem dono).
+    // POST {de, para} → troca o nome em TODAS as conversas (inclusive nas que têm 2+ vendedores); cópia do antes em conv_vendedor_hist (lote).
+    // POST {desfaz: lote} → volta como estava. Só o gerente.
+    if (q.get("op") === "wvend_troca") {
+      if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+      if (euCrm) return send(res, 403, { error: { code: "vendedor", message: "Só o gerente apaga aba de vendedor" } });
+      const b = await readBody(req).catch(() => ({})), k = await require("./_mensagens").conecta();
+      try {
+        await k.query("create table if not exists public.conv_vendedor_hist (lote text not null, chat text not null, vendedor text, origem text, em timestamptz not null default now()); alter table public.conv_vendedor_hist enable row level security;");
+        if (b.desfaz) {
+          const lote = String(b.desfaz).slice(0, 40), R = (await k.query("select chat, vendedor, origem from public.conv_vendedor_hist where lote=$1", [lote])).rows;
+          if (!R.length) return send(res, 404, { error: { code: "lote", message: "Nada para desfazer" } });
+          await k.query("begin");
+          try {
+            await k.query("insert into public.conv_vendedor (chat, vendedor, origem) select x.ch, x.vv, coalesce(x.oo, 'crm') from unnest($1::text[], $2::text[], $3::text[]) x(ch, vv, oo) on conflict (chat) do update set vendedor=excluded.vendedor, origem=excluded.origem", [R.map(r => r.chat), R.map(r => r.vendedor), R.map(r => r.origem)]);
+            await k.query("delete from public.conv_vendedor_hist where lote=$1", [lote]);
+            await k.query("commit");
+          } catch (e) { await k.query("rollback").catch(() => {}); throw e; }
+          global._pulsoMem = null;
+          return send(res, 200, { ok: true, voltou: R.length });
+        }
+        const de = String(b.de || "").replace(/\s+/g, " ").trim(), para = String(b.para || "").replace(/\s+/g, " ").trim().slice(0, 80);
+        if (!de) return send(res, 400, { error: { code: "de", message: "Qual aba?" } });
+        if (para && para.toLowerCase() === de.toLowerCase()) return send(res, 400, { error: { code: "para", message: "Escolha outro vendedor" } });
+        const R = (await k.query("select chat, vendedor, origem from public.conv_vendedor where exists (select 1 from unnest(string_to_array(vendedor, ',')) x where lower(trim(x)) = lower($1))", [de])).rows;
+        if (!R.length) return send(res, 200, { ok: true, mudou: 0 });
+        const lote = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), up = [], del = [];
+        for (const r of R) {
+          const vist = new Set(), L = [];
+          for (let n of String(r.vendedor || "").split(",").map(s => s.trim()).filter(Boolean)) { if (n.toLowerCase() === de.toLowerCase()) n = para; if (n && !vist.has(n.toLowerCase())) { vist.add(n.toLowerCase()); L.push(n); } }
+          if (L.length) up.push([r.chat, L.join(", ")]); else del.push(r.chat);
+        }
+        await k.query("begin");
+        try {
+          await k.query("insert into public.conv_vendedor_hist (lote, chat, vendedor, origem) select $1, x.ch, x.vv, x.oo from unnest($2::text[], $3::text[], $4::text[]) x(ch, vv, oo)", [lote, R.map(r => r.chat), R.map(r => r.vendedor), R.map(r => r.origem || null)]);
+          if (up.length) await k.query("update public.conv_vendedor t set vendedor = x.vv from unnest($1::text[], $2::text[]) x(ch, vv) where t.chat = x.ch", [up.map(u => u[0]), up.map(u => u[1])]);
+          if (del.length) await k.query("delete from public.conv_vendedor where chat = any($1)", [del]);
+          await k.query("commit");
+        } catch (e) { await k.query("rollback").catch(() => {}); throw e; }
+        global._pulsoMem = null;
+        return send(res, 200, { ok: true, mudou: R.length, semDono: del.length, lote });
+      } finally { await k.end().catch(() => {}); }
+    }
     // QUADRO DO FUNIL no WhatsApp próprio (26/11, saída do DataCrazy): a IA põe cada cliente na etapa lendo a conversa
     // (conv_analise.dados.fase); o vendedor pode mudar (conv_etapa) — a mudança vale até o cliente mandar mensagem nova.
     if (q.get("op") === "wfunil" || q.get("op") === "wfunil_move") {
