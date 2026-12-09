@@ -220,8 +220,18 @@ module.exports = async (req, res) => {
         if (q.get("op") === "wfunil_move") {
           if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
           const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, ""), et = String(b.etapa || "");
-          if (!ETAPAS.some(e => e[0] === et) || !/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "etapa", message: "Etapa ou conversa inválida" } });
+          // 09/12 (Paulo): menu ⋯ do cartão — "fora" = excluir do funil (volta se o cliente mandar mensagem nova), "auto" = devolve para a IA, vendedor = troca o dono
+          if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "etapa", message: "Conversa inválida" } });
           const quem = await require("./_lib").nomeAssinatura(req).catch(() => null);
+          if (typeof b.vendedor === "string") {
+            if (euCrm) return send(res, 403, { error: { code: "vendedor", message: "Só o gerente troca o vendedor" } });
+            const v = b.vendedor.replace(/\s+/g, " ").trim().slice(0, 80);
+            if (v) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'crm') on conflict (chat) do update set vendedor=excluded.vendedor", [chat, v]);
+            else await k.query("delete from public.conv_vendedor where chat=$1", [chat]);
+            if (!et) return send(res, 200, { ok: true });
+          }
+          if (et === "auto") { await k.query("delete from public.conv_etapa where chat=$1", [chat]); return send(res, 200, { ok: true }); }
+          if (et !== "fora" && !ETAPAS.some(e => e[0] === et)) return send(res, 400, { error: { code: "etapa", message: "Etapa inválida" } });
           await k.query("insert into public.conv_etapa (chat, etapa, por) values ($1,$2,$3) on conflict (chat) do update set etapa=excluded.etapa, por=excluded.por, em=now()", [chat, et, quem]);
           return send(res, 200, { ok: true });
         }
