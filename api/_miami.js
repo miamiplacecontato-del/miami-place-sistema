@@ -319,7 +319,10 @@ const consultas = {
     const o = (await q("select id_mf id, codigo, cliente_nome, cliente_id_mf cliente_id, situacao, dados from public.ordens_servico where loja_id=$1 and id_mf=$2", [LOJA, id]))[0];
     if (!o) throw new Error("Ordem não encontrada no banco");
     const d = o.dados || {}; delete o.dados;
-    return { os: { ...o, tipo: d.tipoDescricao, tecnico: d.tecnicoNome, vendedor: d.vendedorNome, criada: d.dataCriacao, prevista: d.dataPrevisao, finalizada: d.dataFinalizacao, defeito: d.defeito, diagnostico: d.diagnostico, solucao: d.solucao, observacao: d.observacao, total: +d.valorTotal || 0, servicos: +d.valorTotalServicos || 0, pecas: +d.valorTotalPecas || 0, produtos: +d.valorTotalProdutos || 0 } };
+    // Valores: o campo principal (dados.valorTotal) às vezes fica 0 mesmo com serviço/pagamento lançado; nesse caso soma do os_extra (mesma fonte do termo e do PDF).
+    const ex = ((await q("select dados from public.os_extra where id_mf=$1", [id]))[0] || {}).dados || {}, nums = a => Array.isArray(a) ? a : [];
+    const exSv = nums(ex.servicos).reduce((s, v) => s + (+v.cobranca || 0) - (+v.desconto || 0), 0), exPc = nums(ex.pecas).reduce((s, v) => s + (+v.venda || 0) * (+v.q || 1) - (+v.desconto || 0), 0), exRec = nums(ex.pagamentos).filter(p => (p.mov || "Receita") === "Receita").reduce((s, p) => s + (+p.valor || 0), 0);
+    return { os: { ...o, tipo: d.tipoDescricao, tecnico: d.tecnicoNome, vendedor: d.vendedorNome, criada: d.dataCriacao, prevista: d.dataPrevisao, finalizada: d.dataFinalizacao, defeito: d.defeito, diagnostico: d.diagnostico, solucao: d.solucao, observacao: d.observacao, total: Math.max(+d.valorTotal || 0, exSv + exPc, exRec), servicos: (+d.valorTotalServicos || 0) || exSv, pecas: (+d.valorTotalPecas || 0) || exPc, produtos: +d.valorTotalProdutos || 0 } };
   },
   async painel(q) {
     const um = async (s, p = []) => (await q(s, p))[0];
