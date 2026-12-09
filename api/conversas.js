@@ -1,27 +1,17 @@
-// "Conversas de hoje" do CRM (aba CRM → Hoje): lê as conversas do WhatsApp da loja no DataCrazy que tiveram mensagem hoje,
+// "Conversas de hoje" do CRM: lê as conversas do WhatsApp próprio da loja (WAHA → Supabase) que tiveram mensagem hoje,
 // confere as mensagens de cada uma e devolve, por atendente: quantos clientes chamou, quantos responderam, quem está esperando,
 // pontos de atenção (por conversa) e pontos a melhorar (do dia). Também a contagem de mensagens por hora (gráfico).
 // GET ?fresh=1 → recalcula agora; sem fresh usa o cálculo de até 45 s atrás (o app pergunta a cada 30 s).
-// Lê direto na API do DataCrazy (api/_dc.js), não pelo n8n: no n8n cada leitura gasta uma execução do plano.
-// Observação: o DataCrazy não diz QUEM da equipe mandou cada mensagem; a conversa conta para os atendentes dela.
+// Desde 09/12/2026 lê direto do banco (public.wa_mensagens + public.conv_vendedor); antes era o DataCrazy, que foi desligado.
+// Observação: o vendedor da conversa vem de conv_vendedor; conversa sem dono conta para "Sem atendente".
 const { send, requireAuth, store } = require("./_lib");
-const dc = require("./_dc");
 
 const TZ = "America/Sao_Paulo";
-const INST = "6a6cc719c9e62c85f261f39a"; // WhatsApp da loja
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const horaBR = iso => +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date(iso)) % 24;
 const QUEM = n => /luiz/i.test(n) ? "luiz" : /^lia\b|l[ií]via/i.test(n) ? "lia" : /paulo/i.test(n) ? "paulo" : null;
 const NOMES = { paulo: "Paulo", lia: "Lívia", luiz: "Luiz", sem: "Sem atendente" };
 const PRECO = /quanto|valor|pre[cç]o|parcel|à vista|a vista|\bpix\b|desconto/i;
-
-// respostas do DataCrazy: texto JSON, às vezes embrulhado em [{type:"text", text:"..."}]; aqui listas continuam listas
-function ler(p) {
-  if (typeof p === "string") { const i = p.search(/[[{]/); if (i < 0) return null; p = JSON.parse(p.slice(i)); }
-  if (Array.isArray(p) && p.length === 1 && p[0] && p[0].type === "text" && typeof p[0].text === "string") return ler(p[0].text);
-  if (p && p.type === "text" && typeof p.text === "string") return ler(p.text);
-  return p;
-}
 
 function analisa(c, msgs, ini, agora) {
   const L = (Array.isArray(msgs) ? msgs : []).filter(m => !m.isInternal && !m.deleted).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
@@ -67,37 +57,32 @@ function melhorar(a, agoraH) {
   return out;
 }
 
-// guarda só o que a análise usa (as listas de preço dos fornecedores são enormes)
-const enxuga = L => L.map(m => ({ createdAt: m.createdAt, body: String(m.body || "").slice(0, 300), received: m.received, isInternal: m.isInternal, deleted: m.deleted, attachments: (m.attachments || []).map(a => ({ type: a.type })) }));
-
 async function calcula(db) {
   const d = hoje(), ini = Date.parse(d + "T03:00:00.000Z"), agora = Date.now();
-  // lista direto no DataCrazy (vem da mais recente para a mais antiga): para quando chega em ontem
-  let convs = [];
-  for (let skip = 0; skip < 200; skip += 50) {
-    const L = (await dc.conversas({ status: "all", take: 50, skip })).data; convs.push(...L);
-    if (L.length < 50 || Date.parse(L[L.length - 1].lastMessageDate) < ini) break;
-  }
-  convs = convs.filter(x => !x.isGroup && (!x.instanceId || x.instanceId === INST) && Date.parse(x.lastMessageDate) >= ini);
-  // mensagens: reaproveita as já lidas; só busca de novo a conversa que teve mensagem nova (limite de ~30 leituras/min do DataCrazy)
-  const cache = db ? await db.hgetall("crm:msgs").catch(() => ({})) : {};
-  const res = [], fila = []; let lidas = 0, falhas = 0, limite = false, i = 0;
-  for (const cv of convs) { let c = null; try { c = cache[cv.id] ? JSON.parse(cache[cv.id]) : null; } catch (_) {} if (c && c.u === cv.lastMessageDate) res.push(analisa(cv, c.msgs, ini, agora)); else fila.push({ cv, c }); }
-  async function trabalha() {
-    while (i < fila.length) {
-      const { cv, c } = fila[i++];
-      if (limite || lidas >= 20) { if (c) res.push(analisa(cv, c.msgs, ini, agora)); else falhas++; continue; }
-      try {
-        lidas++;
-        const msgs = enxuga(await dc.mensagens(cv.id, 40));
-        res.push(analisa(cv, msgs, ini, agora));
-        if (db) await db.hset("crm:msgs", cv.id, JSON.stringify({ u: cv.lastMessageDate, msgs, em: agora })).catch(() => {});
-      } catch (e) { if (e.status === 429) limite = true; if (c) res.push(analisa(cv, c.msgs, ini, agora)); else falhas++; }
+  const ctx = new Date(agora - 48 * 3600e3).toISOString(); // 48 h de contexto (para "esperando há..." e sequência de mensagens)
+  // lê direto do banco: conversas individuais do WhatsApp próprio com mensagem hoje, e o vendedor de cada uma
+  const M = require("./_mensagens"), pg = await M.conecta();
+  const porChat = new Map(); let ativos = [];
+  try {
+    const act = (await pg.query("select distinct chat from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em >= $1", [new Date(ini).toISOString()])).rows.map(r => r.chat);
+    if (act.length) {
+      const R = (await pg.query("select chat, texto, tipo, de_mim, contato, telefone, criado_em from public.wa_mensagens where chat = any($1) and criado_em >= $2 order by chat, criado_em asc", [act, ctx])).rows;
+      for (const r of R) { let a = porChat.get(r.chat); if (!a) porChat.set(r.chat, a = []); a.push(r); }
+      const V = (await pg.query("select chat, vendedor from public.conv_vendedor where chat = any($1)", [act])).rows;
+      const vend = Object.fromEntries(V.map(r => [r.chat, r.vendedor || ""]));
+      ativos = act.map(chat => ({ chat, vendedor: vend[chat] || "" }));
     }
+  } finally { await pg.end().catch(() => {}); }
+  const tipoAnx = t => t === "audio" ? "AUDIO" : (t === "imagem" || t === "figurinha") ? "IMAGE" : t === "video" ? "VIDEO" : (t && t !== "texto") ? "DOCUMENT" : null;
+  const res = [];
+  for (const { chat, vendedor } of ativos) {
+    const rows = porChat.get(chat) || [];
+    let contato = "", tel = ""; for (const r of rows) { if (r.contato) contato = r.contato; if (r.telefone) tel = r.telefone; }
+    const msgs = rows.map(r => { const ax = tipoAnx(r.tipo); return { createdAt: new Date(r.criado_em).toISOString(), body: String(r.texto || "").slice(0, 300), received: !r.de_mim, isInternal: false, deleted: false, attachments: ax ? [{ type: ax }] : [] }; });
+    const nome = contato || (tel ? "+" + tel : "Cliente");
+    const c = { id: "w:" + chat, leadId: null, contactId: tel, contactName: nome, name: nome, foto: "", lastMessageDate: msgs.length ? msgs[msgs.length - 1].createdAt : new Date(ini).toISOString(), attendants: vendedor ? String(vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [] };
+    res.push(analisa(c, msgs, ini, agora));
   }
-  await Promise.all([trabalha(), trabalha(), trabalha()]);
-  // limpa do cache as conversas de mais de 2 dias
-  if (db) for (const [id, raw] of Object.entries(cache)) { try { if (agora - JSON.parse(raw).em > 2 * 864e5) db.hdel("crm:msgs", id).catch(() => {}); } catch (_) {} }
   res.sort((a, b) => (b.esperandoMin ?? -1) - (a.esperandoMin ?? -1) || Date.parse(b.ultimaEm) - Date.parse(a.ultimaEm));
   const agoraH = horaBR(new Date(agora).toISOString());
   const pessoas = {};
@@ -115,7 +100,7 @@ async function calcula(db) {
   for (const x of res) for (const [h, r] of x.horas) { const b = horas.find(y => y.h === h); if (b) b[r ? "rec" : "env"]++; }
   const tot = { conversas: res.length, chamou: res.filter(x => x.env > 0).length, responderam: res.filter(x => x.env > 0 && x.respondeu).length, esperando: res.filter(x => x.naoLidas).length, alertas: res.reduce((t, x) => t + x.alertas.length, 0) };
   res.forEach(x => { delete x.horas; delete x.tempos; });
-  return { dia: d, em: new Date(agora).toISOString(), tot, pessoas, horas, conversas: res, falhas, lidas, limite };
+  return { dia: d, em: new Date(agora).toISOString(), tot, pessoas, horas, conversas: res };
 }
 
 module.exports = async (req, res) => {
