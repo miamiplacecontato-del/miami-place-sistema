@@ -254,7 +254,7 @@ const consultas = {
   },
   async osedita(q, b) {
     const id = String(+b.id); if (!(+b.id > 0)) throw new Error("Ordem inválida");
-    const o = (await q("select id_mf id, codigo, cliente_nome, cliente_id_mf cliente_id, situacao, dados from public.ordens_servico where loja_id=$1 and id_mf=$2", [LOJA, id]))[0];
+    const o = (await q("select o.id_mf id, o.codigo, o.cliente_nome, o.cliente_id_mf cliente_id, o.situacao, o.dados, c.telefone cliente_telefone, c.cpf_cnpj cliente_cpf from public.ordens_servico o left join public.clientes c on c.loja_id=o.loja_id and c.id_mf=o.cliente_id_mf where o.loja_id=$1 and o.id_mf=$2", [LOJA, id]))[0];
     if (!o) throw new Error("OS não encontrada no banco");
     const x = (await q("select dados from public.os_extra where id_mf=$1", [id]))[0], d = o.dados || {}, e = require("./_rastreio").extrai([d.observacaoInterna, d.observacao, d.defeito, d.diagnostico].filter(Boolean).join(" "));
     let aparelho_obs = null;
