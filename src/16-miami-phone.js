@@ -200,6 +200,16 @@ function termoRetiradaMonta(o,jsPDF){const d=o.dados||{},x=o.extra||{},ap=(x.apa
   campo("CPF/CNPJ",cpf,X[0],y,col);campo("APARELHO",aparelho,X[1],y,col);campo("IMEI",imei||serial,X[2],y,col);y+=11;
   const titulo=t=>{if(y>250){doc.addPage();y=16}doc.setFillColor(238,241,248);doc.rect(E,y,W,6,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(10,37,64);doc.text(t,E+2,y+4.2);doc.setTextColor(0);y+=8.6};
   titulo("SERVIÇO REALIZADO");doc.setFont("helvetica","normal");doc.setFontSize(9.5);const Ls=doc.splitTextToSize(servico||"—",W);doc.text(Ls.slice(0,3),E,y);y+=Math.min(3,Ls.length)*4.6+3;
+  // VALORES: total, pago pelo cliente e saldo — vindos dos pagamentos lançados na OS
+  const R=v=>"R$ "+(+v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}),arr=v=>Array.isArray(v)?v:[];
+  const SV=arr(x.servicos),PC=arr(x.pecas),PG=arr(x.pagamentos);
+  const tSv=SV.reduce((a,s)=>a+(+s.cobranca||0)-(+s.desconto||0),0),tPc=PC.reduce((a,p)=>a+(+p.venda||0)*(+p.q||1)-(+p.desconto||0),0);
+  const rec=PG.filter(p=>(p.mov||"Receita")==="Receita"),pago=rec.filter(p=>/pago/i.test(p.sit||"Pago")).reduce((a,p)=>a+(+p.valor||0),0),total=Math.max(tSv+tPc,+d.valorTotal||0,rec.reduce((a,p)=>a+(+p.valor||0),0)),saldo=Math.max(0,total-pago);
+  titulo("VALORES");doc.setFont("helvetica","normal");doc.setFontSize(9.5);
+  doc.text("Total do serviço",E,y);doc.text(R(total),D,y,{align:"right"});y+=5;
+  doc.text("Valor pago pelo cliente",E,y);doc.setFont("helvetica","bold");doc.text(R(pago),D,y,{align:"right"});doc.setFont("helvetica","normal");y+=5;
+  if(saldo>0.009){doc.setFont("helvetica","bold");doc.setTextColor(185,28,28);doc.text("Falta pagar",E,y);doc.text(R(saldo),D,y,{align:"right"});doc.setTextColor(0);doc.setFont("helvetica","normal");y+=5}
+  y+=2;
   // Cláusulas concretas — estilo do termo de garantia da loja
   titulo("CONDIÇÕES, GARANTIA E DECLARAÇÃO");doc.setFont("helvetica","normal");doc.setFontSize(7.9);doc.setTextColor(0);
   const CL=[
