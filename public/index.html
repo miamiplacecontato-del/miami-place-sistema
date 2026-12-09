@@ -1777,6 +1777,12 @@ html.dsplash #splash .splsub{color:#FFD978!important}
 /* (04/12) CRM no celular: a lista rola sozinha, sem "escapar" para a página (o elástico do iPhone prendia o dedo e travava a tela) */
 html.mpcrm,html.mpcrm body{overscroll-behavior:none}
 html.mpcrm body:not(.chatcheio) #dianaConteudo{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+/* (09/12) Topo da conversa: "Marcar como lida" e "Finalizar" (azuis contornados, como no sistema de atendimento); no celular só o ícone */
+.chattopo .wacoes{display:flex;gap:6px;align-items:center;flex:none}
+.chattopo .wacao{display:inline-flex!important;align-items:center;gap:5px;white-space:nowrap;padding:5px 10px!important;border:1px solid rgba(59,130,246,.65)!important;background:transparent!important;color:#60A5FA!important;-webkit-text-fill-color:#60A5FA!important;border-radius:8px!important;font-weight:600!important;font-size:.8rem!important;box-shadow:none!important;min-height:0!important;height:auto!important}
+.chattopo .wacao:hover{background:rgba(59,130,246,.12)!important}
+.chattopo .wacao .wai{font-size:.9rem;line-height:1}
+@media(max-width:760px){.chattopo .wacao .wat{display:none}.chattopo .wacao{padding:6px 9px!important}.chattopo .wacoes{gap:4px}}
 
 </style>
 <style id="mpsitetema">
@@ -9417,7 +9423,7 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
 // atalhos do celular (igual ao WhatsApp: só os ícones, um toque cada). Mesmos botões do computador, sem o texto.
 function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").replace('<div class="c3barra">','<div class="c3barra"><button type="button" class="ghost sm" data-crm="chatficha">👤 Ficha do Lead</button><button type="button" class="ghost sm" data-precos>📦 Estoque</button>')}
 function crmChatView(){fichaPrefetch(S.crmChat);const C=S.crmChat,M=S.dc.chat&&S.dc.chat.id===C.id?S.dc.chat.msgs:null;if(M===null&&!(S.dc.chat&&S.dc.chat._busca)){if(S.dc.chat)S.dc.chat._busca=true;dcChat()}
-  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button><button type="button" class="ghost sm wmenu" data-crm="chatficha" aria-label="Contato">⋮</button></div>
+  return`<div class="chattopo wa"><button class="ghost sm" data-crm="chatvoltar">‹</button>${chatFavConvBotao(C)}<button type="button" class="chatquem" style="border:0!important;background:none!important;box-shadow:none!important" data-crm="chatficha">${avatar(C.nome||"?",C.foto,"sm")}<span class="chatnome"><b>${esc(C.nome||"Cliente")}</b><small>${String(C.id).startsWith("g:")?"grupo · mensagens desde 18/11":String(C.id).startsWith("w:")?"toque para ver o contato":"toque para ver o contato"}</small></span></button>${String(C.id).startsWith("w:")?`<span class="wacoes"><button type="button" class="ghost sm wacao" data-crm="chatlida" title="Marcar como lida para a equipe toda"><span class="wai">👁</span><span class="wat">Marcar como lida</span></button><button type="button" class="ghost sm wacao" data-crm="chatfinaliza" title="Finalizar: sai da fila e volta quando chegar mensagem nova"><span class="wai">✓</span><span class="wat">Finalizar</span></button></span>`:""}<button type="button" class="ghost sm wmenu" data-crm="chatficha" aria-label="Contato">⋮</button></div>
   ${S._c3?c3Etapas(C):(window.innerWidth<=760?c3Etapas(C):"")}<div class="crmchat full wa" id="chatBox">${M===null?loadingCard("Abrindo a conversa…"):M.length?msgsHTML(M):'<div class="small muted">Sem mensagens.</div>'}${(S.envios||[]).filter(e=>e.conv===C.id).map(envioHTML).join("")}</div>
   ${S._c3?c3Barra(C):(window.innerWidth<=760?c3Mini(C)+wLadoHTML(C):iaSugHTML(C))}<div class="crmenvia${String(C.id).startsWith("g:")?" sogrupo":""}"><button type="button" class="chatico wmais" data-wmais aria-label="Mais atalhos">+</button><button type="button" class="chatico" id="chatCam" aria-label="Mandar foto">${ICO_CAM}</button><input type="file" id="chatFoto" accept="image/*,video/*" hidden><textarea id="chatMsg" placeholder="Mensagem" rows="1"></textarea><div class="gravbar"><button type="button" class="chatico" id="gravCancela" aria-label="Apagar áudio">${ICO_LIXO}</button><span class="gravdot"></span><b id="gravTempo" class="mono">0:00</b><span class="small muted">gravando…</span></div><button class="pri" data-crm="chatenviar" aria-label="Enviar">➤</button><button type="button" class="pri chatmic" id="chatMic" aria-label="Gravar áudio">${ICO_MIC}</button></div>`}
 // Conversas como no WhatsApp: as mais recentes primeiro (todas, ou só quem espera resposta) e busca por nome/telefone
@@ -9620,6 +9626,18 @@ async function crmAcao(el){const a=el.dataset;const F=S.crmLead?S.dc.lead[S.crmL
   try{
     if(a.crm==="voltar"){if((history.state||{}).gsFicha){history.back();return}S.crmLead=null;if(S.voltaChat){S.crmChat=S.voltaChat;S.voltaChat=null}render();return}
     if(a.crm==="chatvoltar"){if((history.state||{}).gsChat){history.back();return}S.crmChat=null;render();return}
+    /* 09/12 (Paulo): "Marcar como lida" (equipe toda, sem ✓✓ azul ao cliente) e "Finalizar" (sai da fila; volta com mensagem nova). 1 toque + Desfazer */
+    if(a.crm==="chatlida"||a.crm==="chatfinaliza"){const C=S.crmChat;if(!C||!String(C.id).startsWith("w:"))return;const fin=a.crm==="chatfinaliza",op=fin?"wfinaliza":"wlida",id=C.id;
+      const manda=desfaz=>fetch("/api/dc?op="+op,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:id,desfaz:!!desfaz})}).then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error((j.error&&j.error.message)||"HTTP "+r.status)}});
+      const repinta=()=>{const el=$("#convLista");if(el&&S.dc.conv){morfaHTML(el,convListaHTML());ligaConvItens(el)}};
+      const L=S.dc.conv&&S.dc.conv.lista||[];
+      if(fin){const tirou=L.filter(c=>c.id===id);if(S.dc.conv)S.dc.conv.lista=L.filter(c=>c.id!==id);if(S.dc.esp)S.dc.esp=S.dc.esp.filter(c=>c.id!==id);
+        if((history.state||{}).gsChat)history.back();else{S.crmChat=null;render()}
+        manda().then(()=>{try{dcHoje(true)}catch(_){}}).catch(e=>toast("Não finalizou: "+e.message));
+        rcBarraDesfaz("✓ Conversa finalizada",()=>{manda(true).then(()=>{if(S.dc.conv&&tirou.length&&!S.dc.conv.lista.some(c=>c.id===id))S.dc.conv.lista=convOrdena(S.dc.conv.lista.concat(tirou));repinta();dcConv(true);try{dcHoje(true)}catch(_){}}).catch(e=>toast("Não desfez: "+e.message))});return}
+      const agora=new Date().toISOString(),antes=S.vistos[id];L.forEach(c=>{if(c.id===id)c.lidaEm=agora});C.lidaEm=agora;S.vistos[id]=Date.now();try{localStorage.setItem("gs_vistos",JSON.stringify(S.vistos))}catch(_){}
+      manda().catch(e=>toast("Não marcou: "+e.message));repinta();
+      rcBarraDesfaz("👁 Marcada como lida para a equipe",()=>{L.forEach(c=>{if(c.id===id)c.lidaEm=null});C.lidaEm=null;if(antes)S.vistos[id]=antes;else delete S.vistos[id];try{localStorage.setItem("gs_vistos",JSON.stringify(S.vistos))}catch(_){}manda(true).catch(e=>toast("Não desfez: "+e.message));repinta()});return}
     if(a.crm==="chatficha"){const C=S.crmChat;if(!C)return;
       const ir=lead=>{if(S.crmChat!==C)return;S.fichaFoto={lead,url:C.foto||""};S.voltaChat=C;S.crmChat=null;crmAbre(lead)};
       if(C.lead){ir(C.lead);return}
@@ -10113,7 +10131,7 @@ function chatFim(id){const cb=document.getElementById("chatBox");if(!cb||!S.crmC
 // BOLINHA DE NÃO LIDAS: abriu a conversa e viu a última mensagem → a bolinha some (fica guardado neste aparelho).
 // Chegou mensagem nova depois disso → a bolinha volta.
 S.vistos=(()=>{try{return JSON.parse(localStorage.getItem("gs_vistos")||"{}")}catch(_){return{}}})();
-function convVisto(c){const id=String(c&&c.id||""),v=S.vistos[id];if(!v)return false;const u=Date.parse(c.lastMessageDate||c.ultimaEm||c.ult||0);return !u||v>=u}
+function convVisto(c){const id=String(c&&c.id||""),v=Math.max(S.vistos[id]||0,Date.parse(c&&c.lidaEm||0)||0);if(!v)return false; /* lidaEm = "Marcar como lida" da equipe (09/12) */const u=Date.parse(c.lastMessageDate||c.ultimaEm||c.ult||0);return !u||v>=u}
 function marcaVisto(id){id=String(id||"");if(!id)return;const ch=S.dc&&S.dc.chat,M=ch&&ch.id===id&&ch.msgs||[],u=M.length?Date.parse(M[M.length-1].createdAt):Date.now();
   const novo=Math.max(u,Date.now()-5000);if((S.vistos[id]||0)>=novo)return;S.vistos[id]=novo;
   try{const ks=Object.keys(S.vistos);if(ks.length>800)ks.sort((a,b)=>S.vistos[a]-S.vistos[b]).slice(0,200).forEach(k=>delete S.vistos[k]);localStorage.setItem("gs_vistos",JSON.stringify(S.vistos))}catch(_){}

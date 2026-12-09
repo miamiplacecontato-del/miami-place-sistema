@@ -1760,3 +1760,9 @@ html.dsplash #splash .splsub{color:#FFD978!important}
 /* (04/12) CRM no celular: a lista rola sozinha, sem "escapar" para a página (o elástico do iPhone prendia o dedo e travava a tela) */
 html.mpcrm,html.mpcrm body{overscroll-behavior:none}
 html.mpcrm body:not(.chatcheio) #dianaConteudo{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+/* (09/12) Topo da conversa: "Marcar como lida" e "Finalizar" (azuis contornados, como no sistema de atendimento); no celular só o ícone */
+.chattopo .wacoes{display:flex;gap:6px;align-items:center;flex:none}
+.chattopo .wacao{display:inline-flex!important;align-items:center;gap:5px;white-space:nowrap;padding:5px 10px!important;border:1px solid rgba(59,130,246,.65)!important;background:transparent!important;color:#60A5FA!important;-webkit-text-fill-color:#60A5FA!important;border-radius:8px!important;font-weight:600!important;font-size:.8rem!important;box-shadow:none!important;min-height:0!important;height:auto!important}
+.chattopo .wacao:hover{background:rgba(59,130,246,.12)!important}
+.chattopo .wacao .wai{font-size:.9rem;line-height:1}
+@media(max-width:760px){.chattopo .wacao .wat{display:none}.chattopo .wacao{padding:6px 9px!important}.chattopo .wacoes{gap:4px}}

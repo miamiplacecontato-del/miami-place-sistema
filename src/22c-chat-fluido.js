@@ -22,7 +22,7 @@ function chatFim(id){const cb=document.getElementById("chatBox");if(!cb||!S.crmC
 // BOLINHA DE NÃO LIDAS: abriu a conversa e viu a última mensagem → a bolinha some (fica guardado neste aparelho).
 // Chegou mensagem nova depois disso → a bolinha volta.
 S.vistos=(()=>{try{return JSON.parse(localStorage.getItem("gs_vistos")||"{}")}catch(_){return{}}})();
-function convVisto(c){const id=String(c&&c.id||""),v=S.vistos[id];if(!v)return false;const u=Date.parse(c.lastMessageDate||c.ultimaEm||c.ult||0);return !u||v>=u}
+function convVisto(c){const id=String(c&&c.id||""),v=Math.max(S.vistos[id]||0,Date.parse(c&&c.lidaEm||0)||0);if(!v)return false; /* lidaEm = "Marcar como lida" da equipe (09/12) */const u=Date.parse(c.lastMessageDate||c.ultimaEm||c.ult||0);return !u||v>=u}
 function marcaVisto(id){id=String(id||"");if(!id)return;const ch=S.dc&&S.dc.chat,M=ch&&ch.id===id&&ch.msgs||[],u=M.length?Date.parse(M[M.length-1].createdAt):Date.now();
   const novo=Math.max(u,Date.now()-5000);if((S.vistos[id]||0)>=novo)return;S.vistos[id]=novo;
   try{const ks=Object.keys(S.vistos);if(ks.length>800)ks.sort((a,b)=>S.vistos[a]-S.vistos[b]).slice(0,200).forEach(k=>delete S.vistos[k]);localStorage.setItem("gs_vistos",JSON.stringify(S.vistos))}catch(_){}

@@ -43,21 +43,32 @@ async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "
       compra: { data: r.data, itens: r.prods, vendedor: r.svend, compras: r.ncompras, semConversa: !r.chat }, leadId: null }; });
 }
 // NÃO INICIADO (Paulo, 08/12/2026): status=novo → só conversas que o CLIENTE começou e que ninguém da loja respondeu (nenhuma mensagem nossa).
+// 09/12/2026 (Paulo): "Marcar como lida" (vale para a equipe toda) e "Finalizar" (sai da fila; volta com mensagem nova).
+// As tabelas nascem sozinhas na 1ª vez (só se não existirem), antes de a lista de conversas precisar delas.
+async function garanteTabsConv(k) {
+  if (global._convTabsOk) return;
+  try {
+    await k.query("do $$ begin if to_regclass('public.conv_lida') is null then create table if not exists public.conv_lida (chat text primary key, por text, em timestamptz not null default now()); alter table public.conv_lida enable row level security; end if; if to_regclass('public.conv_finalizada') is null then create table if not exists public.conv_finalizada (chat text primary key, por text, em timestamptz not null default now()); alter table public.conv_finalizada enable row level security; end if; exception when others then null; end $$;");
+    global._convTabsOk = true;
+  } catch (_) {}
+}
 async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false, novo = false } = {}) {
   if (pos) return wPosCompra(k, { busca, dig, take, skip, eu });
+  await garanteTabsConv(k);
   const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
             t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc),
             pos as (select distinct right(a.tel, 8) r from public.conv_analise a where $8::boolean and a.dados->>'fase' in ('comprou','pos_venda') and coalesce(a.tel,'') <> '')
-            select u.*, n.contato, t.telefone, v.vendedor, ce.cnome from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true
+            select u.*, n.contato, t.telefone, v.vendedor, ce.cnome, li.em lida_em, fz.em fz_em from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join public.conv_lida li on li.chat = u.chat left join public.conv_finalizada fz on fz.chat = u.chat left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true
             where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ce.cnome ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
+            and ($2 <> '' or $3 <> '' or fz.em is null or fz.em < u.criado_em)
             and ($6 = '' or coalesce(trim(v.vendedor),'') = '' or lower(trim(v.vendedor)) = 'miami place' or exists (select 1 from unnest(string_to_array(lower(v.vendedor), ',')) x where split_part(trim(x), ' ', 1) in ($6, $7)))
             and ($8::boolean is false or right(coalesce(t.telefone,''), 8) in (select r from pos))
             and ($9::boolean is false or (u.chat not like '%@g.us' and not exists (select 1 from public.wa_mensagens m where m.chat = u.chat and m.de_mim)))
             order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos, !!novo])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
   const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {};
   return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
-            waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null }; });
+            waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null, lidaEm: r.lida_em ? new Date(r.lida_em).toISOString() : null, finalizada: !!(r.fz_em && +new Date(r.fz_em) >= +new Date(r.criado_em)) }; });
 }
 // nomes dos grupos do WhatsApp (ex.: "VIP Miami Place 💎"), guardados 10 min
 async function nomesGrupos() {
@@ -270,6 +281,23 @@ module.exports = async (req, res) => {
           on conflict (tel8) do update set nome = case when $2::text is null then crm_contato_extra.nome else $2 end, nome_manual = case when $2::text is null then crm_contato_extra.nome_manual else $3 end,
           campos = coalesce($4::jsonb, crm_contato_extra.campos), por = $5, atualizado_em = now()`, [t8, nome, nome != null && nome !== "", campos ? JSON.stringify(campos) : null, quem]);
         return send(res, 200, { ok: true });
+      } finally { await k.end().catch(() => {}); }
+    }
+    // 09/12/2026 (Paulo): botões no topo da conversa. POST {chat, desfaz?}
+    // wlida = "Marcar como lida" para a equipe toda (some a bolinha em todos os aparelhos; NÃO manda o ✓✓ azul ao cliente)
+    // wfinaliza = "Finalizar": sai da fila; volta sozinha quando chegar mensagem nova (na busca sempre aparece)
+    if (q.get("op") === "wlida" || q.get("op") === "wfinaliza") {
+      if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+      const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, "");
+      if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
+      const quem = await require("./_lib").nomeAssinatura(req).catch(() => null), tab = q.get("op") === "wlida" ? "public.conv_lida" : "public.conv_finalizada";
+      const k = await require("./_mensagens").conecta();
+      try {
+        await garanteTabsConv(k);
+        if (b.desfaz) await k.query("delete from " + tab + " where chat=$1", [chat]);
+        else await k.query("insert into " + tab + " (chat, por) values ($1,$2) on conflict (chat) do update set por=excluded.por, em=now()", [chat, quem ? String(quem).slice(0, 80) : null]);
+        global._pulsoMem = null; // a lista ao vivo (pulso) recalcula na hora
+        return send(res, 200, { ok: true, em: new Date().toISOString() });
       } finally { await k.end().catch(() => {}); }
     }
     if (q.get("op") === "wconvs" || q.get("op") === "wmsgs" || q.get("op") === "wsend") {

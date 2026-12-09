@@ -70,13 +70,16 @@ async function calcula(db) {
       for (const r of R) { let a = porChat.get(r.chat); if (!a) porChat.set(r.chat, a = []); a.push(r); }
       const V = (await pg.query("select chat, vendedor from public.conv_vendedor where chat = any($1)", [act])).rows;
       const vend = Object.fromEntries(V.map(r => [r.chat, r.vendedor || ""]));
-      ativos = act.map(chat => ({ chat, vendedor: vend[chat] || "" }));
+      // "Finalizar" (09/12): conversa finalizada sai da fila até chegar mensagem nova
+      let fz = {}; try { fz = Object.fromEntries((await pg.query("select chat, em from public.conv_finalizada where chat = any($1)", [act])).rows.map(r => [r.chat, +new Date(r.em)])); } catch (_) {}
+      ativos = act.map(chat => ({ chat, vendedor: vend[chat] || "", fz: fz[chat] || 0 }));
     }
   } finally { await pg.end().catch(() => {}); }
   const tipoAnx = t => t === "audio" ? "AUDIO" : (t === "imagem" || t === "figurinha") ? "IMAGE" : t === "video" ? "VIDEO" : (t && t !== "texto") ? "DOCUMENT" : null;
   const res = [];
-  for (const { chat, vendedor } of ativos) {
+  for (const { chat, vendedor, fz } of ativos) {
     const rows = porChat.get(chat) || [];
+    if (fz && rows.length && fz >= +new Date(rows[rows.length - 1].criado_em)) continue;
     let contato = "", tel = ""; for (const r of rows) { if (r.contato) contato = r.contato; if (r.telefone) tel = r.telefone; }
     const msgs = rows.map(r => { const ax = tipoAnx(r.tipo); return { createdAt: new Date(r.criado_em).toISOString(), body: String(r.texto || "").slice(0, 300), received: !r.de_mim, isInternal: false, deleted: false, attachments: ax ? [{ type: ax }] : [] }; });
     const nome = contato || (tel ? "+" + tel : "Cliente");
