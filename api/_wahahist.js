@@ -42,7 +42,7 @@ async function tick(db, maxMs) {
     if (!id || feitos.has(id) || /status@|@newsletter|@broadcast|@g\.us/.test(id)) continue;
     if (ts && ts < desde) { feitos.add(id); continue; }
     if (Date.now() > ate) { acabou = false; break; }
-    const L = await fetch(`${base}/chats/${encodeURIComponent(id)}/messages?limit=80&downloadMedia=false`, { headers: H }).then(x => x.ok ? x.json() : []).catch(() => []);
+    const L = await fetch(`${base}/chats/${encodeURIComponent(id)}/messages?limit=${(P.horas || 48) > 48 ? 400 : 80}&downloadMedia=false`, { headers: H }).then(x => x.ok ? x.json() : []).catch(() => []);
     for (const m of (L || []).filter(m => +m.timestamp >= desde)) { try { await salvar({ event: "message.any", session: w.sessao, payload: m }); msgs++; } catch (_) {} }
     feitos.add(id); conv++;
   }

@@ -369,7 +369,7 @@ module.exports = async (req, res) => {
   if (await require("./_lib").ehVendApp(req)) {
     const opG = new URL(req.url, "http://x").searchParams.get("op");
     if (req.method === "GET" ? !(opG === "auto" || (opG === "cron" && new URL(req.url, "http://x").searchParams.get("sync") === "1" && +new URL(req.url, "http://x").searchParams.get("se") > 0)) : false) return send(res, 403, { error: { code: "so_gerente", message: "Não liberado para o vendedor." } });
-    if (req.method !== "GET") { const bb = await readBody(req).catch(() => ({})); req._corpo = bb; if (!["mp", "vendapp"].includes(bb.op)) return send(res, 403, { error: { code: "so_gerente", message: "Não liberado para o vendedor." } }); }
+    if (req.method !== "GET") { const bb = await readBody(req).catch(() => ({})); req._corpo = bb; const waVend = bb.op === "wa" && ["status", "qr", "hist", "hist_status"].includes(bb.acao); /* reconectar o WhatsApp e puxar histórico (12/12) */ if (!["mp", "vendapp"].includes(bb.op) && !waVend) return send(res, 403, { error: { code: "so_gerente", message: "Não liberado para o vendedor." } }); }
   }
   const db = store();
   if (!db) return send(res, 500, { error: { code: "not_configured", message: "Banco não configurado." } });
@@ -556,6 +556,13 @@ module.exports = async (req, res) => {
       const sessao = String(cfg.sessao || "default");
       const acao = b.acao || "status";
       const H = { "X-Api-Key": key, "Content-Type": "application/json" };
+      // vendedor também reconecta e puxa histórico (Paulo, 12/12), mas trocar servidor e desconectar continua só do gerente
+      if ((acao === "cfg_set" || acao === "logout") && !["gerente", "api"].includes(papelDe(req))) return send(res, 200, { erro: "Só o gerente pode fazer isso." });
+      if (acao === "hist_status") { let p = null, u = null; try { p = JSON.parse((await db.hget("waha:hist", "pendente")) || "null"); u = JSON.parse((await db.hget("waha:hist", "ultimo")) || "null"); } catch (_) {} return send(res, 200, { pendente: p ? { em: p.em, horas: p.horas, feitas: (p.feitos || []).length } : null, ultimo: u }); }
+      if (acao === "hist") { // puxa as mensagens antigas agora (b.novo = começar de novo com b.horas; sem novo = continua o que ficou pela metade)
+        const W = require("./_wahahist"); if (b.novo) await W.marca(db, Math.min(720, Math.max(1, Math.round(+b.horas || 48))));
+        const r = await W.tick(db, 45000); return send(res, 200, r);
+      }
       if (acao === "cfg_set") { const novo = { url: String(b.url != null ? b.url : cfg.url || "").trim().replace(/\/$/, ""), key: (b.key != null && b.key !== "") ? String(b.key) : cfg.key || "", sessao: String(b.sessao || cfg.sessao || "default") }; if (db) await db.hset("waha:cfg", "dados", JSON.stringify(novo)); return send(res, 200, { ok: true, url: novo.url, sessao: novo.sessao, temKey: !!novo.key }); }
       if (acao === "cfg") return send(res, 200, { url, sessao, temKey: !!key });
       if (!url) return send(res, 200, { erro: "Configure o endereço do servidor na configuração avançada." });
