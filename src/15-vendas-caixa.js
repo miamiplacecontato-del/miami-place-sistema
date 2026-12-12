@@ -336,6 +336,16 @@ async function reciboMonta(D){await carregaLib(LIB_PDF,"jspdf");await reciboTerm
   if(tipo)for(const p of ((typeof matPar==="function"&&matPar(tipo,D.data))||window.RECIBO_TERMOS[tipo])){fonte(8);const L=doc.splitTextToSize(p,X1-X0);quebra(L.length*9.6+4);L.forEach(l=>{tx(l,X0,y);y+=9.6});y+=8.6}
   // assinaturas
   quebra(62);y+=22;doc.line(X0,y,279,y);doc.line(298,y,X1,y);y+=16;fonte(8);tx(c.nome||"",(X0+279)/2,y,{align:"center"});tx("MIAMI PLACE",(298+X1)/2,y,{align:"center"});y+=14;fonte(8.2,"normal","times");tx("OBRIGADO PELA PREFERÊNCIA.",(X0+X1)/2,y,{align:"center"});
+  // FICHA DE ATIVAÇÃO AMET (ULTRASHIELD) no fim de todo recibo com termo, já preenchida com os dados do cliente (Paulo, 12/12/2026).
+  // Fundo = public/recibo/ultrashield.jpg (o PDF da AMET com os dados da loja); por cima: nome, CPF, cidade/UF, data e modelo do iPhone.
+  if(tipo){try{const fundo=await reciboImg("/recibo/ultrashield.jpg?v=1");doc.addPage();doc.addImage(fundo,"JPEG",0,0,595.28,841.89);
+    const k=595.28/1624,campo=(t,x,yy,tam)=>{if(!t)return;fonte(tam||10.5);doc.setTextColor(25,25,60);tx(String(t).toUpperCase(),x*k,yy*k);doc.setTextColor(0)};
+    const dm=String(D.data||"").match(/(\d{2})\/(\d{2})\/(\d{4})/)||[];
+    const kit=I.find(x=>/KIT ULTRA|ULTRASHIELD|AMET/i.test(x.desc||"")),cel=I.find(x=>/IPHONE/i.test(x.desc||"")&&!/KIT|CAPA|CASE|PELICULA|CABO|FONTE|ADAPTADOR|CARREGADOR/i.test(x.desc||""));
+    const mod=kit?((String(kit.desc).match(/IPHONE\s+[0-9A-Z][0-9A-Z ]*?(?=\s*-|$)/i)||[""])[0]):cel?String(cel.desc).split(" - ")[0]:"";
+    campo(c.nome,665,1283);campo(c.cpf,412,1348);campo([c.cidade,c.uf].filter(Boolean).join("/"),640,1406);
+    campo(dm[1],672,1478,11);campo(dm[2],772,1478,11);campo(dm[3],880,1478,11);campo(mod.trim(),1158,1546,9);
+  }catch(_){}}
   return{doc,nome:"Recibo "+num+".pdf",tipo}}
 // Todo PDF (recibo com o termo, recibo 80mm, OS, listas) abre primeiro numa pré-visualização, como no Mercado Fone; daí Baixar, Compartilhar ou Imprimir.
 async function reciboEntrega(doc,nome,titulo,op){const blob=doc.output("blob"),f=new File([blob],nome,{type:"application/pdf"}),url=URL.createObjectURL(blob),podeComp=!!(navigator.canShare&&navigator.canShare({files:[f]}));

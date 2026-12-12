@@ -22,7 +22,10 @@ function npaLinhas(d){const c=d.cfg,dd=d.dia.slice(8,10)+"/"+d.dia.slice(5,7),at
   return{p:ap.pctMix==null?null:Math.min(ap.pctMix,1.0001),pt:ap.semiPct==null?"—":Math.round(ap.semiPct)+"%",a:ap.semiPct==null?"sem venda":"semi / "+(100-Math.round(ap.semiPct))+"% lacrado",b:"vendeu "+ap.semi+" semi + "+ap.lacr+" lacrado",x:fS+fL?"faltam "+fS+" semi + "+fL+" lacrado (meta "+mS+" + "+mL+")":"meta "+mS+" semi + "+mL+" lacrado batida ✓"}}],
  ["Margem",v=>({p:v.margem.pct,pt:v.margem.real==null?"—":(Math.round(v.margem.real*10)/10+"").replace(".",",")+"%",a:"de "+c.margem+"%",b:"lucro limpo das vendas: "+npaRs(v.margem.lucro)})],
  ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*v.dias.pr)})],
- ["Lucro nas próximas",v=>{const pr=v.prox,f=pr.iphFalta,pd=f/Math.max(1,v.dias.rest);return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:pr.margem==null?"—":(Math.round(pr.margem*10)/10+"").replace(".",",")+"%",a:"de margem",b:"≈ "+npaRs(pr.porIphone)+" de lucro por iPhone",x:"faltam "+f+" → "+npaUn(pd)+" iPhone/dia ("+Math.round(v.dias.rest)+" dias)"}}],
+ // PRÓXIMAS VENDAS (Paulo 12/12): o que cada um AINDA precisa vender e lucrar até o fim do mês para recuperar e bater a meta
+ ["Próximas vendas (para bater a meta)",v=>{const pr=v.prox,f=pr.iphFalta,dr=Math.max(1,v.dias.rest),mg=pr.margem==null?null:(Math.round(pr.margem*10)/10+"").replace(".",",")+"%";
+  if(!(pr.vendaFalta>0))return{p:1,pt:"✓",a:"meta de vendas batida",b:pr.lucroFalta>0?"ainda faltam "+npaRs(pr.lucroFalta)+" de lucro":"meta de lucro batida",x:""};
+  return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:npaRs(pr.vendaFalta),a:"a vender · "+npaRs(pr.lucroFalta)+" de lucro",b:"≈ "+npaRs(pr.vendaFalta/f)+" e "+npaRs(pr.porIphone)+" de lucro por iPhone ("+mg+" de margem)",x:"faltam "+f+" iPhones → "+npaUn(f/dr)+"/dia · "+npaRs(pr.vendaFalta/dr)+"/dia ("+Math.round(dr)+" dias)"}}],
  ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:ate(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":"")})],
  ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:ate(v.acess.metaHoje)})]]}
 function npaN(d){const V=d.vendedores;if(!V.length)return`<div style="color:#A1A1AA;padding:20px">Nenhuma venda de vendedor neste mês ainda.</div>`;

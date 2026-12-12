@@ -4205,6 +4205,16 @@ async function reciboMonta(D){await carregaLib(LIB_PDF,"jspdf");await reciboTerm
   if(tipo)for(const p of ((typeof matPar==="function"&&matPar(tipo,D.data))||window.RECIBO_TERMOS[tipo])){fonte(8);const L=doc.splitTextToSize(p,X1-X0);quebra(L.length*9.6+4);L.forEach(l=>{tx(l,X0,y);y+=9.6});y+=8.6}
   // assinaturas
   quebra(62);y+=22;doc.line(X0,y,279,y);doc.line(298,y,X1,y);y+=16;fonte(8);tx(c.nome||"",(X0+279)/2,y,{align:"center"});tx("MIAMI PLACE",(298+X1)/2,y,{align:"center"});y+=14;fonte(8.2,"normal","times");tx("OBRIGADO PELA PREFERÊNCIA.",(X0+X1)/2,y,{align:"center"});
+  // FICHA DE ATIVAÇÃO AMET (ULTRASHIELD) no fim de todo recibo com termo, já preenchida com os dados do cliente (Paulo, 12/12/2026).
+  // Fundo = public/recibo/ultrashield.jpg (o PDF da AMET com os dados da loja); por cima: nome, CPF, cidade/UF, data e modelo do iPhone.
+  if(tipo){try{const fundo=await reciboImg("/recibo/ultrashield.jpg?v=1");doc.addPage();doc.addImage(fundo,"JPEG",0,0,595.28,841.89);
+    const k=595.28/1624,campo=(t,x,yy,tam)=>{if(!t)return;fonte(tam||10.5);doc.setTextColor(25,25,60);tx(String(t).toUpperCase(),x*k,yy*k);doc.setTextColor(0)};
+    const dm=String(D.data||"").match(/(\d{2})\/(\d{2})\/(\d{4})/)||[];
+    const kit=I.find(x=>/KIT ULTRA|ULTRASHIELD|AMET/i.test(x.desc||"")),cel=I.find(x=>/IPHONE/i.test(x.desc||"")&&!/KIT|CAPA|CASE|PELICULA|CABO|FONTE|ADAPTADOR|CARREGADOR/i.test(x.desc||""));
+    const mod=kit?((String(kit.desc).match(/IPHONE\s+[0-9A-Z][0-9A-Z ]*?(?=\s*-|$)/i)||[""])[0]):cel?String(cel.desc).split(" - ")[0]:"";
+    campo(c.nome,665,1283);campo(c.cpf,412,1348);campo([c.cidade,c.uf].filter(Boolean).join("/"),640,1406);
+    campo(dm[1],672,1478,11);campo(dm[2],772,1478,11);campo(dm[3],880,1478,11);campo(mod.trim(),1158,1546,9);
+  }catch(_){}}
   return{doc,nome:"Recibo "+num+".pdf",tipo}}
 // Todo PDF (recibo com o termo, recibo 80mm, OS, listas) abre primeiro numa pré-visualização, como no Mercado Fone; daí Baixar, Compartilhar ou Imprimir.
 async function reciboEntrega(doc,nome,titulo,op){const blob=doc.output("blob"),f=new File([blob],nome,{type:"application/pdf"}),url=URL.createObjectURL(blob),podeComp=!!(navigator.canShare&&navigator.canShare({files:[f]}));
@@ -6327,7 +6337,10 @@ function npaLinhas(d){const c=d.cfg,dd=d.dia.slice(8,10)+"/"+d.dia.slice(5,7),at
   return{p:ap.pctMix==null?null:Math.min(ap.pctMix,1.0001),pt:ap.semiPct==null?"—":Math.round(ap.semiPct)+"%",a:ap.semiPct==null?"sem venda":"semi / "+(100-Math.round(ap.semiPct))+"% lacrado",b:"vendeu "+ap.semi+" semi + "+ap.lacr+" lacrado",x:fS+fL?"faltam "+fS+" semi + "+fL+" lacrado (meta "+mS+" + "+mL+")":"meta "+mS+" semi + "+mL+" lacrado batida ✓"}}],
  ["Margem",v=>({p:v.margem.pct,pt:v.margem.real==null?"—":(Math.round(v.margem.real*10)/10+"").replace(".",",")+"%",a:"de "+c.margem+"%",b:"lucro limpo das vendas: "+npaRs(v.margem.lucro)})],
  ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*v.dias.pr)})],
- ["Lucro nas próximas",v=>{const pr=v.prox,f=pr.iphFalta,pd=f/Math.max(1,v.dias.rest);return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:pr.margem==null?"—":(Math.round(pr.margem*10)/10+"").replace(".",",")+"%",a:"de margem",b:"≈ "+npaRs(pr.porIphone)+" de lucro por iPhone",x:"faltam "+f+" → "+npaUn(pd)+" iPhone/dia ("+Math.round(v.dias.rest)+" dias)"}}],
+ // PRÓXIMAS VENDAS (Paulo 12/12): o que cada um AINDA precisa vender e lucrar até o fim do mês para recuperar e bater a meta
+ ["Próximas vendas (para bater a meta)",v=>{const pr=v.prox,f=pr.iphFalta,dr=Math.max(1,v.dias.rest),mg=pr.margem==null?null:(Math.round(pr.margem*10)/10+"").replace(".",",")+"%";
+  if(!(pr.vendaFalta>0))return{p:1,pt:"✓",a:"meta de vendas batida",b:pr.lucroFalta>0?"ainda faltam "+npaRs(pr.lucroFalta)+" de lucro":"meta de lucro batida",x:""};
+  return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:npaRs(pr.vendaFalta),a:"a vender · "+npaRs(pr.lucroFalta)+" de lucro",b:"≈ "+npaRs(pr.vendaFalta/f)+" e "+npaRs(pr.porIphone)+" de lucro por iPhone ("+mg+" de margem)",x:"faltam "+f+" iPhones → "+npaUn(f/dr)+"/dia · "+npaRs(pr.vendaFalta/dr)+"/dia ("+Math.round(dr)+" dias)"}}],
  ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:ate(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":"")})],
  ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:ate(v.acess.metaHoje)})]]}
 function npaN(d){const V=d.vendedores;if(!V.length)return`<div style="color:#A1A1AA;padding:20px">Nenhuma venda de vendedor neste mês ainda.</div>`;
