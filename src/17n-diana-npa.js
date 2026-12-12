@@ -16,18 +16,18 @@ const npaNome=v=>{const s=String(v||"").toLowerCase().split(/\s+/)[0]||"";return
 // as linhas do N (as mesmas na tela e na foto do grupo)
 function npaLinhas(d){const c=d.cfg,dd=d.dia.slice(8,10)+"/"+d.dia.slice(5,7),ate=v=>"meta dele até "+dd+": "+npaRs(v);return[
  ["Faturamento",v=>({p:v.fat.pct,a:npaRs(v.fat.real),b:ate(v.fat.metaHoje),x:"precisa "+npaRs(v.fat.porDia)+"/dia"})],
- ["iPhone (R$)",v=>({p:v.iphone.pct,a:npaRs(v.iphone.real),b:ate(v.iphone.metaHoje)})],
+ ["iPhone (R$)",v=>({p:v.iphone.pct,a:npaRs(v.iphone.real),b:ate(v.iphone.metaHoje),x:v.iphone.falta>0?"precisa "+npaRs(v.iphone.porDia)+"/dia":"meta do mês batida ✓"})],
  ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"meta dele até "+dd+": "+Math.max(1,Math.round(v.aparelhos.metaHoje))+" un.",x:"média "+npaUn(v.aparelhos.real/Math.max(1,v.dias.ate))+"/dia de "+npaUn(c.iphones/v.dias.total)+" · precisa "+npaUn(v.aparelhos.porDia)+"/dia"})],
  ["Seminovo × lacrado",v=>{const ap=v.aparelhos,mS=Math.round(c.iphones*c.semi/100),mL=c.iphones-mS,fS=Math.max(0,mS-ap.semi),fL=Math.max(0,mL-ap.lacr);
   return{p:ap.pctMix==null?null:Math.min(ap.pctMix,1.0001),pt:ap.semiPct==null?"—":Math.round(ap.semiPct)+"%",a:ap.semiPct==null?"sem venda":"semi / "+(100-Math.round(ap.semiPct))+"% lacrado",b:"vendeu "+ap.semi+" semi + "+ap.lacr+" lacrado",x:fS+fL?"faltam "+fS+" semi + "+fL+" lacrado (meta "+mS+" + "+mL+")":"meta "+mS+" semi + "+mL+" lacrado batida ✓"}}],
  ["Margem",v=>({p:v.margem.pct,pt:v.margem.real==null?"—":(Math.round(v.margem.real*10)/10+"").replace(".",",")+"%",a:"de "+c.margem+"%",b:"lucro limpo das vendas: "+npaRs(v.margem.lucro)})],
  ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*v.dias.pr)})],
- // PRÓXIMAS VENDAS (Paulo 12/12): o que cada um AINDA precisa vender e lucrar até o fim do mês para recuperar e bater a meta
- ["Próximas vendas (para bater a meta)",v=>{const pr=v.prox,f=pr.iphFalta,dr=Math.max(1,v.dias.rest),mg=pr.margem==null?null:(Math.round(pr.margem*10)/10+"").replace(".",",")+"%";
+ // MARGEM NAS PRÓXIMAS VENDAS (Paulo 12/12): só a margem que o resto das vendas precisa ter para o mês fechar na meta de lucro (sem os R$ a vender)
+ ["Margem nas próximas vendas",v=>{const pr=v.prox,f=pr.iphFalta,dr=Math.max(1,v.dias.rest);
   if(!(pr.vendaFalta>0))return{p:1,pt:"✓",a:"meta de vendas batida",b:pr.lucroFalta>0?"ainda faltam "+npaRs(pr.lucroFalta)+" de lucro":"meta de lucro batida",x:""};
-  return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:npaRs(pr.vendaFalta),a:"a vender · "+npaRs(pr.lucroFalta)+" de lucro",b:"≈ "+npaRs(pr.vendaFalta/f)+" e "+npaRs(pr.porIphone)+" de lucro por iPhone ("+mg+" de margem)",x:"faltam "+f+" iPhones → "+npaUn(f/dr)+"/dia · "+npaRs(pr.vendaFalta/dr)+"/dia ("+Math.round(dr)+" dias)"}}],
- ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:ate(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":"")})],
- ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:ate(v.acess.metaHoje)})]]}
+  return{p:pr.margem==null?null:pr.margem<=c.margem?1:c.margem/pr.margem,pt:pr.margem==null?"—":(Math.round(pr.margem*10)/10+"").replace(".",",")+"%",a:"de margem nas próximas",b:"≈ "+npaRs(pr.porIphone)+" de lucro por iPhone",x:"faltam "+f+" iPhones → "+npaUn(f/dr)+"/dia ("+Math.round(dr)+" dias)"}}],
+ ["Assistência",v=>({p:v.assist.pct,a:npaRs(v.assist.real),b:ate(v.assist.metaHoje)+(v.os?" · "+v.os+" OS":""),x:v.assist.falta>0?"precisa "+npaRs(v.assist.porDia)+"/dia":"meta do mês batida ✓"})],
+ ["Acessório",v=>({p:v.acess.pct,a:npaRs(v.acess.real),b:ate(v.acess.metaHoje),x:v.acess.falta>0?"precisa "+npaRs(v.acess.porDia)+"/dia":"meta do mês batida ✓"})]]}
 // TOTAL DA OPERAÇÃO (Paulo 12/12): soma dos vendedores contra a soma das metas, para ver onde a equipe precisa melhorar
 function npaTotal(V,c){const S=g=>V.reduce((a,v)=>a+(+g(v)||0),0),dias={...V[0].dias,rest:Math.max(...V.map(v=>+v.dias.rest||0)),ate:Math.max(...V.map(v=>+v.dias.ate||0))};
  const it=k=>{const real=S(v=>v[k].real),metaHoje=S(v=>v[k].metaHoje),metaMes=S(v=>v[k].metaMes),falta=S(v=>v[k].falta);return{real,metaHoje,metaMes,falta,pct:metaHoje?real/metaHoje:null,porDia:falta/Math.max(1,dias.rest)}};

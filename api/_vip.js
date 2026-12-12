@@ -12,21 +12,23 @@ async function info(db) {
   const out = { em: Date.now(), gid: "", nome: "", fones: [], ids: [] };
   try {
     const w = cfgWa(JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {}), H = { "X-Api-Key": w.key };
-    const g = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/groups?limit=200`, { headers: H, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : []);
+    const g = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/groups?limit=200`, { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.ok ? r.json() : []);
     for (const x of Array.isArray(g) ? g : Object.values(g || {})) {
       const id = String((x.id && (x.id._serialized || x.id)) || x.JID || ""), n = String(x.subject || x.name || (x.groupMetadata || {}).subject || "");
       if (id && /vip/i.test(n) && /miami/i.test(n)) { out.gid = id; out.nome = n; break; }
     }
     if (out.gid) {
-      const P = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/groups/${encodeURIComponent(out.gid)}/participants`, { headers: H, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : []);
+      const P = await fetch(`${w.url}/api/${encodeURIComponent(w.sessao)}/groups/${encodeURIComponent(out.gid)}/participants`, { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.ok ? r.json() : []);
       for (const p of Array.isArray(P) ? P : []) {
         const id = String((p.id && (p.id._serialized || p.id)) || p.JID || p.jid || ""), pn = String(p.phoneNumber || p.pn || "");
         if (id) out.ids.push(id);
         const f = so8(/@c\.us|@s\.whatsapp\.net/.test(id) ? id : pn); if (f) out.fones.push(f);
       }
     }
-    if (db) await db.hset("waha:vip", "v", JSON.stringify(out));
+    // 12/12: lista vazia (WhatsApp demorou ou ainda sincronizando) NÃO fica guardada — antes guardava e o painel mostrava 0 membros
+    if (db && out.fones.length) { await db.hset("waha:vip", "v", JSON.stringify(out)); await db.hset("waha:vip", "ok", JSON.stringify(out)); }
   } catch (_) {}
+  if (!out.fones.length && db) { try { const ok = JSON.parse((await db.hget("waha:vip", "ok")) || "null"); if (ok && ok.fones && ok.fones.length) return { ...ok, velho: true }; } catch (_) {} }
   return out;
 }
 
