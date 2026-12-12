@@ -1,6 +1,7 @@
 // ⛔ DATACRAZY DESLIGADO (03/12/2026, pedido do Paulo: "ter um sistema independente"). O sistema é só da DIANA (WAHA + Supabase).
 // Esquecer as variáveis aqui, no módulo que todos carregam, desliga de uma vez toda chamada ao DataCrazy (API direta e MCP).
 // Para religar (não recomendado): apague estas 3 linhas e confira DATACRAZY_API_TOKEN / MCP_DATACRAZY na Vercel.
+process.env.DC_ESPELHO = process.env.DC_ESPELHO || process.env.DATACRAZY_API_TOKEN || ""; // espelho DIANA → DataCrazy (12/12): api/_dcespelho.js
 delete process.env.DATACRAZY_API_TOKEN; delete process.env.MCP_DATACRAZY; delete process.env.DATACRAZY_API_URL;
 // Utilidades compartilhadas pelas rotas /api (login, banco e ferramentas).
 const crypto = require("crypto");

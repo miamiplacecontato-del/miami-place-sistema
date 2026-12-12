@@ -96,11 +96,12 @@ async function ferramenta(db, tool, args, por) {
       return lista(out);
     }
     case "DATACRAZY_lead_create": { const t = tel55(args.phone); if (!t) throw erro("Informe o telefone do cliente"); return { id: t, name: String(args.name || "").slice(0, 80) || "Cliente " + t.slice(-4), phone: "+" + t, rawPhone: t }; }
-    case "DATACRAZY_lead_update_notes": { const t = tel55(args.id); if (!t || !db) throw erro("Cliente inválido"); await db.hset("lead:notas", t, String(args.notes || "").slice(0, 8000)); return { ok: true }; }
+    case "DATACRAZY_lead_update_notes": { const t = tel55(args.id); if (!t || !db) throw erro("Cliente inválido"); await db.hset("lead:notas", t, String(args.notes || "").slice(0, 8000)); await require("./_dcespelho").poe(db, { t: "leadnota", tel: t, texto: String(args.notes || "") }); return { ok: true }; }
     case "DATACRAZY_lead_update_attendant": {
       const t = tel55(args.id), nome = cap(args.userId); if (!t || !nome) throw erro("Escolha o vendedor");
       await db1(async k => { const ch = (await k.query("select distinct chat from public.wa_mensagens where right(telefone,8)=$1 and chat !~ '@g.us$'", [f8(t)])).rows;
         for (const c of ch) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'crm') on conflict (chat) do update set vendedor=excluded.vendedor", [c.chat, nome]); });
+      await require("./_dcespelho").poe(db, { t: "leadvend", tel: t, vendedor: nome });
       return { ok: true };
     }
     case "DATACRAZY_business_create": {

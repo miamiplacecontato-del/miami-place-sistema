@@ -274,7 +274,7 @@ function renderTabs(){$("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#${k}" da
   $("#maisGrid").innerHTML=MAIS.map(([g,ks])=>`<div class="maissec">${g}</div>`+ks.filter(k=>TABS.some(t=>t[0]===k)&&!BAR.includes(k)).map(k=>`<a href="#${k}" data-k="${k}">${ico(k)}<span>${TABS.find(t=>t[0]===k)[1]}</span></a>`).join("")).join("");
   poeHap($("#tabbar"));poeHap($("#maisGrid"));{const g=$("#cfgTop");if(g)g.innerHTML=ico("config")}
   const sh=$("#sheet");$("#maisBtn").onclick=()=>{sh.hidden=false};sh.onclick=e=>{if(e.target===sh||e.target.closest("a"))sh.hidden=true}}
-function saudacao(){const hr=+new Date().toLocaleString("en-US",{timeZone:TZ,hour:"numeric",hour12:false})%24;return(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", "+(mpEhVendApp()&&S.nome?titCase(String(S.nome).split(" ")[0]):"Paulo")}
+function saudacao(){const hr=+new Date().toLocaleString("en-US",{timeZone:TZ,hour:"numeric",hour12:false})%24;return(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+", "+(S.papel==="user"&&S.nome?titCase(String(S.nome).split(" ")[0]):"Paulo")} // qualquer acesso liberado vê o próprio nome (12/12)
 function route(){if(typeof estPara==="function"&&S.estOuvindo&&location.hash!=="#estudos")estPara();let h=MP_SITE?(siteLeHash()):location.hash.slice(1)||"hoje";S.sub=null;if(h.startsWith("projeto-")){S.sub=h.slice(8);h="projetos"}if(!TABS.some(t=>t[0]===h))h="hoje";if(mpEhVendApp()&&!vendPode(h))h="hoje";if((h==="comparativo"||h==="acesso")&&!mpEhGerente())h="hoje";if(h==="artes"&&!mpEhGerente()&&!vendPode("artes"))h="hoje";
   if(S.tab&&S.tab!==h)guardaPos();
   const ordem=TABS.map(t=>t[0]),de=ordem.indexOf(S.tab),para=ordem.indexOf(h);if(S.semAnim)S.semAnim=false;else if(S.tab&&de!==para&&de>=0)S.anim=para>de?"entra-dir":"entra-esq";S.tab=h;

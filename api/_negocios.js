@@ -110,7 +110,7 @@ async function salva(db, b, por) {
       const mud = []; for (const [c, v] of Object.entries(campos)) if (v !== undefined && b[c] !== undefined && String(v) !== String(ant[c] == null ? "" : ant[c])) mud.push([c, v]);
       if (!mud.length) return limpa(ant);
       await k.query(`update public.crm_negocio set ${mud.map(([c], i) => c + "=$" + (i + 2)).join(", ")} where id=$1`, [ant.id, ...mud.map(x => x[1])]);
-      if (mud.some(([c]) => c === "vendedor")) await ativ(k, ant.id, "sistema", "Vendedor: " + (campos.vendedor || "ninguém"), por);
+      if (mud.some(([c]) => c === "vendedor")) { await ativ(k, ant.id, "sistema", "Vendedor: " + (campos.vendedor || "ninguém"), por); await require("./_dcespelho").poe(db, { t: "neg", acao: "vendedor", id: ant.id }); }
       return limpa((await k.query("select * from public.crm_negocio where id=$1", [ant.id])).rows[0]);
     }
     const f = F.find(x => x.id === b.funil) || F[0], et = (f.etapas.find(e => e.id === b.etapa) || f.etapas[0] || {}).id;
@@ -122,6 +122,7 @@ async function salva(db, b, por) {
     await ativ(k, n.id, "sistema", "Negócio criado" + (vendedor ? " · vendedor " + vendedor : ""), por);
     dispara(db, { tipo: "etapa", etapa: (f.etapas.find(e => e.id === et) || {}).nome || "" }, n);
     await require("./_conectores").negocio(db, "criado", n, { funil: f.nome, etapa: (f.etapas.find(e => e.id === et) || {}).nome || "" });
+    await require("./_dcespelho").poe(db, { t: "neg", acao: "criado", id: n.id });
     return limpa(n);
   });
 }
@@ -150,7 +151,7 @@ async function move(db, { id, etapa, funil }, por) {
   if (r.igual) return { ok: true };
   dispara(db, { tipo: "etapa", etapa: r.e.nome }, r.n);
   await require("./_conectores").negocio(db, "etapa", r.n, { etapa: r.e.nome, funil: r.f.nome });
-  if (r.n.dc_id && r.e.dc_id) r.dc = await dcAcao("move", { ids: [r.n.dc_id], destinationStageId: r.e.dc_id });
+  await require("./_dcespelho").poe(db, { t: "neg", acao: "etapa", id: r.n.id }); // DataCrazy: pela fila (api/_dcespelho.js)
   return { ok: true, antes: r.de, dc: r.dc };
 }
 
@@ -166,7 +167,8 @@ async function fecha(db, { id, status, motivo, valor, obs }, por) {
   });
   if (status === "ganho") dispara(db, { tipo: "ganho" }, r.n);
   if (status !== "aberto") await require("./_conectores").negocio(db, status, r.n, { motivo });
-  if (r.n.dc_id) {
+  await require("./_dcespelho").poe(db, { t: "neg", acao: "fecha", id: r.n.id, obs });
+  if (false) {
     if (status === "ganho") r.dc = await dcAcao("win", { ids: [r.n.dc_id] });
     else if (status === "aberto") r.dc = await dcAcao("restore", { ids: [r.n.dc_id] });
     else { const M = db ? JSON.parse((await db.hget("crm:cfg", "motivosDc").catch(() => null)) || "{}") : {}; const mid = M[txt(motivo, 120)] || Object.values(M)[0]; if (mid) r.dc = await dcAcao("lose", { ids: [r.n.dc_id], lossReasonId: mid, justification: txt(obs || motivo, 200) }); }
@@ -181,6 +183,7 @@ async function nota(db, { id, tipo, texto, quando }, por) {
   return pg(async k => {
     const n = (await k.query("select id from public.crm_negocio where id=$1", [+id])).rows[0]; if (!n) throw erro("Negócio não encontrado", "nao_achado");
     const a = await ativ(k, n.id, tipo, txt(texto, 2000) || "Visita à loja", por, { quando: quando ? new Date(quando) : null });
+    await require("./_dcespelho").poe(db, { t: "nota", id: n.id, tipo, texto: txt(texto, 2000) || "Visita à loja", quando: quando || null, por: por || "" });
     return { ...a, id: +a.id };
   });
 }
@@ -310,7 +313,7 @@ async function tick(db) {
       if (!n) continue;
       await k.query("update public.crm_negocio set status='ganho', fechado_em=now(), valor=$2, venda_id=$3, produto=coalesce(produto,$4), vendedor=coalesce(vendedor,$5) where id=$1", [n.id, v.total || n.valor, v.id, v.itens, v.vendedor ? String(v.vendedor).split(/\s+/)[0].toUpperCase() : null]);
       await ativ(k, n.id, "ganho", "Venda #" + v.id + " concluída no Miami Phone · R$ " + (+v.total || 0).toLocaleString("pt-BR") + (v.itens ? " · " + v.itens : ""), "DIANA");
-      if (n.dc_id) await dcAcao("win", { ids: [n.dc_id] });
+      await require("./_dcespelho").poe(db, { t: "neg", acao: "fecha", id: n.id });
       out.ganhosAuto++; // a automação "negócio ganho" já é disparada pela venda (motor da DIANA), aqui não repete
     }
     // 2) lembretes: tarefa/visita que vence nos próximos 15 min (ou já venceu e ninguém foi avisado) → celular do vendedor

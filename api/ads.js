@@ -713,7 +713,7 @@ module.exports = async (req, res) => {
         // ECONOMIA (02/12/2026: a Vercel pausou por passar do limite de processamento do plano grátis):
         // de dia (8h-23h) as tarefas pesadas rodam 2,5x mais espaçadas; de madrugada só o essencial (WhatsApp/histórico), e o resto a cada 30 min.
         const hBR = +new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()), noite = hBR >= 23 || hBR < 8;
-        const LEVE = { vigia: 1, wahahist: 1, espera: 1, mya: 1, igstories: 1 }, fator = k => LEVE[k] ? 1 : noite ? 16 : 2.5;
+        const LEVE = { vigia: 1, wahahist: 1, espera: 1, mya: 1, igstories: 1, dcespelho: 1 }, fator = k => LEVE[k] ? 1 : noite ? 16 : 2.5;
         // ECONOMIA DO REDIS (08/12/2026): lê os horários de todas as tarefas de uma vez (era 1 leitura por tarefa a cada 2 min)
         const RL = (await db.hgetall("relogio").catch(() => null)) || {};
         const R = {}, vez = async (k, ms) => { ms = Math.max(ms, ms * fator(k)); const u = +RL[k] || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
@@ -727,6 +727,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("followup", 110000)) R.followup = await require("./_followup").tickAuto(db); } catch (e) { R.followup = { erro: e.message }; } })(),
           (async () => { try { if (await vez("conectores", 100000)) R.conectores = await require("./_conectores").tick(db); } catch (e) { R.conectores = { erro: e.message }; } })(),
           (async () => { try { if (await vez("negocios", 100000)) R.negocios = await require("./_negocios").tick(db); } catch (e) { R.negocios = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("dcespelho", 100000)) R.dcespelho = await require("./_dcespelho").tick(db, 50000); } catch (e) { R.dcespelho = { erro: e.message }; } })(),
           (async () => { try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),
           (async () => { try { if (await vez("tendencias", 600000)) R.tendencias = await require("./_tendencias").tick(db); } catch (e) { R.tendencias = { erro: e.message }; } })(),
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
