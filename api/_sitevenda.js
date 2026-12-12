@@ -159,13 +159,28 @@ async function osExtraSalva(id, d) { const k = await conecta(); try { await k.qu
 // Produto já vendido (quantidade 0 some da consulta do Mercado Fone): o cadastro completo fica guardado no banco (coluna dados)
 async function produtoLe(id) {
   const k = await conecta();
-  try { const r = (await k.query("select dados, quantidade::float8 q from public.produtos where loja_id=$1 and id_mf=$2", [LOJA, +id])).rows[0]; if (!r || !r.dados) return null; return { ...r.dados, quantidade: Math.max(0, +r.q || 0) }; }
+  try { const r = (await k.query("select dados, quantidade::float8 q from public.produtos where loja_id=$1 and id_mf=$2", [LOJA, +id])).rows[0]; if (r && r.dados) return { ...r.dados, quantidade: Math.max(0, +r.q || 0) };
+    // vendido antes de entrar no banco (entrou e saiu no mesmo dia): monta o cadastro com os dados da última venda dele (Paulo, 12/12)
+    const v = (await k.query("select detalhe from public.venda_itens where loja_id=$1 and produto_id_mf=$2 and detalhe is not null order by id desc limit 1", [LOJA, +id])).rows[0];
+    return v ? produtoDaVenda(+id, v.detalhe) : null; }
   finally { await k.end().catch(() => {}); }
+}
+function produtoDaVenda(id, d) {
+  const z = v => v === undefined ? null : v, gb = d.gbDescricao || "", est = d.estadoProdutoDescricao || "";
+  return { id, aparelhoId: z(d.aparelhoId), aparelhoDescricao: z(d.aparelhoDescricao), descricao: [id + " - " + (d.aparelhoDescricao || ""), gb, est ? " Estado: " + est : ""].filter(Boolean).join(" - "),
+    tipoProdutoId: z(d.tipoProdutoId), tipoProdutoDescricao: z(d.tipoProdutoDescricao), gbId: z(d.gbId), gbDescricao: z(d.gbDescricao), corId: z(d.corId), corDescricao: z(d.corDescricao),
+    estadoProdutoId: z(d.estadoProdutoId), estadoProdutoDescricao: z(d.estadoProdutoDescricao), imei: z(d.imei1), imei2: z(d.imei2), serialNumber: z(d.serialNumber), saudeBateria: z(d.saudeBateria),
+    valorCusto: z(d.valorCusto), valorVenda: z(d.valorCliente || d.valor), marcaId: z(d.marcaId), subCategoriaId: z(d.subCategoriaId), fornecedorId: z(d.fornecedorId), fornecedorNome: z(d.fornecedorNome),
+    dataEntrada: z(d.dataEntrada), quantidade: 0, excluido: false, produtoDisponibilidadeId: 1, disponibilidade: "Disponível para venda", tipoFornecedorDescricao: "Fornecedor", flagTipoFornecedor: 1,
+    snPeca: 0, snServico: 0, snAcessorio: 0, snExibirCatalogo: 0, obs: null };
 }
 async function produtoGrava(p) {
   const k = await conecta(), t = v => v == null || v === "" ? null : String(v), n = v => v == null || v === "" || !isFinite(+v) ? null : +v;
   try { await k.query("update public.produtos set dados=$3, quantidade=$4, custo=$5, venda=$6, venda2=$7, venda3=$8, cor=$9, memoria=$10, estado=$11, imei=$12, imei2=$13, serial=$14, bateria=$15, quantidade_minima=$16, sku=$17, codigo_barras=$18, observacao=$19, disponibilidade=$20, modelo=$21, descricao=$22, tipo=$23 where loja_id=$1 and id_mf=$2",
-      [LOJA, +p.id, JSON.stringify(p), n(p.quantidade) || 0, n(p.valorCusto), n(p.valorVenda), n(p.valorVenda2), n(p.valorVenda3), t(p.corDescricao), t(p.gbDescricao), t(p.estadoProdutoDescricao), t(p.imei), t(p.imei2), t(p.serialNumber), n(p.saudeBateria), n(p.quantidadeMinima), t(p.sku), t(p.codEan), t(p.obs), t(p.disponibilidade), t(p.aparelhoDescricao), t(p.descricao), t(p.tipoProdutoDescricao)]); }
+      [LOJA, +p.id, JSON.stringify(p), n(p.quantidade) || 0, n(p.valorCusto), n(p.valorVenda), n(p.valorVenda2), n(p.valorVenda3), t(p.corDescricao), t(p.gbDescricao), t(p.estadoProdutoDescricao), t(p.imei), t(p.imei2), t(p.serialNumber), n(p.saudeBateria), n(p.quantidadeMinima), t(p.sku), t(p.codEan), t(p.obs), t(p.disponibilidade), t(p.aparelhoDescricao), t(p.descricao), t(p.tipoProdutoDescricao)]);
+    // cadastro montado da venda ainda não tem linha no banco: cria (com o mínimo) para as próximas edições
+    const r = await k.query("insert into public.produtos (loja_id, id_mf, dados, quantidade, custo, venda, cor, memoria, estado, imei, imei2, serial, modelo, descricao, tipo) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict (loja_id,id_mf) do nothing",
+      [LOJA, +p.id, JSON.stringify(p), n(p.quantidade) || 0, n(p.valorCusto), n(p.valorVenda), t(p.corDescricao), t(p.gbDescricao), t(p.estadoProdutoDescricao), t(p.imei), t(p.imei2), t(p.serialNumber), t(p.aparelhoDescricao), t(p.descricao), t(p.tipoProdutoDescricao)]); }
   finally { await k.end().catch(() => {}); }
 }
 module.exports = { produtoLe, produtoGrava, vendaCabecalho, marcaSite, modeloSalva, tipoLocalSalva, vendedorLocalSalva, consertoSalva, osExtraLe, osExtraSalva, aparelhosSalva, extraSalva, extraLe, logSalva, generoSalva, salvar, cancelar, carrega, recibo, ehSite, BASE, ESQ };
