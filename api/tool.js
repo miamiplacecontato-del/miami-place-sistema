@@ -50,7 +50,7 @@ async function vendedorApp(req) {
   const lib = require("./_lib"), se = lib.leSessao(req);
   if (!se || se.papel !== "user") return null;
   const u = await lib.leUsuario(se.uid).catch(() => null);
-  return u && u.tipo === "app" ? normNome(u.nome) : null;
+  return u && (u.tipo === "app" || u.tipo === "crm") ? normNome(u.nome) : null; // crm: calculadora vê o estoque sem custo (12/12)
 }
 function filtraVendedor(tool, payload, nome) {
   let p = payload;

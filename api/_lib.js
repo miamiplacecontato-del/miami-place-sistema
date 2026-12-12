@@ -111,8 +111,11 @@ async function authed(req) {
 // o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
 const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "precad", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo", "contato", "contato_salva"]);
 const CRM_ADS = new Set(["analise_conversa", "ana_fav", "minha_op", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos", "precos_estoque"]);
-function crmPode(pathname, op) {
+function crmPode(pathname, op, b) {
   if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;
+  // 12/12 (Paulo): calculadora do CRM lê o estoque (sem custo: tool.js tira) e o vendedor reconecta o WhatsApp / puxa histórico
+  if (/^\/api\/tool$/.test(pathname)) { const C = b && Array.isArray(b.calls) ? b.calls : null; return !op && !!C && C.length > 0 && C.every(c => c && c.server === "MERCADO_FONE" && c.tool === "Consultar_Estoque"); }
+  if (/^\/api\/crm$/.test(pathname)) return op === "wa" && !!b && ["status", "qr", "hist", "hist_status"].includes(b.acao);
   if (/^\/api\/dc$/.test(pathname)) return CRM_DC.has(op);
   if (/^\/api\/ads$/.test(pathname)) return CRM_ADS.has(op);
   return false;
@@ -134,8 +137,8 @@ async function requireAuth(req, res) {
     const se = leSessao(req);
     if (se && se.papel === "user") { const u = await leUsuario(se.uid); if (u && u.tipo === "crm") {
       const url = new URL(req.url, "http://x"); let op = url.searchParams.get("op") || "";
-      if (!op && req.method === "POST" && /\/api\/(ads|tool)/.test(url.pathname)) { const b = await readBody(req).catch(() => ({})); req.body = b; op = String((b && b.op) || ""); }
-      if (!crmPode(url.pathname, op)) { send(res, 403, { error: { code: "so_crm", message: "Seu acesso é só do CRM (conversas)." } }); return false; }
+      let b = null; if (!op && req.method === "POST" && /\/api\/(ads|tool|crm)/.test(url.pathname)) { b = await readBody(req).catch(() => ({})); req.body = b; op = String((b && b.op) || ""); }
+      if (!crmPode(url.pathname, op, b)) { send(res, 403, { error: { code: "so_crm", message: "Seu acesso é só do CRM (conversas)." } }); return false; }
     } }
   } catch (_) {}
   return true;
