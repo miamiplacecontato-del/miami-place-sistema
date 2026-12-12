@@ -318,7 +318,7 @@ module.exports = async (req, res) => {
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), t8 = String(b.tel || "").replace(/\D/g, "").slice(-8); if (t8.length < 8) return send(res, 400, { error: { code: "tel", message: "Telefone inválido" } });
         const quem = await require("./_lib").nomeAssinatura(req).catch(() => null);
-        const campos = Array.isArray(b.campos) ? b.campos.slice(0, 40).map(c => ({ k: String((c && c.k) || "").trim().slice(0, 40), v: String((c && c.v) || "").trim().slice(0, 500) })).filter(c => c.k) : null;
+        const campos = Array.isArray(b.campos) ? b.campos.slice(0, 40).map(c => ({ k: String((c && c.k) || "").trim().slice(0, 40), v: String((c && c.v) || "").trim().slice(0, c && c.k === "Notas" ? 2000 : 500) })).filter(c => c.k) : null;
         const nome = typeof b.nome === "string" ? b.nome.replace(/\s+/g, " ").trim().slice(0, 80) : null;
         await k.query(`insert into public.crm_contato_extra (tel8, nome, nome_manual, campos, por) values ($1, $2, $3, coalesce($4::jsonb, '[]'::jsonb), $5)
           on conflict (tel8) do update set nome = case when $2::text is null then crm_contato_extra.nome else $2 end, nome_manual = case when $2::text is null then crm_contato_extra.nome_manual else $3 end,
