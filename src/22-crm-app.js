@@ -367,6 +367,8 @@ async function crmPulso(){if(!S.mcp||S.tab!=="crm"||document.visibilityState!=="
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas"&&(!aplicou||soW.length))dcConv(true);
     else if(!S.crmChat&&!S.crmLead&&S.crmSub==="hoje")dcHoje()}
   catch(_){}finally{S._pulso=false}}
+// 12/12 (Lia): voltou para o app (celular desbloqueado / trocou de app) → solta as travas e atualiza a lista na hora
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.mcp||S.tab!=="crm")return;S._pulso=false;if(S.dc)S.dc._conv=false;crmPulso();if(!S.crmChat&&!S.crmLead&&S.crmSub==="conversas")dcConv(true);else if(S.crmChat)dcChat(true)});
 siVivo(crmPulso,5000); // era 3 s; 5 s economiza processamento (Vercel pausou em 02/12 por limite)
 /* ---- CRM · Hoje: conversas do dia por atendente (calculado no servidor: api/conversas) ---- */
 async function dcHoje(fresh){if(S.dc._hoje)return;S.dc._hoje=true;

@@ -11,6 +11,9 @@ if(!MP_SITE){const VELHO=/Mercado Fone/gi,NOVO="Miami Phone",troca=t=>t.replace(
 if(MP_SITE){document.documentElement.classList.add("mpsite");document.title="Miami Phone";{const f=document.createElement("link");f.rel="stylesheet";f.href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";document.head.appendChild(f);const g=document.createElement("link");g.rel="stylesheet";g.href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";document.head.appendChild(g)}const si=window.setInterval.bind(window);window.siVivo=si;window.setInterval=(f,ms,...a)=>ms>=5000?0:si(f,ms,...a)}
 // relógio que SEMPRE roda (o site corta os relógios ≥5 s para economizar; o atendimento ao vivo e a atualização do app precisam deles)
 if(!window.siVivo)window.siVivo=window.setInterval.bind(window);
+// 12/12 (Lia): no celular, se o app vai para segundo plano no meio de uma busca, ela pode nunca terminar e a lista de conversas para de atualizar.
+// Toda leitura (GET) das conversas desiste em 20 s; assim o relógio solta a trava e tenta de novo.
+if(!window.__fetchLimite){window.__fetchLimite=1;const f0=window.fetch.bind(window);window.fetch=function(u,o){try{const s=typeof u==="string"?u:(u&&u.url)||"";if(/^\/api\/(dc|conversas)\b/.test(s)&&!/op=wamidia/.test(s)&&!(o&&(o.signal||(o.method&&o.method!=="GET")))){const ac=new AbortController();setTimeout(()=>ac.abort(),20000);return f0(u,Object.assign({},o||{},{signal:ac.signal}))}}catch(_){}return f0(u,o)}}
 const MF="MERCADO_FONE", DC="DATACRAZY";
 const CACHE_VER="v77";
 const TZ="America/Sao_Paulo";
