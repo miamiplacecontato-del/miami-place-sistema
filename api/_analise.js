@@ -13,7 +13,7 @@ const ERROS = {
   resposta_fria: "Resposta fria ou curta demais", nao_pediu_fechamento: "Não pediu o fechamento", informacao_errada: "Passou informação errada ou confusa", outro: "Outro"
 };
 const OBJECOES = {
-  preco: "Achou caro / preço", parcelamento: "Parcelamento / juros / entrada", troca_valor: "Valor da troca do usado", confianca: "Confiança (seminovo, garantia, procedência)",
+  preco: "Achou caro / preço", parcelamento: "Parcelamento / juros / entrada", troca_valor: "Valor da troca do usado", confianca: "Confiança (seminovo, garantia, procedência)", peca_trocada: "Peça trocada / recondicionado",
   disponibilidade: "Não tinha o modelo / cor / memória", prazo: "Prazo / urgência / entrega", pensar: "Vai pensar / falar com alguém", pesquisando: "Só pesquisando preço",
   ir_loja: "Distância / ir até a loja", concorrencia: "Achou mais barato em outro lugar", outra: "Outra objeção", nenhuma: "Sem objeção"
 };
@@ -97,6 +97,7 @@ Regras:
 - "so_orcamento" = true SOMENTE quando a loja PASSOU UM VALOR (preço) ao cliente e, depois do valor, não mandou mais nada: nenhuma pergunta, nenhum convite, nenhuma volta. Se a loja ainda NÃO passou valor, so_orcamento é false.
 - Início de atendimento: se a loja só cumprimentou/perguntou e o cliente não respondeu mais, resultado = "cliente_sumiu", fase = "inicio_sem_resposta", so_orcamento = false. Se a loja também não voltou a chamar depois, aponte "sem_follow_up". Não diga que "mandou orçamento" se não mandou.
 - PÓS-VENDA: se há compra registrada ou a conversa mostra que o cliente JÁ COMPROU (retirou, pagou, entrega, garantia, dúvida de uso, mensagem de pós-venda da loja), então resultado = "comprou", fase = "pos_venda" (ou "comprou" se a compra é desta conversa), pos_venda = true e objecao_principal = "nenhuma". Comentário de "tá caro" depois de fechar NÃO é objeção. Não aponte erro de venda numa conversa de pós-venda, só de atendimento.
+- PEÇA TROCADA (Paulo, 14/12): se o cliente não quer iPhone com peça trocada, tela/bateria/câmera não original, aparelho recondicionado, "mensagem de peça desconhecida" ou quer "tudo original", objecao_principal = "peca_trocada" (não use "confianca" nesse caso).
 - COMPROU EM OUTRO LUGAR (Paulo, 14/12): se o cliente conta que comprou em OUTRA loja/outra pessoa ("já comprei", "peguei em outro lugar", "consegui sim" depois de a loja perguntar se ele achou), isso NÃO é compra nossa: resultado = "perdido_outro", fase = "perdido", motivo_perda = "comprou_outro_lugar", pos_venda = false. Só é pós-venda quando a compra foi COM A MIAMI PLACE (venda registrada ou pagamento/retirada aqui).
 - COMPRA FUTURA: se o cliente disse que compra mais para frente, compra_futura = true, resultado = "vai_comprar", fase = "compra_futura", e retomar_em_dias = quando ele disse (ex.: "mês que vem" ≈ 25).
 - DADOS: use o nome que aparece na conversa (nome_cliente). Modelo, memória e valor só se aparecem de verdade na conversa; não chute.
