@@ -475,23 +475,12 @@ module.exports = async (req, res) => {
         await db.hset("diana:disparos", a.id, JSON.stringify(log));
         return send(res, 200, { alcance: n, amostra: (rec.itens || []).slice(0, 25), seg, status: "pendente_whatsapp", disparos: log.n, ultimo: log.ultimo, erro: rec.erro });
       }
-      if (acao === "sync_contatos") {
-        let cli; try { cli = await require("./_miami").miami({ v: "clienteslista", limite: 500 }); } catch (e) { return send(res, 502, { error: { code: "mf", message: String(e.message).slice(0, 200) } }); }
-        let velha = []; try { velha = JSON.parse(await db.hget("diana:base", "contatos") || "[]"); } catch { velha = []; }
-        const tagMap = {}; velha.forEach(c => { if (c && c.id != null && (c.tags || []).length) tagMap[String(c.id)] = c.tags; });
-        const arr = (cli.itens || []).map(c => ({ id: c.id, nome: c.nome, telefone: c.telefone, email: c.email, origem: (typeof c.origem === "string" ? c.origem : (c.origem && (c.origem.canal || c.origem.origem)) || null), comprador: (c.compras || 0) > 0, compras: c.compras || 0, gasto: c.gasto || 0, ultima_compra: c.ultima_compra, ultimo_produto: c.ultimo_produto, tags: tagMap[String(c.id)] || [], mf_id: c.id }));
-        await db.hset("diana:base", "contatos", JSON.stringify(arr));
-        await db.hset("diana:base", "sync", String(Date.now()));
-        await db.hset("diana:base", "total", String(cli.total || arr.length));
-        return send(res, 200, { n: arr.length, total: cli.total || arr.length });
-      }
-      if (acao === "contatos") {
-        let arr = []; try { arr = JSON.parse(await db.hget("diana:base", "contatos") || "[]"); } catch { arr = []; }
-        const comprados = arr.filter(c => c.comprador).length, leads = arr.length - comprados;
-        let f = arr; if (b.tipo === "compradores") f = arr.filter(c => c.comprador); else if (b.tipo === "leads") f = arr.filter(c => !c.comprador);
-        f.sort((a, c) => (c.gasto || 0) - (a.gasto || 0) || (c.mf_id || 0) - (a.mf_id || 0));
-        const sync = +(await db.hget("diana:base", "sync")) || 0, totalBase = +(await db.hget("diana:base", "total")) || arr.length;
-        return send(res, 200, { itens: f.slice(0, Math.min(500, +b.limite || 300)), total: f.length, comprados, leads, sync, totalBase, vazio: arr.length === 0 });
+      // contatos AO VIVO do banco (api/_dianacontatos.js); etiquetas antigas continuam vindo do Redis pelo id
+      if (acao === "contatos" || acao === "sync_contatos") {
+        const tagMap = {}; try { JSON.parse(await db.hget("diana:base", "contatos") || "[]").forEach(c => { if (c && c.id != null && (c.tags || []).length) tagMap[String(c.id)] = c.tags; }); } catch (_) {}
+        let r; try { r = await require("./_dianacontatos").lista({ tipo: acao === "sync_contatos" ? "todos" : b.tipo, limite: b.limite, busca: b.busca }, tagMap); } catch (e) { return send(res, 502, { error: { code: "banco", message: String(e.message).slice(0, 200) } }); }
+        if (acao === "sync_contatos") return send(res, 200, { n: r.totalBase, total: r.totalBase });
+        return send(res, 200, r);
       }
       if (acao === "testar") {
         const raw = await db.hget("diana:autos", String(b.id || "")); if (!raw) return send(res, 404, { error: { code: "nao_achou", message: "Automação não encontrada." } });
