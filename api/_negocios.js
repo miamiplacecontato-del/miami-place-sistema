@@ -299,8 +299,39 @@ async function importaDC(db, { completo } = {}) {
 }
 
 // ---------- relógio (a cada ~2 min): venda no Miami Phone = ganho; lembretes de tarefa e visita; sincroniza com o DataCrazy ----------
+// ---------- CONVERSA NOVA → NEGÓCIO (13/12/2026, como o DataCrazy fazia) ----------
+// Contato que falou pela 1ª vez no WhatsApp nos últimos 7 dias e nunca teve negócio vira negócio em "Vendas Loja › LEAD ZERO",
+// com o vendedor da conversa. NÃO dispara automação, SellFlux nem mensagem para o cliente: só aparece no Pipeline.
+async function novosDaConversa() {
+  const F = await pg(funis);
+  const f = F.find(x => /vendas loja/i.test(x.nome)) || F.find(x => x.id === "vendas") || F[0]; if (!f) return 0;
+  const et = (f.etapas.find(e => /lead zero/i.test(e.nome)) || f.etapas[0] || {}).id; if (!et) return 0;
+  return pg(async k => {
+    const L = (await k.query(`with m as (select right(regexp_replace(telefone,'\\D','','g'),8) t8, criado_em, chat, contato, de_mim, anuncio from public.wa_mensagens
+        where coalesce(telefone,'') <> '' and chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'),
+      x as (select t8, min(criado_em) prim, (array_agg(chat order by criado_em desc))[1] chat,
+          (array_agg(contato order by criado_em desc) filter (where not de_mim and coalesce(contato,'') <> ''))[1] nome, bool_or(anuncio is not null) anuncio
+        from m group by t8 having min(criado_em) > now() - interval '7 days' and bool_or(not de_mim))
+      select x.t8, x.prim, x.t8 tel8, x.chat, x.nome, x.anuncio, (select max(telefone) from public.wa_mensagens w where w.chat = x.chat and coalesce(w.telefone,'') <> '') tel from x
+      where length(x.t8) = 8 and not exists (select 1 from public.crm_negocio n where right(n.tel,8) = x.t8)
+      order by x.prim limit 40`)).rows;
+    let n = 0;
+    for (const c of L) {
+      const t = tel55(c.tel); if (!t) continue;
+      const v = (await k.query("select vendedor from public.conv_vendedor where chat=$1", [c.chat])).rows[0];
+      const vend = v && v.vendedor ? String(v.vendedor).split(",")[0].trim().split(/\s+/)[0].toUpperCase() : null;
+      const neg = (await k.query(`insert into public.crm_negocio (funil_id, etapa_id, tel, nome, titulo, valor, vendedor, origem, criado_em, movido_em, status)
+        values ($1,$2,$3,$4,$4,0,$5,$6,$7,$7,'aberto') returning id`, [f.id, et, t, txt(c.nome, 120) || null, vend, c.anuncio ? "ANUNCIO" : "WhatsApp", c.prim])).rows[0];
+      await ativ(k, neg.id, "sistema", "Negócio criado sozinho: conversa nova no WhatsApp" + (vend ? " · vendedor " + vend : ""), "DIANA");
+      n++;
+    }
+    return n;
+  });
+}
+
 async function tick(db) {
   const out = {};
+  try { out.novos = await novosDaConversa(); } catch (e) { out.novosErro = e.message; }
   await pg(async k => {
     // 1) venda concluída nos últimos 2 dias para um cliente com negócio aberto → ganho, com o valor da venda
     const V = (await k.query(`select v.id_mf id, v.total::float8 total, v.vendedor, right(regexp_replace(coalesce(c.telefone,''),'\\D','','g'),8) f8,
