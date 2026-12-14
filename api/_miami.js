@@ -246,6 +246,12 @@ const consultas = {
   async despesaslista(q, b) { return require("./_financas").despesasLista(q, b); },
   async lucrolimpo(q, b) { return require("./_financas").lucroMes(q, b, vendasComLucro); },
   async comissao(q, b) { return require("./_financas").comissaoMes(q, b, vendasComLucro); },
+  // funções que faltavam (vindas do Mercado Fone, 14/12/2026): api/_mfextra.js
+  async gaveta(q, b) { return require("./_mfextra").gaveta(q, b); },
+  async nps(q, b) { return require("./_mfextra").nps(q, b); },
+  async upgrade(q, b) { return require("./_mfextra").upgrade(q, b); },
+  async conciliacao(q, b) { return require("./_mfextra").conciliacao(q, b); },
+  async planocontas(q, b) { return require("./_mfextra").planoContas(q, b); },
   async produtoficha(q, b) {
     const r = (await q("select dados, quantidade from public.produtos where loja_id=$1 and id_mf=$2", [LOJA, String(+b.id)]))[0];
     if (!r) return {};

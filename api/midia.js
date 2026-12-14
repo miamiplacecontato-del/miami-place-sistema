@@ -206,7 +206,29 @@ async function blobToken(req, res) {
   } catch (e) { send(res, 400, { error: { code: "blob", message: String(e.message || e).slice(0, 200) } }); }
 }
 
+// NPS (14/12/2026): página PÚBLICA onde o cliente dá a nota de 0 a 10. Só funciona com o código do link (token); não mostra nada além do primeiro nome.
+async function npsPagina(req, res, q0) {
+  const X = require("./_mfextra"), t = String(q0.get("t") || "");
+  const html = (corpo) => { res.statusCode = 200; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Robots-Tag", "noindex"); res.end(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miami Place · Sua opinião</title><style>body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#0d0d0f;color:#f4f4f5;display:flex;min-height:100vh;align-items:center;justify-content:center}.c{box-sizing:border-box;max-width:440px;width:92%;background:#171719;border:1px solid #29292d;border-radius:20px;padding:26px;text-align:center}h1{font-size:1.25rem;margin:.2em 0 .6em}p{color:#a1a1aa;font-size:.95rem;line-height:1.4}.n{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0}.n button{padding:12px 0;border-radius:12px;border:1px solid #303034;background:#202024;color:#f4f4f5;font-size:1.05rem;font-weight:800;cursor:pointer}.n button.on{background:linear-gradient(135deg,#FFD978,#E5B94F);color:#141006;border-color:#E5B94F}textarea{width:100%;box-sizing:border-box;min-height:80px;border-radius:12px;border:1px solid #303034;background:#202024;color:#f4f4f5;padding:10px;font-size:.95rem}.env{margin-top:14px;width:100%;padding:14px;border-radius:12px;border:0;background:linear-gradient(135deg,#FFD978,#E5B94F);color:#141006;font-weight:900;font-size:1rem;cursor:pointer}.l{display:flex;justify-content:space-between;color:#71717a;font-size:.75rem;margin-top:-8px}</style></head><body><div class="c">${corpo}</div></body></html>`); };
+  if (req.method === "POST") {
+    const b = await readBody(req).catch(() => ({}));
+    try { await X.npsResponde(t, b.nota, b.comentario); return send(res, 200, { ok: true }); } catch (e) { return send(res, 400, { error: { code: "valor", message: String(e.message || e).slice(0, 120) } }); }
+  }
+  let r = null; try { r = await X.npsPublico(t); } catch (_) {}
+  if (!r) return html(`<h1>Link inválido</h1><p>Este link de avaliação não existe ou expirou.</p>`);
+  const nome = String(r.cliente || "").trim().split(/\s+/)[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/[<>&"']/g, "");
+  if (r.respondido_em) return html(`<h1>Obrigado${nome ? ", " + nome : ""}! 💛</h1><p>Sua avaliação já foi registrada. A Miami Place agradece.</p>`);
+  return html(`<div style="font-weight:900;letter-spacing:.12em;color:#E5B94F;font-size:.8rem">MIAMI PLACE</div><h1>${nome ? "Oi, " + nome + "! " : ""}De 0 a 10, quanto você indicaria a Miami Place para um amigo?</h1>
+  <div class="n">${Array.from({ length: 11 }, (_, i) => `<button type="button" data-n="${i}">${i}</button>`).join("")}</div><div class="l"><span>Nada provável</span><span>Com certeza</span></div>
+  <p style="margin-top:18px">Quer contar o motivo? (opcional)</p><textarea id="cm" maxlength="1000" placeholder="O que mais gostou ou o que podemos melhorar"></textarea>
+  <button class="env" id="env" type="button">Enviar avaliação</button><p id="msg" style="color:#F87171"></p>
+  <script>let nota=null;document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{nota=+b.dataset.n;document.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('on',x===b))});
+  document.getElementById('env').onclick=async()=>{const m=document.getElementById('msg');if(nota===null){m.textContent='Escolha uma nota de 0 a 10.';return}const bt=document.getElementById('env');bt.disabled=true;bt.textContent='Enviando…';
+  try{const r=await fetch(location.pathname+location.search,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nota,comentario:document.getElementById('cm').value})});if(!r.ok)throw 0;document.querySelector('.c').innerHTML='<h1>Obrigado! 💛</h1><p>Sua avaliação foi registrada. A Miami Place agradece a confiança.</p>'}catch(e){bt.disabled=false;bt.textContent='Enviar avaliação';m.textContent='Não deu para enviar. Tente de novo.'}}</script>`);
+}
+
 module.exports = async (req, res) => {
+  if (new URL(req.url, "http://x").searchParams.get("op") === "nps") return npsPagina(req, res, new URL(req.url, "http://x").searchParams);
   if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "blob") return blobToken(req, res);
   if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("op") === "parte") { if (!(await requireAuth(req, res))) return; try { return await parte(req, res, new URL(req.url, "http://x").searchParams); } catch (e) { return send(res, 500, { error: { code: "parte", message: String(e.message || e).slice(0, 200) } }); } }
   { const q0 = new URL(req.url, "http://x").searchParams;

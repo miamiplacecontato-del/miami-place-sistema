@@ -4,11 +4,11 @@
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const APP = path.resolve(__dirname, "../.."), SP = path.join(require("os").tmpdir(), "miami-teste"), E = {}; fs.mkdirSync(SP, { recursive: true });
 for (const f of [APP + "/.env.segredos"].filter(x => fs.existsSync(x))) for (const l of fs.readFileSync(f, "utf8").split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m) E[m[1]] = m[2].replace(/^["']|["']$/g, "") }
-const SEC = "segredo-teste", PORT = 3095;
+const SEC = "segredo-teste", PORT = 3095, HOST = process.env.HOST || "diana.teste"; // HOST=miamiphone.teste abre como site do Miami Phone
 if (!fs.existsSync(SP + "/ui-db.json")) fs.writeFileSync(SP + "/ui-db.json", "{}");
 const srv = spawn("node", [APP + "/scripts/dev.js"], { cwd: APP, env: { ...process.env, APP_PASSWORD: "teste", SESSION_SECRET: SEC, DEV_DB_FILE: SP + "/ui-db.json", PORT: String(PORT), DATACRAZY_API_TOKEN: process.env.DC_REAL ? E.DATACRAZY_API_TOKEN : "token-invalido-teste", SUPABASE_DB_URL: E.SUPABASE_DB_URL, GEMINI_API_KEYS: "", META_ACCESS_TOKEN: "falso-teste" }, stdio: ["ignore", "ignore", fs.openSync(SP + "/foto-srv.log", "w")] });
 const ck = crypto.createHmac("sha256", SEC).update("gerencia-sucesso-v1:gerente").digest("hex");
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP diana.teste 127.0.0.1", "--remote-debugging-port=9415", "--user-data-dir=" + path.join(SP, "chrf" + Date.now()), "about:blank"], { stdio: "ignore" });
+const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP " + HOST + " 127.0.0.1", "--remote-debugging-port=9415", "--user-data-dir=" + path.join(SP, "chrf" + Date.now()), "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   let ws; for (let i = 0; i < 60; i++) { try { const l = await (await fetch("http://127.0.0.1:9415/json")).json(); const p = l.find(x => x.type === "page"); if (p) { ws = p.webSocketDebuggerUrl; break; } } catch (_) {} await sleep(250); }
@@ -27,9 +27,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const lr = await J("/api/auth", "POST", { senha: cr.senha }); valorCk = pega(lr).replace(/^gs_sess=/, "");
     console.log("entrou como vendedor crm:", process.env.COMO_CRM);
   }
-  await cmd("Network.setCookie", { name: "gs_sess", value: valorCk, domain: "diana.teste", path: "/", httpOnly: true });
+  await cmd("Network.setCookie", { name: "gs_sess", value: valorCk, domain: HOST, path: "/", httpOnly: true });
   const ev = async x => { const r = await cmd("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true }); return r.result.result ? r.result.result.value : r.result; };
-  await cmd("Page.navigate", { url: `http://diana.teste:${PORT}/` }); await sleep(6000);
+  await cmd("Page.navigate", { url: `http://${HOST}:${PORT}/` }); await sleep(6000);
   await ev(`try{document.getElementById("splash")&&document.getElementById("splash").remove()}catch(_){}; ${process.argv[2]}; 1`);
   await sleep(+process.env.ESPERA || 9000);
   // SALVAR=caminho: se o JS extra devolver "b64:<base64>", grava o arquivo (ex.: o MP4 gerado na tela)
