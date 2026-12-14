@@ -862,6 +862,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "troca") return send(res, 200, await require("./_troca").relatorio({ dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "vip_analise") return send(res, 200, await require("./_vipanalise").analise(db));
     if (q.get("op") === "placar") return send(res, 200, await require("./_placar").placar());
+    if (q.get("op") === "painelcrm") return send(res, 200, await require("./_painelcrm").painel({ de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise") return send(res, 200, await require("./_analise").relatorio(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     // MyA: avaliação dos vendedores (dia/semana/mês). GET lê o guardado (ou só os números); gerar=1 refaz com o texto da IA (só gerência)
     // MINHA OPERAÇÃO: 1ª tela do app DIANA CRM, só do vendedor logado (o gerente pode olhar a de qualquer um com &nome=)
