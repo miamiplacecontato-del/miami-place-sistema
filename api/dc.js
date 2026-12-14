@@ -302,7 +302,7 @@ module.exports = async (req, res) => {
           from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join a on a.f = right(t.telefone, 8) left join public.conv_etapa e using (chat) left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true
           order by u.criado_em desc limit 800`, [String(dias)])).rows;
         const cards = [];
-        for (const r of R) { const auto = !r.respondido ? "aguardando" : FASE[r.fase] || "novo", man = r.manual && r.manual_em && +new Date(r.manual_em) >= +new Date(r.criado_em) ? r.manual : null, et = man || auto;
+        for (const r of R) { /* 14/12 (Paulo): "aguardando" = o CLIENTE mandou a última mensagem e a loja ainda não respondeu, no começo do atendimento (antes só quem nunca recebeu nada, e a boas-vindas automática deixava a coluna sempre vazia). Em orçamento/negociação/visita o card fica na etapa com "esperando resposta". */ const f0 = FASE[r.fase] || "novo", auto = !r.respondido || (!r.de_mim && ["novo", "atendimento"].includes(f0)) ? "aguardando" : f0, man = r.manual && r.manual_em && +new Date(r.manual_em) >= +new Date(r.criado_em) ? r.manual : null, et = man || auto;
           if (et === "fora") continue;
           if (euCrm && !require("./_lib").vendedorVe(r.vendedor, euCrm)) continue; // vendedor SÓ vê os clientes dele (e os sem dono)
           const nome = r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente");
