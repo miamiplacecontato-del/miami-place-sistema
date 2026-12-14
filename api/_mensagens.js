@@ -117,13 +117,16 @@ async function salvar(b, et) {
   const db = store(); let midia = null; try { if (p.hasMedia) midia = await copiaMidia(p, chat, db); } catch (_) {}
   const quando = +p.timestamp ? new Date(+p.timestamp * 1000) : new Date();
   const contato = deMim ? "" : String((p._data && (p._data.pushName || p._data.notifyName)) || "").slice(0, 80);
+  // duração do áudio/vídeo (o WhatsApp manda em segundos) para mostrar "Mensagem de voz (0:10)" como no celular
+  const mm = (p._data && p._data.message) || {}, mm2 = (mm.ephemeralMessage && mm.ephemeralMessage.message) || {}, am = mm.audioMessage || mm.pttMessage || mm.videoMessage || mm2.audioMessage || mm2.videoMessage || {};
+  const segundos = Number.isFinite(+am.seconds) && +am.seconds > 0 ? Math.round(+am.seconds) : (Number.isFinite(+(p.media && p.media.duration)) && +p.media.duration > 0 ? Math.round(+p.media.duration) : null);
   const k = await conecta();
   try {
-    await k.query(`insert into public.wa_mensagens (id, sessao, chat, telefone, contato, de_mim, tipo, texto, midia_url, midia_tipo, midia_nome, anuncio, ack, criado_em)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-      on conflict (id) do update set midia_url = coalesce(public.wa_mensagens.midia_url, excluded.midia_url), ack = greatest(coalesce(public.wa_mensagens.ack,0), coalesce(excluded.ack,0)), telefone = coalesce(public.wa_mensagens.telefone, excluded.telefone), anuncio = coalesce(public.wa_mensagens.anuncio, excluded.anuncio)`,
+    await k.query(`insert into public.wa_mensagens (id, sessao, chat, telefone, contato, de_mim, tipo, texto, midia_url, midia_tipo, midia_nome, anuncio, ack, criado_em, segundos)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+      on conflict (id) do update set segundos = coalesce(public.wa_mensagens.segundos, excluded.segundos), midia_url = coalesce(public.wa_mensagens.midia_url, excluded.midia_url), ack = greatest(coalesce(public.wa_mensagens.ack,0), coalesce(excluded.ack,0)), telefone = coalesce(public.wa_mensagens.telefone, excluded.telefone), anuncio = coalesce(public.wa_mensagens.anuncio, excluded.anuncio)`,
       [String(p.id).slice(0, 200), String(b.session || "default"), chat.slice(0, 120), /@g\.us$/.test(chat) ? null : telDe(p), contato || null, deMim, tipo, texto.slice(0, 20000) || null,
-        midia ? midia.url : null, midia ? midia.tipo : (p.media && p.media.mimetype) || null, midia ? midia.nome || null : null, et ? JSON.stringify(et) : null, Number.isFinite(+p.ack) ? +p.ack : null, quando]);
+        midia ? midia.url : null, midia ? midia.tipo : (p.media && p.media.mimetype) || null, midia ? midia.nome || null : null, et ? JSON.stringify(et) : null, Number.isFinite(+p.ack) ? +p.ack : null, quando, segundos]);
   } finally { await k.end().catch(() => {}); }
   return { ok: true, salva: true, tipo, midia: !!midia };
 }

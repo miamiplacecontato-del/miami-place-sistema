@@ -882,7 +882,9 @@ async function vendaCancelar(res, b) {
     const r = parseMcp(await (await session(ct)).call("Editar_Venda_", { vendaTexto: "JSON:" + JSON.stringify({ ...V, id, status: "cancelada" }) })), txt = JSON.stringify(r);
     if (!(r && r.data && r.data.id) || /erro|error|falh/i.test(txt) && !/sucesso|success/i.test(txt)) throw new McpError("mercado_fone", "O Mercado Fone não confirmou: " + txt.slice(0, 200));
     const voltou = [], faltou = [];
-    for (const i of V.itens || []) { const q = +i.quantidade || 1, x = est0.find(z => +z.id === +i.produtoId); if (!x) { faltou.push(i.produtoNome || i.produtoId); continue; } try { await ajusta(ct, { ...x, excluido: false, quantidade: (+x.quantidade || 0) + q }); voltou.push(i.produtoNome || i.produtoId); } catch (e) { faltou.push((i.produtoNome || i.produtoId) + " (" + String(e.message).slice(0, 60) + ")"); } }
+    // 14/12 (Paulo): cancelou = iPhone e produtos voltam ao estoque DISPONÍVEIS PARA VENDA. iPhone vendido some da consulta do
+    // Mercado Fone (quantidade 0): o cadastro vem do banco próprio (produtoLe), como no editar estoque.
+    for (const i of V.itens || []) { const q = +i.quantidade || 1; let x = est0.find(z => +z.id === +i.produtoId); if (!x) { x = await require("./_sitevenda").produtoLe(+i.produtoId).catch(() => null); if (x && !(+x.quantidade > 0)) x.quantidade = 0; } if (!x) { faltou.push(i.produtoNome || i.produtoId); continue; } try { await ajusta(ct, { ...x, excluido: false, produtoDisponibilidadeId: 1, disponibilidade: "Disponível para venda", quantidade: (+x.quantidade || 0) + q }); voltou.push(i.produtoNome || i.produtoId); } catch (e) { faltou.push((i.produtoNome || i.produtoId) + " (" + String(e.message).slice(0, 60) + ")"); } }
     const cx1 = await caixaDaVenda(ct, id); let aviso = "";
     if (faltou.length) aviso += "Não voltaram ao estoque: " + faltou.join(", ") + ". Ajuste no Mercado Fone. ";
     if (cx1.n) aviso += `O dinheiro desta venda continua no caixa (${cx1.n} lançamento${cx1.n === 1 ? "" : "s"}, R$ ${cx1.soma.toFixed(2)}). Faça o estorno no Mercado Fone. `;
@@ -916,22 +918,28 @@ async function vendaCriar(res, b) {
       await db.hset("vcria", marca, JSON.stringify({ t: Date.now(), id: null })).catch(() => {});
       if (Math.random() < .1) db.hgetall("vcria").then(all => Promise.all(Object.entries(all || {}).filter(([, v]) => { try { return Date.now() - JSON.parse(v).t > 600000; } catch { return true; } }).map(([k]) => db.hdel("vcria", k)))).catch(() => {}); }
     // ferramenta CRIAR_VENDA do n8n (criada pelo Paulo em 31/10); a rota é a mesma "store", então Editar_Venda_ serve de reserva
-    const ct = await session(cfg("CONTROLE_TOTAL")), nomes = (await ct.list().catch(() => [])).map(t => t.name);
+    const ct = await session(cfg("CONTROLE_TOTAL")), nomes = global._ctNomes && global._ctNomes.length ? global._ctNomes : (global._ctNomes = (await ct.list().catch(() => [])).map(t => t.name));
     const r = parseMcp(await ct.call(nomes.includes("CRIAR_VENDA") ? "CRIAR_VENDA" : "Editar_Venda_", { vendaTexto: "JSON:" + JSON.stringify(venda) }));
     const txt = JSON.stringify(r), id = (r && r.data && r.data.id) || (txt.match(/"id"\s*:\s*"?(\d+)/) || [])[1];
     if (!id || /erro|error|falh/i.test(txt) && !/sucesso|success/i.test(txt)) { if (db) await db.hdel("vcria", marca).catch(() => {}); throw new McpError("mercado_fone", "O Mercado Fone não confirmou a venda: " + txt.slice(0, 250)); }
     if (db) await db.hset("vcria", marca, JSON.stringify({ t: Date.now(), id: +id })).catch(() => {});
-    let aviso = ""; if (Array.isArray(b.aparelhos) && b.aparelhos.length && venda.status === "concluido") { try { await require("./_sitevenda").aparelhosSalva(+id, b.aparelhos, { clienteId: venda.clienteId, clienteNome: b.clienteNome, vendedor: (VENDA_OPCOES.vendedores.find(x => x[0] === venda.vendedorId) || [])[1] }); } catch (e) { aviso = "A venda salvou, mas o aparelho da troca não entrou no rastreio."; } }
-    try { await require("./_sitevenda").marcaSite(+id); } catch (e) { aviso += " A etiqueta site não foi gravada."; }
-    if (b.extra) { try { await require("./_sitevenda").extraSalva(+id, b.extra); } catch (e) { aviso += " Termo, canal ou modelo de venda não salvaram no Miami Phone."; } }
-    try { await require("./_sitevenda").tipoLocalSalva(+id, tipoEhReal(b.tipoVendaId) ? null : tipoNomeLocal(b.tipoVendaId)); } catch (e) { aviso += " O tipo de venda próprio não salvou no Miami Phone."; }
-    try { await require("./_sitevenda").vendedorLocalSalva(+id, vendedorEhReal(b.vendedorId) ? null : vendedorNomeLocal(b.vendedorId)); } catch (e) { aviso += " O vendedor próprio não salvou no Miami Phone."; }
+    let aviso = "";
+    // 14/12: tudo junto (Promise.all) em vez de uma por vez: a venda volta para a tela ~2 s mais rápido
+    await Promise.all([
+      (async () => { if (Array.isArray(b.aparelhos) && b.aparelhos.length && venda.status === "concluido") { try { await require("./_sitevenda").aparelhosSalva(+id, b.aparelhos, { clienteId: venda.clienteId, clienteNome: b.clienteNome, vendedor: (VENDA_OPCOES.vendedores.find(x => x[0] === venda.vendedorId) || [])[1] }); } catch (e) { aviso += " A venda salvou, mas o aparelho da troca não entrou no rastreio."; } } })(),
+      (async () => { try { await require("./_sitevenda").marcaSite(+id); } catch (e) { aviso += " A etiqueta site não foi gravada."; } })(),
+      (async () => { if (b.extra) { try { await require("./_sitevenda").extraSalva(+id, b.extra); } catch (e) { aviso += " Termo, canal ou modelo de venda não salvaram no Miami Phone."; } } })(),
+      (async () => { try { await require("./_sitevenda").tipoLocalSalva(+id, tipoEhReal(b.tipoVendaId) ? null : tipoNomeLocal(b.tipoVendaId)); } catch (e) { aviso += " O tipo de venda próprio não salvou no Miami Phone."; } })(),
+      (async () => { try { await require("./_sitevenda").vendedorLocalSalva(+id, vendedorEhReal(b.vendedorId) ? null : vendedorNomeLocal(b.vendedorId)); } catch (e) { aviso += " O vendedor próprio não salvou no Miami Phone."; } })(),
+      (async () => {
     // grava a venda JÁ no banco próprio (cabeçalho + itens), pra ela aparecer na lista com o Valor certo na hora
     try {
       const vendedorNome = (VENDA_OPCOES.vendedores.find(x => x[0] === +b.vendedorId) || [])[1] || null;
       const tipoVendaNome = tipoEhReal(b.tipoVendaId) ? ((VENDA_OPCOES.tipos.find(x => x[0] === +b.tipoVendaId) || [])[1] || null) : tipoNomeLocal(b.tipoVendaId);
       await require("./_mfsync").vendaLocalUma(venda, +id, { clienteNome: b.clienteNome, vendedorNome, tipoVendaNome });
     } catch (e) {}
+      })()
+    ]);
     syncDepois(); // o sync completo depois reconcilia com o Mercado Fone
     send(res, 200, { ok: true, id: +id, total, aviso, resposta: txt.slice(0, 300) });
   } catch (e) { mcpErro(res, e); }

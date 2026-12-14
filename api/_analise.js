@@ -97,6 +97,7 @@ Regras:
 - "so_orcamento" = true SOMENTE quando a loja PASSOU UM VALOR (preço) ao cliente e, depois do valor, não mandou mais nada: nenhuma pergunta, nenhum convite, nenhuma volta. Se a loja ainda NÃO passou valor, so_orcamento é false.
 - Início de atendimento: se a loja só cumprimentou/perguntou e o cliente não respondeu mais, resultado = "cliente_sumiu", fase = "inicio_sem_resposta", so_orcamento = false. Se a loja também não voltou a chamar depois, aponte "sem_follow_up". Não diga que "mandou orçamento" se não mandou.
 - PÓS-VENDA: se há compra registrada ou a conversa mostra que o cliente JÁ COMPROU (retirou, pagou, entrega, garantia, dúvida de uso, mensagem de pós-venda da loja), então resultado = "comprou", fase = "pos_venda" (ou "comprou" se a compra é desta conversa), pos_venda = true e objecao_principal = "nenhuma". Comentário de "tá caro" depois de fechar NÃO é objeção. Não aponte erro de venda numa conversa de pós-venda, só de atendimento.
+- COMPROU EM OUTRO LUGAR (Paulo, 14/12): se o cliente conta que comprou em OUTRA loja/outra pessoa ("já comprei", "peguei em outro lugar", "consegui sim" depois de a loja perguntar se ele achou), isso NÃO é compra nossa: resultado = "perdido_outro", fase = "perdido", motivo_perda = "comprou_outro_lugar", pos_venda = false. Só é pós-venda quando a compra foi COM A MIAMI PLACE (venda registrada ou pagamento/retirada aqui).
 - COMPRA FUTURA: se o cliente disse que compra mais para frente, compra_futura = true, resultado = "vai_comprar", fase = "compra_futura", e retomar_em_dias = quando ele disse (ex.: "mês que vem" ≈ 25).
 - DADOS: use o nome que aparece na conversa (nome_cliente). Modelo, memória e valor só se aparecem de verdade na conversa; não chute.
 - TROCA: "nao_vai_dar" só quando o cliente DISSE que não tem ou não vai dar aparelho. Se ninguém falou, é "nao_falou".
@@ -346,6 +347,8 @@ function padOrc(msg, tpl) {
 function arruma(d, comprou) {
   d.v = VERSAO;
   if (!FASES.includes(d.fase)) d.fase = d.resultado === "comprou" ? "comprou" : d.resultado === "vai_comprar" ? "compra_futura" : /^perdido/.test(d.resultado || "") ? "perdido" : d.resultado === "nao_era_venda" ? "nao_era_venda" : "atendimento";
+  // comprou na concorrência e não tem venda nossa registrada: perdido, nunca pós-venda (caso Leandro, 14/12)
+  if (!comprou && d.motivo_perda === "comprou_outro_lugar") { d.resultado = "perdido_outro"; d.fase = "perdido"; d.pos_venda = false; d.chance_fechar = 0; }
   if (comprou) { d.resultado = "comprou"; if (!["comprou", "pos_venda"].includes(d.fase)) d.fase = "comprou"; }
   if (d.pos_venda || d.fase === "pos_venda") { d.pos_venda = true; d.resultado = "comprou"; d.objecao_principal = "nenhuma"; d.objecao_trecho = ""; d.so_orcamento = false; d.erros = (d.erros || []).filter(e => !["nao_pediu_fechamento", "nao_quebrou_objecao", "so_mandou_preco", "nao_ofereceu_parcelamento", "nao_ofereceu_troca"].includes(e.tipo)); }
   if (d.fase === "inicio_sem_resposta") d.so_orcamento = false;

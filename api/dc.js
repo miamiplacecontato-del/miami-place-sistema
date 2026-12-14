@@ -66,9 +66,11 @@ async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip
             and ($8::boolean is false or right(coalesce(t.telefone,''), 8) in (select r from pos))
             and ($9::boolean is false or (u.chat not like '%@g.us' and not exists (select 1 from public.wa_mensagens m where m.chat = u.chat and m.de_mim)))
             order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos, !!novo])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
-  const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {};
+  const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {}, NL = {};
+  const ind = R.filter(r => !/@g\.us$/.test(r.chat) && !r.de_mim).map(r => r.chat);
+  if (ind.length) for (const x of (await k.query("select m.chat, count(*)::int n from public.wa_mensagens m where m.chat = any($1) and not m.de_mim and m.criado_em > coalesce((select max(l.criado_em) from public.wa_mensagens l where l.chat = m.chat and l.de_mim), '-infinity') group by m.chat", [ind]).catch(() => ({ rows: [] }))).rows) NL[x.chat] = x.n;
   return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
-            waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), leadId: null, lidaEm: r.lida_em ? new Date(r.lida_em).toISOString() : null, finalizada: !!(r.fz_em && +new Date(r.fz_em) >= +new Date(r.criado_em)) }; });
+            waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo === "audio" ? "🎤 Mensagem de voz" + (r.segundos ? " (" + Math.floor(r.segundos / 60) + ":" + String(r.segundos % 60).padStart(2, "0") + ")" : "") : r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), naoLidas: NL[r.chat] || 0, leadId: null, lidaEm: r.lida_em ? new Date(r.lida_em).toISOString() : null, finalizada: !!(r.fz_em && +new Date(r.fz_em) >= +new Date(r.criado_em)) }; });
 }
 // nomes dos grupos do WhatsApp (ex.: "VIP Miami Place 💎"), guardados 10 min
 async function nomesGrupos() {
@@ -342,6 +344,19 @@ module.exports = async (req, res) => {
         global._pulsoMem = null; // a lista ao vivo (pulso) recalcula na hora
         return send(res, 200, { ok: true, em: new Date().toISOString() });
       } finally { await k.end().catch(() => {}); }
+    }
+    if (q.get("op") === "wfotos") {
+      const db = store(), chats = String(q.get("chats") || "").split(",").map(x => x.replace(/^w:/, "").trim()).filter(x => /^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(x)).slice(0, 60), out = {}, falta = [];
+      for (const c of chats) { try { const v = JSON.parse((db && await db.hget("waha:fotos", c)) || "null"); if (v && Date.now() - v.em < 2 * 864e5) { if (v.u) out["w:" + c] = v.u; continue; } } catch (_) {} falta.push(c); }
+      if (falta.length) {
+        const w = require("./_dianamotor").cfgWa(JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {});
+        await Promise.all(falta.slice(0, 25).map(async c => { try {
+          const r = await fetch(w.url + "/api/contacts/profile-picture?contactId=" + encodeURIComponent(c) + "&session=" + encodeURIComponent(w.sessao), { headers: { "X-Api-Key": w.key }, signal: AbortSignal.timeout(6000) });
+          if (!r.ok) return; const j = await r.json().catch(() => ({})), u = String(j.profilePictureURL || j.url || ""); if (/^https:\/\//.test(u)) out["w:" + c] = u;
+          if (db) await db.hset("waha:fotos", c, JSON.stringify({ u: /^https:\/\//.test(u) ? u : "", em: Date.now() }));
+        } catch (_) {} }));
+      }
+      return send(res, 200, { fotos: out });
     }
     if (q.get("op") === "wconvs" || q.get("op") === "wmsgs" || q.get("op") === "wsend") {
       const M = require("./_mensagens"), k = await M.conecta();

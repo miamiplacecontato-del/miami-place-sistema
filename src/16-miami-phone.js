@@ -429,7 +429,7 @@ async function prFinaliza(){const P=prS(),t=prTot(),b=document.querySelector('[d
     const r=await vnPost({op:"vendaCriar",clienteId:P.cli.id,clienteNome:P.cli.nome,vendedorId:+P.vendedorId,tipoVendaId:+P.tipoVendaId,tipoEntregaId:+P.entrega||2,dataVenda:TODAY,status:"concluido",observacao:"",
       itens:L.map(({i,d})=>({produtoId:i.produtoId,quantidade:i.q,valorCliente:i.valor,valorUnitario:i.valor,desconto:d})),pagamentos:P.pags.map(p=>({formaPagamentoId:p.forma,valor:p.valor,parcela:formaParc(p.forma)?String(p.parc||1):null,detalhes:null})),aparelhos:[]});
     tique();P.feita={id:r.id,total:r.total!=null?r.total:t.t};try{S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}
-    if(typeof mpGaranteEstoque==="function")mpGaranteEstoque(true).catch(()=>{});fetch("/api/crm?op=cron&sync=1",{credentials:"same-origin"}).finally(()=>{if(S.mp){for(const k in S.mp.dados)if(!k.startsWith("pdvr"))delete S.mp.dados[k]}});mpVai()}
+    if(typeof mpGaranteEstoque==="function")mpGaranteEstoque(true).catch(()=>{});/* 14/12: a venda já está no banco próprio quando o servidor responde: limpa a lista na hora (antes esperava o sync inteiro) */if(S.mp){for(const k in S.mp.dados)if(!k.startsWith("pdvr"))delete S.mp.dados[k]}fetch("/api/crm?op=cron&sync=1",{credentials:"same-origin"}).finally(()=>{if(S.mp){for(const k in S.mp.dados)if(!k.startsWith("pdvr"))delete S.mp.dados[k]}});mpVai()}
   catch(e){b.disabled=false;b.innerHTML='<i class="fa-solid fa-check"></i> Finalizar venda <span class="prkbd">F9</span>';alert("Não salvou:\n\n"+e.message)}}
 if(MP_SITE){
  document.addEventListener("input",e=>{const el=e.target;if(!el.closest||!el.closest(".prwrap"))return;const P=prS();
