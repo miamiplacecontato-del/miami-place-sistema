@@ -525,7 +525,7 @@ async function estProdutoNovo(res, b) {
 /* ---------- nova venda pelo app (mesma rota "store" do Mercado Fone: sem id ela CRIA a venda) ---------- */
 // listas do Mercado Fone (códigos lidos das vendas em 31/10/2026)
 const VENDA_OPCOES = {
-  vendedores: [[29997, "PAULO"], [24471, "LIVIA"], [26718, "LUIZ GUILHERME"], [24535, "CESAR"], [24266, "CAMILA"], [24055, "NEILTON"], [32560, "LOJA"]],
+  vendedores: [[29997, "PAULO"], [24471, "LIVIA"], [26718, "LUIZ GUILHERME"], [53488, "GABRIEL"], [24535, "CESAR"], [24266, "CAMILA"], [24055, "NEILTON"], [32560, "LOJA"]],
   tipos: [[39087, "Instagram"], [39479, "Whatsapp"], [38651, "Indicação"], [38650, "Trafego pago"], [38649, "Cliente recorrente"], [38648, "Parcerias"], [39104, "Shopping"], [38863, "Padrão"], [55290, "Garantia acessório Apple"]],
   entregas: [[2, "Retirada"], [1, "Entrega"]],
   formas: [[25415, "PIX"], [33783, "DINHEIRO"], [33167, "CARTAO DE DEBITO"], [33138, "CARTÃO DE CREDITO"], [34083, "PARCELAMENTO VISA"], [25414, "APARELHO (troca)"]]
@@ -572,12 +572,16 @@ let VENDEDORES = VENDEDORES_PADRAO;
 const idLocalNovo = (usados) => { let id; do { id = 90000000 + Math.floor(Math.random() * 9000000); } while (usados && usados.has && usados.has(id)); return id; };
 // vendedor: o custom (id local) vai pro Mercado Fone com um vendedor real de reserva; o nome certo fica guardado no banco próprio
 const VEND_FALLBACK = (VENDEDORES_PADRAO[0] && VENDEDORES_PADRAO[0].id) || 0;
-const vendedorEhReal = id => VENDEDORES_PADRAO.some(p => p.id === +id);
+// 13/12/2026: o Gabriel era vendedor próprio (93727824) e ia pro Mercado Fone como PAULO; agora usa o Id real dele (53488)
+const VEND_ALIAS = { 93727824: 53488 };
+const vendReal = id => VEND_ALIAS[+id] || +id;
+const vendedorEhReal = id => VENDEDORES_PADRAO.some(p => p.id === vendReal(id));
 const vendedorNomeLocal = id => { const f = (VENDEDORES || []).find(x => x.id === +id); return f ? f.nome : null; };
-const vendedorParaMF = id => vendedorEhReal(id) ? +id : VEND_FALLBACK;
+const vendedorParaMF = id => vendedorEhReal(id) ? vendReal(id) : VEND_FALLBACK;
 async function vendedoresCarrega() {
   let L = null; try { const db = store(); const v = db && await db.hget("vd:vendedores", "v"); L = v ? JSON.parse(v) : null; } catch {}
   if (!Array.isArray(L) || !L.length) L = VENDEDORES_PADRAO;
+  L = L.filter(f => VENDEDORES_PADRAO.some(p => p.id === +f.id) || (!VEND_ALIAS[+f.id] && !VENDEDORES_PADRAO.some(p => p.nome === String(f.nome || "").trim().toUpperCase())));
   for (const p of VENDEDORES_PADRAO) if (!L.some(f => f.id === p.id)) L.push(p);
   VENDEDORES = L; VENDA_OPCOES.vendedores = L.filter(f => f.ativo !== false).map(f => [f.id, f.nome]); return L;
 }
@@ -667,6 +671,9 @@ async function clienteNovo(res, b) {
     const r = parseMcp(await ct.call("MERCADO_FONE_-_Criar_Cliente", { nome, telefone: tel, cpfCnpj: doc, email, dataNascimento: nasc, observacao: txt("observacao") }));
     const id = (r && r.data && r.data.id) || (JSON.stringify(r).match(/"id"\s*:\s*"?(\d+)/) || [])[1];
     if (!id) throw new McpError("mercado_fone", "O Mercado Fone não confirmou o cliente: " + JSON.stringify(r).slice(0, 200));
+    // 13/12/2026: grava JÁ no banco próprio (lista atualiza na hora, igual ao Mercado Fone); antes só gravava depois de 4 chamadas ao Mercado Fone
+    const mf = require("./_mfsync"), local = { id, nome, telefone: tel, cpfCnpj: doc, email, dataNascimento: nasc, observacao: txt("observacao"), cep: txt("cep"), rua: txt("rua"), numero: txt("numero"), complemento: txt("complemento"), bairro: txt("bairro"), cidade: txt("cidade"), estado: txt("estado").toUpperCase().slice(0, 2), instagram: txt("instagram"), profissao: txt("profissao") };
+    let naLista = true; try { await mf.clienteLocalUm(local); } catch (e) { naLista = false; depois(mf.espelhaClientes()); }
     // o resto do cadastro entra pela edição, que recebe o cadastro completo. O cliente já existe: falha aqui vira aviso, nunca erro (repetir criaria outro igual).
     const ROTULOS = { tipoCliente: "Tipo", profissao: "Profissão", instagram: "Instagram", telefoneSecundario: "Telefone alternativo", cep: "CEP", rua: "Rua", numero: "Número", bairro: "Bairro", cidade: "Cidade", estado: "Estado", ibge: "Código da cidade", complemento: "Complemento", ie: "Inscrição estadual" };
     const extra = {}; for (const k of Object.keys(ROTULOS)) if (txt(k)) extra[k] = txt(k);
@@ -674,21 +681,23 @@ async function clienteNovo(res, b) {
     const acha = async () => { const p = parseMcp(await ct.call("Consultar_Cliente", { clienteId: "", nome })); let L = (p && p.data && (p.data.itens || p.data)) || []; if (!Array.isArray(L)) L = [L]; return L.find(c => String(c.id) === String(id)) || null; };
     const nomes = L => L.map(k => ROTULOS[k]).join(", ");
     let aviso = "";
-    if (Object.keys(extra).length) {
+    try { await require("./_sitevenda").generoSalva(+id, b.genero); } catch (e) { aviso = "O gênero não salvou."; }
+    if (!naLista) aviso = (aviso ? aviso + " " : "") + "Pode levar alguns segundos para aparecer na lista.";
+    send(res, 200, { id: +id, nome, tel, aviso, completando: Object.keys(extra).length > 0 });
+    if (!Object.keys(extra).length) return;
+    // resto do cadastro: roda depois de responder (2 tentativas); se falhar, fica anotado em cli:pendente no Redis
+    depois((async () => { for (let tent = 1; tent <= 2; tent++) {
       try {
         const atual = await acha();
         await ct.call("Editar_Cliente", { clienteTexto: "JSON:" + JSON.stringify({ ...(atual || { nome, telefone: tel, cpfCnpj: doc, email: email || null, dataNascimento: nasc || null, observacao: txt("observacao") || null }), ...extra, id: +id }) });
         // confere o que ficou gravado (telefone alternativo a consulta não devolve)
         const dep = await acha(), limpa = v => String(v == null ? "" : v).replace(/[^0-9A-Za-zÀ-ÿ]/g, "").toUpperCase();
-        if (!dep) aviso = "Não consegui conferir o endereço e os outros dados. Veja no Mercado Fone.";
-        else { const faltou = Object.keys(extra).filter(k => k in dep && limpa(dep[k]) !== limpa(extra[k])); if (faltou.length) aviso = "Não ficaram salvos: " + nomes(faltou) + ". Complete no Mercado Fone."; }
-      } catch (e) { aviso = "O cliente foi criado, mas não salvou: " + nomes(Object.keys(extra)) + ". Complete no Mercado Fone."; }
-    }
-    try { await require("./_sitevenda").generoSalva(+id, b.genero); } catch (e) { aviso = (aviso ? aviso + " " : "") + "O gênero não salvou."; }
-    // grava o cliente JÁ no banco próprio, pra ele aparecer na lista na hora (sem esperar o sync completo)
-    try { await require("./_mfsync").clienteLocalUm({ id, nome, telefone: tel, cpfCnpj: doc, email, dataNascimento: nasc, observacao: txt("observacao"), cep: txt("cep"), rua: txt("rua"), numero: txt("numero"), complemento: txt("complemento"), bairro: txt("bairro"), cidade: txt("cidade"), estado: txt("estado").toUpperCase().slice(0, 2), instagram: txt("instagram"), profissao: txt("profissao") }); } catch (e) {}
-    send(res, 200, { id: +id, nome, tel, aviso });
-  } catch (e) { mcpErro(res, e); }
+        let falta = ""; if (!dep) falta = "Não consegui conferir o endereço e os outros dados."; else { const faltou = Object.keys(extra).filter(k => k in dep && limpa(dep[k]) !== limpa(extra[k])); if (faltou.length) falta = "Não ficaram salvos: " + nomes(faltou); }
+        if (!falta) { try { const db = store(); if (db) await db.hdel("cli:pendente", String(id)); } catch {} return; }
+        if (tent === 2) throw new Error(falta);
+      } catch (e) { if (tent === 2) { try { const db = store(); if (db) await db.hset("cli:pendente", String(id), JSON.stringify({ nome, quando: new Date().toISOString(), erro: String(e.message || e).slice(0, 200), extra })); } catch {} } }
+    } })());
+  } catch (e) { if (res.headersSent || res.writableEnded) return; mcpErro(res, e); }
 }
 // Nova OS, só com os dados gerais. Serviços, peças e pagamento continuam no Mercado Fone até conferirmos esse formato.
 async function osCriar(res, b) {
@@ -730,6 +739,8 @@ async function clienteEditar(res, b) {
     if (!dep) aviso = "Não consegui conferir o que ficou salvo. Veja no Mercado Fone.";
     else { const limpa = v => String(v == null ? "" : v).replace(/[^0-9A-Za-zÀ-ÿ]/g, "").toUpperCase(); const faltou = Object.keys(mud).filter(k => k in dep && k !== "dataNascimento" && limpa(dep[k]) !== limpa(mud[k])); if (faltou.length) aviso = "Não ficaram salvos: " + faltou.join(", ") + ". Confira no Mercado Fone."; }
     try { await require("./_sitevenda").generoSalva(id, b.genero); } catch (e) { aviso = (aviso ? aviso + " " : "") + "O gênero não salvou."; }
+    // 13/12/2026: atualiza a lista do Miami Phone na hora
+    try { const c = { ...atual, ...mud, ...(dep || {}), id }; await require("./_mfsync").clienteLocalUm({ ...c, rua: c.rua || c.endereco }); } catch (e) { depois(require("./_mfsync").espelhaClientes()); }
     send(res, 200, { ok: true, id, nome, aviso });
   } catch (e) { mcpErro(res, e); }
 }
