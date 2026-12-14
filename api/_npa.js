@@ -7,7 +7,13 @@ const LOJA = 1;
 // metas individuais do mês (o Paulo pode trocar na tela)
 const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 25, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
 // ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
-const ESTIMULOS = [["checklist", "Checklist diário (porta)"], ["zerar", "Zerar WhatsApp"], ["ligacao", "Ligações"], ["story", "Story / status"], ["comparec", "Comparecimento"], ["atend", "Atendimento na loja"], ["google", "Avaliação no Google"], ["pos", "Pós-venda"]];
+// 3º campo = grupo (título na tela). 4º = o sistema marca sozinho. Chaves antigas mantidas para não perder o histórico.
+const ESTIMULOS = [
+  ["checklist", "Checklist diário (porta)", "Manhã"], ["status", "Status", "Manhã"], ["story", "Story", "Manhã"], ["pos", "Pós-venda", "Manhã", 1],
+  ["google", "Avaliação no Google", "Manhã"], ["statusmanu", "Status de manutenção", "Manhã"], ["zerar", "Zerar WhatsApp", "Manhã", 1],
+  ["recupera", "Recuperar WhatsApp", "Pós-almoço", 1], ["storymanu", "Story de manutenção", "Pós-almoço"], ["status2", "Status (tarde)", "Pós-almoço"],
+  ["ligacao", "Ligação", "Pós-almoço"], ["statusacess", "Status de acessórios", "Pós-almoço"], ["garantia", "Garantia estendida", "Pós-almoço", 1],
+  ["comparec", "Comparecimento", "Na loja"], ["atend", "Atendimento na loja", "Na loja"]];
 // ORÇAMENTO e FECHAMENTO: notas da MyA (0–100) das conversas do mês
 const ORC = [["apresentacao", "Apresentação"], ["valor", "Valor"], ["objecoes", "Negociação / condições"], ["sondagem", "Sondagem"]], FECH = [["fechamento", "Fechamento"], ["followup", "Follow-up"]];
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -98,7 +104,27 @@ async function autoDe(q, dia) {
       from public.vendas v join public.clientes c on c.loja_id = v.loja_id and c.id_mf = v.cliente_id_mf
       where v.loja_id = $2 and v.status = 'concluido' and (v.data at time zone 'America/Sao_Paulo')::date between $1::date - 7 and $1::date - 1 and length(regexp_replace(coalesce(c.telefone,''),'[^0-9]','','g')) >= 10 and regexp_replace(c.telefone,'[^0-9]','','g') !~ '^1?2?0+$'`, [dia, LOJA]);
     const vist = new Set(); R.forEach(r => { const k = primeiro(semAc(r.vendedor)) + "|" + r.cliente_nome; if (vist.has(k)) return; vist.add(k); const x = de0(r.vendedor).pos; x.tot++; if (r.feito) x.feitos++; else x.falta.push(String(r.cliente_nome || "").split(" ").slice(0, 2).join(" ")); }); } catch (_) {}
+  // RECUPERAÇÃO DE WHATSAPP: conversas paradas há mais de 24 h que o vendedor chamou de novo no dia
+  try { (await q(`with c as (select distinct chat from public.wa_mensagens where de_mim and chat not like '%@g.us' and chat not like 'status%'
+        and criado_em >= $1::date::timestamp at time zone 'America/Sao_Paulo' and criado_em < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo'),
+      m as (select w.chat, w.de_mim, w.criado_em, lag(w.criado_em) over (partition by w.chat order by w.criado_em) ant from public.wa_mensagens w join c using (chat)
+        where w.criado_em >= ($1::date - 60)::timestamp at time zone 'America/Sao_Paulo' and w.criado_em < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo')
+      select a.atendente, count(distinct m.chat)::int n from m join public.conv_analise a on a.conv_id = 'w:' || m.chat
+      where m.de_mim and m.criado_em >= $1::date::timestamp at time zone 'America/Sao_Paulo' and m.ant < m.criado_em - interval '24 hours' group by 1`, [dia])).forEach(r => { de0(r.atendente).recupera = (de0(r.atendente).recupera || 0) + r.n; }); } catch (_) {}
+  // GARANTIA ESTENDIDA vendida no dia
+  try { (await q(`select v.vendedor, count(distinct v.id_mf)::int n from public.vendas v join public.venda_itens i on i.loja_id = v.loja_id and i.venda_id_mf = v.id_mf
+      where v.loja_id = $2 and v.status = 'concluido' and (v.data at time zone 'America/Sao_Paulo')::date = $1::date and i.produto ilike '%garantia%' group by 1`, [dia, LOJA])).forEach(r => { de0(r.vendedor).garantia = (de0(r.vendedor).garantia || 0) + r.n; }); } catch (_) {}
   return o;
+}
+// o que o sistema marca sozinho no Estímulo (Paulo 14/12). A marcação à mão sempre vale mais.
+function estAuto(a, diaFechado) {
+  const e = {}; if (!a) return e;
+  if (a.zap && a.zap.conv) e.zerar = a.zap.pend === 0 ? "sim" : diaFechado ? "nao" : undefined;
+  if (a.pos && a.pos.tot) e.pos = a.pos.feitos === a.pos.tot ? "sim" : diaFechado ? "nao" : undefined;
+  if (a.recupera > 0) e.recupera = "sim"; else if (diaFechado) e.recupera = "nao";
+  if (a.garantia > 0) e.garantia = "sim";
+  for (const k in e) if (!e[k]) delete e[k];
+  return e;
 }
 
 async function painel(db, o = {}) {
@@ -109,12 +135,17 @@ async function painel(db, o = {}) {
     const cfgMes = CM[0] ? CM[0].v : K.cfg || {}, cfg = { ...CFG_PADRAO, ...cfgMes, metaDoMes: CM[0] ? CM[0].k.slice(4) : null };
     // estímulos do mês: quantos dias cada item foi marcado como feito
     const AU = await autoDe(q, dia);
+    const N0 = await numeros(q, dia, cfg), fechado = dia < hoje(), ESTD = K["est:" + dia] || {}, autoEst = {};
+    let mudou = false;
+    for (const l of N0.linhas) { const ea = estAuto(AU[primeiro(semAc(l.vendedor))], fechado), man = ESTD[l.vendedor] || {}; autoEst[l.vendedor] = {};
+      for (const [ek, ev] of Object.entries(ea)) if (!man[ek]) { autoEst[l.vendedor][ek] = ev; if (fechado) { ESTD[l.vendedor] = { ...(ESTD[l.vendedor] || {}), [ek]: ev, _auto: [...new Set([...((ESTD[l.vendedor] || {})._auto || []), ek])] }; mudou = true; } } }
+    if (mudou) { await kvGrava(q, "est:" + dia, ESTD).catch(() => {}); K["est:" + dia] = ESTD; }
     const EM = await q("select k, v from public.npa_kv where k like $1", ["est:" + dia.slice(0, 7) + "-%"]), estMes = {};
     EM.filter(r => r.k.slice(4) <= dia).forEach(r => { for (const [vend, it] of Object.entries(r.v || {})) { const e = estMes[vend] || (estMes[vend] = { dias: 0, feitos: 0, marcados: 0 }); e.dias++; for (const val of ESTIMULOS.map(([ek]) => (it || {})[ek])) { if (val === "sim") e.feitos++; if (val) e.marcados++; } } });
-    const [N, P] = await Promise.all([numeros(q, dia, cfg), processo(dia)]);
+    const N = N0, P = await processo(dia);
     const pDe = nome => Array.isArray(P) ? P.find(p => primeiro(p.nome) === primeiro(nome)) || null : null;
     return { dia, cfg, estimulos: ESTIMULOS, orc: ORC, fech: FECH, mes: N.mes, d: N.d, diasMes: N.diasMes, pr: N.pr,
-      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: (K["est:" + dia] || {})[l.vendedor] || {}, estMes: estMes[l.vendedor] || null, auto: AU[primeiro(semAc(l.vendedor))] || { wa: 0, zap: { pend: 0, conv: 0 }, pos: { tot: 0, feitos: 0, falta: [] } } })),
+      vendedores: N.linhas.map(l => ({ ...l, p: pDe(l.vendedor), est: { ...(autoEst[l.vendedor] || {}), ...((K["est:" + dia] || {})[l.vendedor] || {}) }, estAutoK: [...Object.keys(autoEst[l.vendedor] || {}), ...(((K["est:" + dia] || {})[l.vendedor] || {})._auto || [])], estMes: estMes[l.vendedor] || null, auto: AU[primeiro(semAc(l.vendedor))] || { wa: 0, zap: { pend: 0, conv: 0 }, pos: { tot: 0, feitos: 0, falta: [] } } })),
       mya: Array.isArray(P) ? null : P, acoes: K.acoes || [], check: (K.check || []).slice(-200) };
   });
 }
@@ -127,7 +158,7 @@ async function salva(b) {
     const a = String(b.acao || "");
     if (a === "cfg") { const c = {}; for (const k of ["fat", "margem", "iphone", "iphones", "semi", "assist", "acess", "dias"]) if (+b.cfg[k] > 0) c[k] = +b.cfg[k]; const FG = b.cfg.folgas && typeof b.cfg.folgas === "object" ? b.cfg.folgas : {}; c.folgas = {}; for (const [n, v] of Object.entries(FG).slice(0, 20)) { const sem = +v.sem, dom = +v.dom; c.folgas[primeiro(semAc(n))] = { sem: sem >= 0 && sem <= 6 ? sem : -1, dom: dom >= 1 && dom <= 5 ? dom : 0 }; } c.so = Array.isArray(b.cfg.so) && b.cfg.so.length ? b.cfg.so.map(x => semAc(x)).filter(Boolean).slice(0, 20) : CFG_PADRAO.so; const mesC = /^\d{4}-\d{2}$/.test(String(b.mes || "")) ? b.mes : hoje().slice(0, 7); await kvGrava(q, "cfg:" + mesC, c); return { ok: true, cfg: { ...CFG_PADRAO, ...c } }; }
     if (a === "est") { const dia = diaOk(b.dia), k = "est:" + dia, cur = (await kvLer(q, [k]))[k] || {}, v = semAc(b.vend), it = String(b.item || "");
-      if (!v || !ESTIMULOS.some(e => e[0] === it)) throw new Error("Item inválido"); cur[v] = cur[v] || {}; if (["sim", "nao"].includes(b.valor)) cur[v][it] = b.valor; else delete cur[v][it]; await kvGrava(q, k, cur); return { ok: true }; }
+      if (!v || !ESTIMULOS.some(e => e[0] === it)) throw new Error("Item inválido"); cur[v] = cur[v] || {}; if (["sim", "nao"].includes(b.valor)) cur[v][it] = b.valor; else delete cur[v][it]; if (cur[v]._auto) cur[v]._auto = cur[v]._auto.filter(x => x !== it); /* marcou à mão: deixa de ser automático */ await kvGrava(q, k, cur); return { ok: true }; }
     if (/^acao_/.test(a)) { const L = (await kvLer(q, ["acoes"])).acoes || [];
       if (a === "acao_nova") { const x = { id: id(), vend: semAc(b.vend) || "TODOS", texto: txt(b.texto, 500), prazo: diaOk(b.prazo || hoje()), feito: false, origem: b.origem === "ia" ? "ia" : "paulo", em: new Date().toISOString() }; if (!x.texto) throw new Error("Escreva a ação"); L.push(x); }
       else { const i = L.findIndex(x => x.id === b.id); if (i < 0) throw new Error("Ação não encontrada");
