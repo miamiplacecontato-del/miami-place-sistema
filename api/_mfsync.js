@@ -196,13 +196,19 @@ async function vendaLocalUma(venda, id, info) {
     await k.query(`insert into public.vendas (${vc.join(",")}) values ${vals} on conflict (loja_id,id_mf) do update set ${vc.slice(2).map(x => x + "=excluded." + x).join(",")}`, P);
     const its = venda.itens || [];
     const pids = its.map(i => +i.produtoId).filter(Boolean);
-    const nm = {}; if (pids.length) (await k.query("select id_mf, coalesce(nullif(descricao,''), modelo) nome from public.produtos where loja_id=$1 and id_mf = any($2::bigint[])", [loja, pids])).rows.forEach(r => nm[r.id_mf] = r.nome);
+    const nm = {}, cu = {}; if (pids.length) (await k.query("select id_mf, coalesce(nullif(descricao,''), modelo) nome, custo::float8 custo from public.produtos where loja_id=$1 and id_mf = any($2::bigint[])", [loja, pids])).rows.forEach(r => { nm[r.id_mf] = r.nome; cu[r.id_mf] = r.custo; });
     await k.query("delete from public.venda_itens where loja_id=$1 and venda_id_mf=$2", [loja, +id]);
-    const ic = ["loja_id", "venda_id_mf", "produto_id_mf", "produto", "quantidade", "valor_unitario", "valor_cliente", "desconto", "valor_total"];
+    // 14/12 (Paulo): custo e pagamento JÁ na gravação imediata (antes ficava "Custo R$ 0" e "sem forma de pagamento" até o sync completo)
+    const ic = ["loja_id", "venda_id_mf", "produto_id_mf", "produto", "quantidade", "valor_unitario", "valor_cliente", "desconto", "valor_total", "custo"];
     for (const i of its) {
-      const ir = [loja, +id, num(i.produtoId), txt(nm[+i.produtoId] || i.produtoNome), num(i.quantidade) || 1, num(i.valorUnitario), num(i.valorCliente), num(i.desconto), num(i.valorTotal)];
+      const ir = [loja, +id, num(i.produtoId), txt(nm[+i.produtoId] || i.produtoNome), num(i.quantidade) || 1, num(i.valorUnitario), num(i.valorCliente), num(i.desconto), num(i.valorTotal), cu[+i.produtoId] != null ? Math.round(cu[+i.produtoId] * (num(i.quantidade) || 1) * 100) / 100 : null];
       const Q = []; const vv = "(" + ir.map(v => { Q.push(v); return "$" + Q.length; }).join(",") + ")";
       await k.query(`insert into public.venda_itens (${ic.join(",")}) values ${vv}`, Q);
+    }
+    const pg = venda.pagamentos || [];
+    if (pg.length) {
+      await k.query("delete from public.venda_pagamentos where venda_id_mf=$1", [+id]);
+      let o = 0; for (const p of pg) await k.query("insert into public.venda_pagamentos (venda_id_mf, ordem, forma_id, forma, valor, parcela, detalhes) values ($1,$2,$3,$4,$5,$6,$7)", [+id, ++o, num(p.formaPagamentoId), txt((info.formaNome && info.formaNome(p.formaPagamentoId)) || null), num(p.valor), txt(p.parcela), txt(p.detalhes)]);
     }
     return { ok: true };
   });

@@ -936,7 +936,7 @@ async function vendaCriar(res, b) {
     try {
       const vendedorNome = (VENDA_OPCOES.vendedores.find(x => x[0] === +b.vendedorId) || [])[1] || null;
       const tipoVendaNome = tipoEhReal(b.tipoVendaId) ? ((VENDA_OPCOES.tipos.find(x => x[0] === +b.tipoVendaId) || [])[1] || null) : tipoNomeLocal(b.tipoVendaId);
-      await require("./_mfsync").vendaLocalUma(venda, +id, { clienteNome: b.clienteNome, vendedorNome, tipoVendaNome });
+      await require("./_mfsync").vendaLocalUma(venda, +id, { clienteNome: b.clienteNome, vendedorNome, tipoVendaNome, formaNome: fid => ((FORMAS || []).find(x => +x.id === +fid) || {}).nome || ((VENDA_OPCOES.formas || []).find(x => x[0] === +fid) || [])[1] || null });
     } catch (e) {}
       })()
     ]);

@@ -390,7 +390,7 @@ function dianaShell(active,main,extra){
    <div style="display:flex;align-items:center;gap:10px;padding:14px 4px 0;margin-top:12px;border-top:1px solid #1E1E22;${mini?"justify-content:center;flex-direction:column":""}">
     <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#2A2A2F,#18181B);border:1px solid #33333A;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700;font-size:12px;color:#E4E4E7">${esc(euIni)}</div>
     <div class="dperf-txt" style="flex:1;min-width:0"><div style="font-weight:650;font-size:13px">${esc(euNome)}</div><div style="font-size:11.5px;color:#6B6B73">${euFuncao}</div></div>
-    <div role="button" tabindex="0" data-dianaexit title="Sair da DIANA" aria-label="Sair da DIANA" style="color:#929299;cursor:pointer;font-size:17px;padding:4px">${dIc("log-out")}</div></div>
+    <div role="button" tabindex="0" data-dsairconta title="Sair da conta (entrar com outro login)" aria-label="Sair da conta" style="color:#929299;cursor:pointer;font-size:17px;padding:4px">${dIc("log-out")}</div></div>
    <div role="button" tabindex="0" class="dminibtn" data-dmini title="${mini?"Abrir o menu":"Recolher o menu"}" aria-label="${mini?"Abrir o menu":"Recolher o menu"}" style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;border-radius:10px;color:#6B6B73;cursor:pointer;font-size:12px">${dIc(mini?"panel-left-open":"panel-left-close","font-size:16px")}${mini?"":"<span>Recolher</span>"}</div>
   </aside>
   <div style="flex:1;display:flex;flex-direction:column;min-width:0">
