@@ -6466,6 +6466,22 @@ S.av=S.av||{d:null,carr:false,erro:"",nome:"",em:0};
 function avCarrega(forca){const A=S.av;if(A.carr)return;if(!forca&&A.d&&Date.now()-A.em<300000)return;A.carr=true;A.erro="";
  fetch("/api/ads?op=avaliacao_at"+(A.nome?"&nome="+encodeURIComponent(A.nome):""),{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);A.d=j;A.em=Date.now()})
   .catch(e=>{A.erro=e.message}).finally(()=>{A.carr=false;if(S.dianaSub==="avaliacao")render()})}
+// 📘 MANUAL DO ATENDENTE ELITE (14/12) — mesmo texto da nota do segundo cérebro, resumido para ler no celular
+const AV_MANUAL={
+ mandamentos:["Responder em até 5 minutos.","Uma pergunta por vez: valor, quando, troca, pagamento.","Valor antes do preço, sempre (garantia 9 meses, nota, loja no shopping).","Preço só da tabela/estoque, no formato da calculadora.","Todo orçamento termina com pergunta.","Objeção: acolher, isolar, valor, em áudio.","Nunca \"fica pra próxima\" na primeira objeção.","Peça trocada é avisada antes; original se prova em vídeo.","Fechar pelo WhatsApp com sinal no Pix.","Cliente que pediu para voltar recebe mensagem no dia combinado."],
+ momentos:[["1 · Chegada","Responda em até 5 min com o nome dele e a 1ª pergunta (📋 Template \"Boas-vindas\"). Não se apresente de novo para quem já conversou: leia o resumo do Copiloto."],
+  ["2 · Sondagem","As 4 perguntas, uma por vez: \"Qual faixa de valor você está pensando em investir no seu iPhone hoje?\" → \"agora ou mês que vem?\" → \"vai dar algum aparelho na troca?\" → \"à vista ou parcelado?\""],
+  ["3 · Gerar valor","Antes do preço: 9 meses de garantia com nota, loja física no Serramar Shopping, bateria conferida, troca abatendo. Um vídeo de 15 s vale mais que 3 parágrafos."],
+  ["4 · Orçamento","Formato da calculadora (📱 modelo · 💳 12x · ⚡ Pix · ✅ garantia) e SEMPRE uma pergunta no fim: \"Ficou dentro do que você pensou?\""],
+  ["5 · Objeção","Em áudio de 20 a 40 s: Acolher (\"entendo total!\") → Isolar (\"o que pesa mais?\") → Valor (responder exatamente o que pesa)."],
+  ["6 · Fechamento","\"Quer que eu já reserve pra você?\" Sinal no Pix, hora de retirada ou entrega combinada. Loja só em último caso."],
+  ["7 · Follow-up","Orçamento sem resposta: áudio às 17h, depois D+1 e D+3 com novidade. Cliente que falou uma data: chame no dia anterior. Comprou: D+1, D+7 (Google), D+30."]],
+ ciclo:["Manhã: veja aqui o 1º erro da lista e a objeção que mais te derruba.","Escolha 1 coisa para melhorar hoje.","Fim do dia: leia 1 conversa que morreu. Fiz as 4 perguntas? Gerei valor? Contornei a objeção? Mandei áudio?","Segunda: compare \"antes × últimos 7 dias\". Subiu ▲, próximo ponto. Caiu ▼, repita a semana."]};
+function avManualHTML(box,tit){const M=AV_MANUAL,ab=!!S.av.manual;
+ return`<div style="${box}">${tit("📘","Manual do atendente elite","O jeito Miami Place de atender. Leia os 10 mandamentos todo dia.")}
+  ${M.mandamentos.map((m,i)=>`<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #1E1E22"><b style="color:#E5B94F;min-width:22px">${i+1}.</b><span>${esc(m)}</span></div>`).join("")}
+  <button type="button" class="ghost sm" data-avmanual style="margin-top:10px">${ab?"▴ Fechar o manual":"▾ Ver os 7 momentos da conversa e o ciclo de melhoria"}</button>
+  ${ab?`<div style="margin-top:10px">${M.momentos.map(([t,d])=>`<div style="background:#101014;border:1px solid #26262C;border-radius:10px;padding:8px 10px;margin-bottom:6px"><b style="color:#F5C26B">${t}</b><div style="font-size:.82rem;color:#D4D4D8;margin-top:3px">${esc(d)}</div></div>`).join("")}<div style="font-weight:700;margin:10px 0 4px">🔁 Como melhorar toda semana</div>${M.ciclo.map(c=>`<div style="font-size:.82rem;padding:3px 0">• ${esc(c)}</div>`).join("")}</div>`:""}</div>`}
 function avNotaCor(n){return n==null?"#71717A":n>=8?"#22C55E":n>=6.5?"#EAB308":n>=5?"#F59E0B":"#EF4444"}
 function dianaAvaliacao(){const A=S.av;avCarrega(false);
  const box="background:#141418;border:1px solid #26262C;border-radius:14px;padding:14px 16px;margin-bottom:14px",tit=(i,t,s)=>`<div style="font-weight:800;font-size:1rem;margin-bottom:${s?2:10}px">${i} ${t}</div>${s?`<div style="color:#929299;font-size:.76rem;margin-bottom:10px">${s}</div>`:""}`;
@@ -6490,9 +6506,10 @@ function dianaAvaliacao(){const A=S.av;avCarrega(false);
  // 3. mapa das objeções
  const obj=`<div style="${box}">${tit("🛑","Mapa das objeções","As objeções que mais aparecem nas suas conversas, quantas viraram venda e como contornar")}
   ${(D.objecoes||[]).length?D.objecoes.map(o=>{const tx=o.n?Math.round(o.venda/o.n*100):0;return`<div style="background:#101014;border:1px solid #26262C;border-radius:12px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(o.nome)}</b><span style="font-size:.78rem;color:#A1A1AA">${o.n}× · <span style="color:#22C55E">${o.venda} venda${o.venda===1?"":"s"}</span> · <span style="color:#EF4444">${o.perdeu} perdida${o.perdeu===1?"":"s"}</span> · nota <b style="color:${avNotaCor(o.nota)}">${fmt(o.nota)}</b></span></div><div style="height:5px;border-radius:9px;background:#26262C;margin:7px 0;overflow:hidden"><div style="width:${tx}%;height:100%;background:${tx>=30?"#22C55E":tx>=10?"#EAB308":"#EF4444"}"></div></div><div style="font-size:.8rem;color:#D4D4D8"><b style="color:#F5C26B">Como contornar:</b> ${esc(o.contorno)}</div></div>`}).join(""):'<div style="color:#929299">Sem objeções nas conversas avaliadas.</div>'}</div>`;
- return dianaShell("avaliacao",topo+kpis+regra+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 14px"><div>${pontos}${mya}</div><div>${obj}</div></div>`);
+ return dianaShell("avaliacao",topo+kpis+regra+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 14px"><div>${pontos}${mya}</div><div>${obj}${avManualHTML(box,tit)}</div></div>`);
 }
-document.addEventListener("click",e=>{const a=e.target.closest("[data-avnome],[data-avatu]");if(!a)return;
+document.addEventListener("click",e=>{const a=e.target.closest("[data-avnome],[data-avatu],[data-avmanual]");if(!a)return;
+ if(a.hasAttribute("data-avmanual")){S.av.manual=!S.av.manual;render();return}
  if(a.hasAttribute("data-avnome")){S.av.nome=a.dataset.avnome;S.av.d=null;avCarrega(true);render();return}
  avCarrega(true);render()});
 
