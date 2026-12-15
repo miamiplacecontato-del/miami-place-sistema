@@ -33,12 +33,12 @@ async function vendasMiamiPhone() {
     await k.query("begin transaction read only");
     // 15/12: + faturamento bruto e MARGEM de cada um, com a MESMA conta do Miami Phone (vendasComLucro: custo e taxa do cartão descontados;
     // margem = lucro ÷ (custo + lucro), igual ao "%" do resumo do Miami Phone)
-    const fmt = d => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d), ate = fmt(new Date()), de = fmt(new Date(Date.now() - 6 * 864e5));
+    const fmt = d => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d), ate = fmt(new Date()), de = ate.slice(0, 8) + "01"; // 15/12 (Paulo): "tudo do dia 1 até hoje", igual ao "Vendido no mês" do app
     const V = await require("./_miami").vendasComLucro((sql, p) => k.query(sql, p).then(x => x.rows), de, ate);
     await k.query("commit");
     const G = {};
     for (const v of V) { const n = String(v.vendedor || "").trim() || "Sem vendedor", g = G[n] || (G[n] = { nome: n, vendas: 0, total: 0, custo: 0, lucro: 0, de, ate }); g.vendas++; g.total += +v.total || 0; g.custo += +v.custo || 0; g.lucro += +v.lucro || 0; }
-    return Object.values(G).map(g => ({ ...g, margem: g.custo + g.lucro > 0 ? Math.round(g.lucro / (g.custo + g.lucro) * 1000) / 10 : null }));
+    return Object.values(G).map(g => ({ ...g, limpo: g.custo + g.lucro, margem: g.custo + g.lucro > 0 ? Math.round(g.lucro / (g.custo + g.lucro) * 1000) / 10 : null }));
   } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
 }
 async function minhaOperacao(db, nome) {
@@ -54,8 +54,8 @@ async function minhaOperacao(db, nome) {
     placar: placar && placar.atual ? {
       de: placar.de, ate: placar.ate,
       fonte: vmp ? "miamiphone" : "placar", vde: vmp && vmp[0] ? vmp[0].de : null, vate: vmp && vmp[0] ? vmp[0].ate : null, totalVendas: pv.reduce((a, x) => a + x.vendas, 0), totalValor: Math.round(pv.reduce((a, x) => a + x.total, 0)),
-      totalLucro: Math.round(pv.reduce((a, x) => a + (x.lucro || 0), 0)), totalMargem: (() => { const c = pv.reduce((a, x) => a + (x.custo || 0), 0), l = pv.reduce((a, x) => a + (x.lucro || 0), 0); return c + l > 0 ? Math.round(l / (c + l) * 1000) / 10 : null; })(),
-      vendas: pv.map(x => ({ nome: x.nome, vendas: x.vendas, total: Math.round(x.total), lucro: x.lucro != null ? Math.round(x.lucro) : null, margem: x.margem ?? null, ticket: x.vendas ? Math.round(x.total / x.vendas) : null, eu: mesmo(x.nome, nome) })).sort((a, b) => b.total - a.total || b.vendas - a.vendas),
+      totalLimpo: Math.round(pv.reduce((a, x) => a + (x.limpo || 0), 0)), totalLucro: Math.round(pv.reduce((a, x) => a + (x.lucro || 0), 0)), totalMargem: (() => { const c = pv.reduce((a, x) => a + (x.custo || 0), 0), l = pv.reduce((a, x) => a + (x.lucro || 0), 0); return c + l > 0 ? Math.round(l / (c + l) * 1000) / 10 : null; })(),
+      vendas: pv.map(x => ({ nome: x.nome, vendas: x.vendas, total: Math.round(x.total), lucro: x.lucro != null ? Math.round(x.lucro) : null, limpo: x.limpo != null ? Math.round(x.limpo) : null, margem: x.margem ?? null, ticket: x.vendas ? Math.round(x.total / x.vendas) : null, eu: mesmo(x.nome, nome) })).sort((a, b) => b.total - a.total || b.vendas - a.vendas),
       loja: { respostaMin: placar.atual.resposta.medianaMin, ate15: placar.atual.resposta.ate15, orcRespondidos: placar.atual.orcamentos.pct, followRespondidos: placar.atual.followups.pct, vendas: placar.atual.vendas.n, total: placar.atual.vendas.total }
     } : { erro: placar && placar.erro }
   };
