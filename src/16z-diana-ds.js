@@ -81,7 +81,7 @@ function dBuscaMostra(q){const box=document.getElementById("dBuscaRes");if(!box)
  const P=DBUSCA_PAG.filter(p=>has(p[1])).slice(0,6).map(p=>({g:"Páginas e relatórios",ic:p[2],t:p[1],ir:()=>{if(p[3]&&p[3].aba)S.ig.aba=p[3].aba;S.dianaAutoId=null;S.dianaSub=p[0];if(p[0]==="atendimento"&&typeof dianaAtendimento==="function"){mpVai(false)}else mpVai(false)}}));
  const A=(S.dianaAutos||[]).filter(a=>has(a.nome)).slice(0,6).map(a=>({g:"Automações",ic:"workflow",t:a.nome,s:a.ativo?"ligada":"desligada",ir:()=>{S.dianaSub="fluxos";S.dianaAutoId=a.id;S.dianaSel=null;mpVai(false)}}));
  const Cp=(typeof dCampLista==="function"?dCampLista():[]).filter(c=>has(c.nome||c.titulo)).slice(0,4).map(c=>({g:"Campanhas",ic:"send",t:c.nome||c.titulo||"Campanha",ir:()=>{S.dianaAutoId=null;S.dianaSub="campanhas";mpVai(false)}}));
- const Ct=(S.dBuscaBase||[]).filter(c=>has(c.nome)||(dig.length>=4&&String(c.telefone||c.tel||"").replace(/\D/g,"").includes(dig))).slice(0,6).map(c=>({g:"Contatos",ic:"user",t:c.nome||c.telefone||"Contato",s:c.comprador?"cliente":"lead",ir:()=>{S.dianaAutoId=null;S.dianaContab=c.comprador?"compradores":"leads";S.dianaSub="contatos";mpVai(false)}}));
+ const Ct=(S.dBuscaBase||[]).filter(c=>has(c.nome)||(dig.length>=4&&String(c.telefone||c.tel||"").replace(/\D/g,"").includes(dig))).slice(0,6).map(c=>({g:"Contatos",ic:"user",t:c.nome||c.telefone||"Contato",s:c.comprador?"cliente":"lead",ir:()=>dBuscaAbreContato(c)}));
  dBuscaItens=[...P,...A,...Cp,...Ct];dBuscaSel=0;let g="";
  box.innerHTML=dBuscaItens.length?dBuscaItens.map((x,i)=>{const cab=x.g!==g?`<div class="grp">${esc(x.g)}</div>`:"";g=x.g;return cab+`<div class="it${i===0?" sel":""}" role="option" data-dbit="${i}">${dIc(x.ic,"color:#929299;font-size:16px")}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t)}</span>${x.s?`<span class="dbadge">${esc(x.s)}</span>`:""}</div>`}).join(""):`<div style="padding:14px;color:#929299;font-size:13px">${S.dBuscaCarr?"Procurando nos contatos…":"Nada encontrado para “"+esc(q)+"”."}</div>`;
  box.hidden=false}
@@ -117,3 +117,12 @@ html.dds .dbadge{letter-spacing:.01em}
 }
 @keyframes dsBrilho{0%,68%{left:-70%}100%{left:135%}}
 `;document.head.appendChild(st2)}
+
+// 15/12/2026: clicar num contato da busca abre a CONVERSA dele (antes ia para a aba Contatos e parecia que nada acontecia)
+async function dBuscaAbreContato(c){const tel=String(c.telefone||c.tel||"").replace(/\D/g,""),vaiContatos=()=>{S.dianaAutoId=null;S.dianaContab=c.comprador?"compradores":"leads";S.dianaSub="contatos";mpVai(false)};
+ if(tel.length<8||typeof abreChat!=="function")return vaiContatos();
+ try{if(typeof toast==="function")toast("Abrindo conversa de "+(c.nome||tel)+"…");const r=await fetch("/api/dc?op=wconvs&take=5&q="+encodeURIComponent(tel.slice(-8)),{credentials:"same-origin"}).then(x=>x.json());
+  const L=(r&&r.data)||[],x=L.find(v=>String(v.tel||v.telefone||"").replace(/\D/g,"").slice(-8)===tel.slice(-8));
+  if(!x||!x.id)return vaiContatos();
+  S.crmSub="conversas";S.tab="crm";history.pushState({},"","#crm/conversas");if(typeof route==="function")route();abreChat({id:x.id,tel:x.tel||tel,nome:x.name||x.nome||c.nome||"",quem:x.vendedor||x.quem||"",foto:x.foto||""})}
+ catch(_){vaiContatos()}}
