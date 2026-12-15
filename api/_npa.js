@@ -111,6 +111,12 @@ async function autoDe(q, dia) {
         where w.criado_em >= ($1::date - 60)::timestamp at time zone 'America/Sao_Paulo' and w.criado_em < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo')
       select a.atendente, count(distinct m.chat)::int n from m join public.conv_analise a on a.conv_id = 'w:' || m.chat
       where m.de_mim and m.criado_em >= $1::date::timestamp at time zone 'America/Sao_Paulo' and m.ant < m.criado_em - interval '24 hours' group by 1`, [dia])).forEach(r => { de0(r.atendente).recupera = (de0(r.atendente).recupera || 0) + r.n; }); } catch (_) {}
+  // PADRÃO DAS 4 PERGUNTAS (14/12): média de perguntas feitas nas conversas do MÊS (análises da IA que já têm o placar)
+  try { (await q(`select atendente, count(*)::int n, avg((dados->'padrao'->>'feitas')::numeric)::float8 media,
+        avg(((dados->'padrao'->>'valor')::boolean)::int)::float8 valor, avg(((dados->'padrao'->>'data')::boolean)::int)::float8 data,
+        avg(((dados->'padrao'->>'troca')::boolean)::int)::float8 troca, avg(((dados->'padrao'->>'pagamento')::boolean)::int)::float8 pagamento
+      from public.conv_analise where dados ? 'padrao' and coalesce(dados->>'fase','') not in ('nao_era_venda','pos_venda') and coalesce((dados->>'pos_venda')::boolean,false) = false
+        and ultima_msg >= date_trunc('month', $1::date)::timestamp at time zone 'America/Sao_Paulo' and ultima_msg < ($1::date + 1)::timestamp at time zone 'America/Sao_Paulo' group by 1`, [dia])).forEach(r => { de0(r.atendente).padrao = r; }); } catch (_) {}
   // GARANTIA ESTENDIDA vendida no dia
   try { (await q(`select v.vendedor, count(distinct v.id_mf)::int n from public.vendas v join public.venda_itens i on i.loja_id = v.loja_id and i.venda_id_mf = v.id_mf
       where v.loja_id = $2 and v.status = 'concluido' and (v.data at time zone 'America/Sao_Paulo')::date = $1::date and i.produto ilike '%garantia%' group by 1`, [dia, LOJA])).forEach(r => { de0(r.vendedor).garantia = (de0(r.vendedor).garantia || 0) + r.n; }); } catch (_) {}
