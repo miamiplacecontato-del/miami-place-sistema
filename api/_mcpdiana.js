@@ -60,7 +60,7 @@ function confere(blocks) {
 // posição dos cartões na tela: da esquerda para a direita, seguindo as ligações
 function arruma(blocks, antigos) {
   const P = {}; (antigos || []).forEach(n => P[n.id] = n); const nivel = {}, fila = [], t = blocks.find(b => b.type === "trigger"); if (t) { nivel[t.id] = 0; fila.push(t.id); }
-  const B = Object.fromEntries(blocks.map(b => [b.id, b])), prox = b => { const o = b.options || {}; return [o.nextBlockId, o.errorNextBlockId, o.trueNextBlockId, o.falseNextBlockId, ...(o.conditions || []).map(c => c.nextBlockId), ...(o.messages || []).flatMap(m => ((m.options || {}).buttons || []).map(x => x.nextBlockId))].filter(Boolean); };
+  const B = Object.fromEntries(blocks.map(b => [b.id, b])), prox = b => { const o = b.options || {}; return [o.nextBlockId, o.noReplyNextBlockId, o.errorNextBlockId, o.trueNextBlockId, o.falseNextBlockId, ...(o.conditions || []).map(c => c.nextBlockId), ...(o.messages || []).flatMap(m => ((m.options || {}).buttons || []).map(x => x.nextBlockId))].filter(Boolean); };
   while (fila.length) { const id = fila.shift(); for (const n of prox(B[id] || {})) if (nivel[n] == null && B[n]) { nivel[n] = nivel[id] + 1; fila.push(n); } }
   const porNivel = {}; return blocks.map(b => { if (P[b.id]) return P[b.id]; const lv = nivel[b.id] ?? (Math.max(0, ...Object.values(nivel)) + 1), k = porNivel[lv] = (porNivel[lv] || 0) + 1; return { id: b.id, tipo: "acao", x: 80 + lv * 360, y: 80 + (k - 1) * 330, cfg: { titulo: "" } }; });
 }

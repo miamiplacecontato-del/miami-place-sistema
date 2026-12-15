@@ -225,7 +225,9 @@ async function anda(k, db, e, a, cfgW, ate) {
           if (!teste) await dorme(1500 + Math.floor(Math.random() * 2500)); // entre um envio e outro: intervalo aleatório (1,5 a 4 s), como gente — anti-banimento
         }
         if (falhou) { L("erro", falhou); if (o.errorNextBlockId) { id = o.errorNextBlockId; continue; } return await fecha("erro", { bloco: id }); }
-        if (botoes) { L("espera", "esperando a resposta do cliente"); return await fecha("resposta", { bloco: id, aguarda: { botoes: botoes.map(x => ({ t: x.text, to: x.nextBlockId || null })), senao: o.nextBlockId || null, desde: Date.now() } }); }
+        if (botoes) { L("espera", "esperando a resposta do cliente"); return await fecha("resposta", { bloco: id, aguarda: { botoes: botoes.map(x => ({ t: x.text, to: x.nextBlockId || null })), senao: o.nextBlockId || null, desde: Date.now(),
+          // 15/12/2026 (funil de Natal): "se não responder em X horas, segue para outro bloco" — mensagem com noReplyNextBlockId + noReplyHours
+          ...(o.noReplyNextBlockId ? { semResp: o.noReplyNextBlockId, prazo: Date.now() + Math.max(1, +o.noReplyHours || 24) * 36e5 } : {}) } }); }
         id = o.nextBlockId; continue;
       }
       if (b.type === "delay" || b.type === "wait") {
@@ -317,6 +319,8 @@ async function tick(maxMs) {
       await aniversarios(k, db).catch(() => {});
       await k.query("update public.diana_exec set status='fim', log=log||'[{\"tipo\":\"fim\",\"txt\":\"sem resposta em 7 dias\"}]'::jsonb where status='resposta' and atualizado_em < now() - interval '7 days'");
       await k.query("update public.diana_exec set status='pronto' where status='rodando' and atualizado_em < now() - interval '10 minutes'");
+      // não respondeu no prazo: segue o caminho "sem resposta" do funil
+      await k.query("update public.diana_exec set status='pronto', bloco=aguarda->>'semResp', acordar_em=now(), aguarda=null, log=log||'[{\"tipo\":\"resposta\",\"txt\":\"sem resposta no prazo: seguiu o funil\"}]'::jsonb where status='resposta' and coalesce(aguarda->>'semResp','') <> '' and (aguarda->>'prazo')::bigint <= $1", [Date.now()]);
       const autos = {};
       while (Date.now() < ate - 20000) {
         const e = (await k.query("update public.diana_exec set status='rodando', atualizado_em=now() where id = (select id from public.diana_exec where status='pronto' and acordar_em <= now() order by acordar_em limit 1 for update skip locked) returning *")).rows[0];
