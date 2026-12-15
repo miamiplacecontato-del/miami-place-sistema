@@ -56,6 +56,8 @@ async function tick(db, agora = Date.now()) {
   try {
     const r = await fetch(`${w.url}/api/sessions/${encodeURIComponent(w.sessao)}/restart`, { method: "POST", headers: H, signal: AbortSignal.timeout(30000) });
     status = (await r.json().catch(() => ({}))).status || String(r.status);
+    // 14/12: sessão PARADA não volta com restart → tenta start (não desconecta o celular)
+    if (!/WORKING|STARTING/.test(status)) { const r2 = await fetch(`${w.url}/api/sessions/${encodeURIComponent(w.sessao)}/start`, { method: "POST", headers: H, signal: AbortSignal.timeout(30000) }); status += " → start " + ((await r2.json().catch(() => ({}))).status || r2.status); }
   } catch (e) { status = "falhou: " + String(e.message || e).slice(0, 80); }
   const min = Number.isFinite(semAviso) ? Math.round(semAviso / 60000) : null;
   await db.hset("waha:status", "vigia", JSON.stringify({ em: agora, minSemAviso: min, atrasoS: atraso, status })).catch(() => {});

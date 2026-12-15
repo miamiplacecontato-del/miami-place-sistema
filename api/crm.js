@@ -562,6 +562,13 @@ module.exports = async (req, res) => {
           if (r.status === 404) return send(res, 200, { status: "STOPPED" });
           const j = await r.json().catch(() => ({})); return send(res, 200, { status: j.status || "?", me: j.me || null });
         }
+        if (acao === "start") { // 14/12: religa a sessão PARADA sem desconectar o celular (sem QR)
+          const st = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}/start`, { method: "POST", headers: H, signal: AbortSignal.timeout(30000) }).then(async r => ({ http: r.status, j: await r.json().catch(() => ({})) })).catch(e => ({ http: 0, j: { erro: e.message } }));
+          try { await require("./_wahahist").garanteWebhook(db, url, sessao, H); } catch (_) {}
+          await new Promise(r => setTimeout(r, 4000));
+          const sj = await fetch(`${url}/api/sessions/${encodeURIComponent(sessao)}`, { headers: H }).then(r => r.json()).catch(() => ({}));
+          return send(res, 200, { start: st.http, resp: st.j && (st.j.status || st.j.message || st.j.erro) || null, status: sj.status || null });
+        }
         if (acao === "qr") {
           await fetch(`${url}/api/sessions`, { method: "POST", headers: H, body: JSON.stringify({ name: sessao, start: true, config: require("./_wahahist").CONFIG_NOVA }) }).catch(() => {});
           await require("./_wahahist").garanteStore(url, sessao, H); // histórico ligado é o padrão (27/11)
