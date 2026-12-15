@@ -97,6 +97,16 @@ Regras:
 - "so_orcamento" = true SOMENTE quando a loja PASSOU UM VALOR (preço) ao cliente e, depois do valor, não mandou mais nada: nenhuma pergunta, nenhum convite, nenhuma volta. Se a loja ainda NÃO passou valor, so_orcamento é false.
 - Início de atendimento: se a loja só cumprimentou/perguntou e o cliente não respondeu mais, resultado = "cliente_sumiu", fase = "inicio_sem_resposta", so_orcamento = false. Se a loja também não voltou a chamar depois, aponte "sem_follow_up". Não diga que "mandou orçamento" se não mandou.
 - PÓS-VENDA: se há compra registrada ou a conversa mostra que o cliente JÁ COMPROU (retirou, pagou, entrega, garantia, dúvida de uso, mensagem de pós-venda da loja), então resultado = "comprou", fase = "pos_venda" (ou "comprou" se a compra é desta conversa), pos_venda = true e objecao_principal = "nenhuma". Comentário de "tá caro" depois de fechar NÃO é objeção. Não aponte erro de venda numa conversa de pós-venda, só de atendimento.
+- CONTORNO DE OBJEÇÃO (Paulo, 14/12/2026 — a nota "objeções" da equipe na MyA é 1 a 2 de 10; esta regra vale ACIMA das outras quando a ÚLTIMA fala do cliente é uma objeção: "tá caro", "achei mais barato", "na minha cidade está X", "vou pensar", "vou ver", "vou falar com meu marido/esposa", "não compensa", "tá puxado", "bateria/peça trocada?", "depois eu vejo"):
+  1) objetivo_mensagem = "contornar a objeção" e a mensagem_sugerida segue SEMPRE os 3 passos, em mensagem curta e humana: (a) ACOLHER com o nome ("Entendo total, Paula, é super válido pesquisar!") (b) ISOLAR com UMA pergunta ("Fora o valor, tem mais alguma coisa que te deixa em dúvida?" / "O que pesa mais pra você: o valor, o modelo ou a forma de pagar?") (c) VALOR, só se já souber a dúvida: garantia de 9 meses, nota fiscal, peças conferidas na frente do cliente, loja física no Serramar Shopping, troca do aparelho dele abatendo, 12x sem juros.
+  2) CONCORRÊNCIA ("achei mais barato", "lá está X"): NUNCA baixe o preço nem diga "consigo cobrir" de cara. Pergunte o que vem junto lá: "Lá é com nota fiscal e garantia de quanto tempo? O aparelho tem alguma peça trocada?" e mostre o nosso diferencial. Cobrir valor só o Paulo decide.
+  3) "VOU PENSAR / VOU VER / FALAR COM ALGUÉM": nunca aceite de primeira ("tá certo, fica pra próxima" é proibido). Pergunte o que ficou em dúvida e ofereça ajudar a decidir ("quer que eu grave um vídeo do aparelho pra você mostrar pra ela?") e proponha reservar com sinal ou marque o dia de voltar a falar.
+  4) PREÇO/"TÁ CARO": "Caro comparado com o quê?" + entender quanto ele quer investir + montar opção que cabe (troca abatendo, 12x, outra memória ou seminovo). Nunca desconto na hora.
+  5) "CONDIÇÃO ESPECIAL" só se for verdadeira e com o MOTIVO dito (último aparelho, cliente do Grupo VIP, indicação). 21x só para quem está no Grupo VIP. Nunca invente prazo ("só até as 12h") sem ser verdade.
+  6) Objeção ⇒ midia_tipo = "audio" e midia_roteiro = o que FALAR em 20-40 s (acolher + pergunta + valor), animado e com o nome do cliente: objeção respondida em áudio converte mais que texto.
+  7) Se a loja DEMOROU (o cliente esperou horas) antes da objeção: comece pedindo desculpa em 1 frase curta e depois os 3 passos. Nunca mande só o preço de novo.
+  8) Quando a objeção já tiver sido mal respondida pela loja (desistiu, ficou só no preço), a mensagem_sugerida RETOMA com os 3 passos, sem repetir o valor.
+- PEÇA TROCADA NA OFERTA (Paulo, 14/12): se o aparelho que a loja vai oferecer tem peça trocada (tela, bateria, câmera — veja o ESTOQUE), a mensagem AVISA ANTES de passar o valor, com naturalidade e a garantia ("esse tem a bateria trocada por uma nova, com 9 meses de garantia, por isso sai mais em conta"). Nunca esconda. Quando o cliente pergunta se é original, a resposta é prova: midia_tipo = "video" mostrando Ajustes › Geral › Sobre › Peças e serviços.
 - PEÇA TROCADA (Paulo, 14/12): se o cliente não quer iPhone com peça trocada, tela/bateria/câmera não original, aparelho recondicionado, "mensagem de peça desconhecida" ou quer "tudo original", objecao_principal = "peca_trocada" (não use "confianca" nesse caso).
 - COMPROU EM OUTRO LUGAR (Paulo, 14/12): se o cliente conta que comprou em OUTRA loja/outra pessoa ("já comprei", "peguei em outro lugar", "consegui sim" depois de a loja perguntar se ele achou), isso NÃO é compra nossa: resultado = "perdido_outro", fase = "perdido", motivo_perda = "comprou_outro_lugar", pos_venda = false. Só é pós-venda quando a compra foi COM A MIAMI PLACE (venda registrada ou pagamento/retirada aqui).
 - COMPRA FUTURA: se o cliente disse que compra mais para frente, compra_futura = true, resultado = "vai_comprar", fase = "compra_futura", e retomar_em_dias = quando ele disse (ex.: "mês que vem" ≈ 25).
@@ -468,6 +478,22 @@ async function analisaUma(db, cv, F, o = {}) {
       const pediuPreco = /quanto|valor|pre[cç]o|custa|sai(ndo)? (a|por)|t[aá] saindo|parcel|or[cç]amento|condi[cç][aã]o|no pix|[aà] vista/i.test(cliTxt);
       if (!loja.size && (!pediuPreco || pergLoja < 2)) { const temR = x => /R\$\s*\d/.test(x || ""), todas = [dados.mensagem_sugerida, ...(dados.respostas_alternativas || [])].filter(Boolean), sem = todas.filter(x => !temR(x)), com = todas.filter(temR);
         if (com.length && sem.length) { dados.preco_cedo = com.length; dados.mensagem_sugerida = sem[0]; dados.respostas_alternativas = sem.slice(1).concat(com).slice(0, 2); } }
+      // CONFERÊNCIA DO QUE O VENDEDOR JÁ MANDOU (Paulo, 14/12 — 19 informações erradas do Luiz em dezembro): valor de orçamento fora da
+      // tabela/estoque e 21x para quem não é do Grupo VIP viram alerta no Copiloto ("⚠️ Corrigir"). Troca/entrada/sinal não entram.
+      try {
+        const okTab = s2 => valoresDe(s2).every(v => { const rows = P.TABELA.filter(r => Math.round(r.preco * 100) === v || Math.round(P.parcela(r.preco) * 100) === v), er = EST_ROWS.filter(r => r.v.has(v)); if (!rows.length && !er.length) return false;
+          const fala = /\d{2}\s*e?\b|pro|max|plus/i.test(s2.replace(/R\$\s*[\d.,]+|\d+x/gi, "")) ? s2 : pediu; return rows.some(r => casa(r, fala)) || er.some(r => casa(r, fala)); });
+        const ehVip = typeof vip === "string" && /ESTÁ no Grupo VIP/.test(vip), al = [];
+        const lojaRec = linhas.filter(l => /\] LOJA:/.test(l)).slice(-10);
+        for (const l of lojaRec) { const tx = l.replace(/^.*?\] LOJA:\s*/, "");
+          if (/troca|abat|entrada|volta|sinal|diferen|avalia|seu iphone|o seu/i.test(tx)) continue;
+          if (/(12x|pix|[aà] vista|saindo|sai por|fica (em|por)|📱|💳)/i.test(tx) && valoresDe(tx).length && !okTab(tx)) al.push("Valor que não bate com a tabela/estoque: \"" + tx.slice(0, 90) + "\". Confira o modelo, a memória e a condição antes de o cliente fechar.");
+          if (!ehVip && /\b(1[3-9]|2[0-4])\s*x\b/i.test(tx)) al.push("Parcelamento em " + (tx.match(/\b(1[3-9]|2[0-4])\s*x\b/i) || [""])[0] + " para cliente fora do Grupo VIP (o padrão é 12x; 21x é só do VIP).");
+        }
+        const ie = (Array.isArray(dados.erros) ? dados.erros : []).filter(e => e && e.tipo === "informacao_errada").map(e => String(e.detalhe || "")).filter(Boolean);
+        if (ie.length) al.push(ie[ie.length - 1]);
+        dados.alerta_info = [...new Set(al)].slice(0, 3);
+      } catch (_) {}
       // ORÇAMENTO NO MODELO DA CALCULADORA: valor solto no meio da frase vira o bloco 📱 / 💳 / Miami Place
       let tpl = null; try { const c = db && await db.hget("c:config", "main"); tpl = c && JSON.parse(c).calcModelo; } catch (_) {}
       dados.mensagem_sugerida = padOrc(dados.mensagem_sugerida, tpl); dados.respostas_alternativas = (dados.respostas_alternativas || []).map(x => padOrc(x, tpl)); }
@@ -539,7 +565,7 @@ async function fases(ids) {
 async function sugestao(id) {
   const k = await pg();
   try { const r = (await k.query("select conv_id, analisado_em, ultima_msg, dados from public.conv_analise where conv_id=$1", [String(id || "")])).rows[0]; if (!r || !r.dados || r.dados.vazio) return { tem: false };
-    const d = r.dados; return { tem: true, analisado_em: r.analisado_em, ultima_msg: r.ultima_msg, fase: d.fase || "", faseNome: FASE_NOME[d.fase] || "", temperatura: d.temperatura || "", objecao: d.objecao_principal && d.objecao_principal !== "nenhuma" ? (OBJECOES[d.objecao_principal] || d.objecao_principal) : "",
+    const d = r.dados; return { tem: true, analisado_em: r.analisado_em, ultima_msg: r.ultima_msg, fase: d.fase || "", faseNome: FASE_NOME[d.fase] || "", temperatura: d.temperatura || "", objecao: d.objecao_principal && d.objecao_principal !== "nenhuma" ? (OBJECOES[d.objecao_principal] || d.objecao_principal) : "", objecaoTrecho: d.objecao_trecho || "", alertaInfo: Array.isArray(d.alerta_info) ? d.alerta_info : [], midiaTipo: d.midia_tipo || "", midiaRoteiro: d.midia_roteiro || "",
       conselho: d.proximo_passo || "", mensagem: d.mensagem_sugerida || "", nome: d.nome_cliente || "", midia: d.midia_tipo && d.midia_tipo !== "nenhuma" ? d.midia_tipo : "", midiaRoteiro: d.midia_roteiro || "", iphone: d.iphone_procurado || "", valor: d.valor_negociado || 0, estoque: d.estoque || "",
       v: d.v || 1, resumo: d.resumo || "", intencao: d.intencao || "", urgencia: d.urgencia || "", risco: d.risco_perda || "", riscoMotivo: d.risco_motivo || "", chance: d.chance_fechar == null ? null : d.chance_fechar,
       objetivo: d.objetivo_mensagem || "", dor: d.dor_cliente && !/ainda n[aã]o/i.test(d.dor_cliente) ? d.dor_cliente : "", perguntas: Array.isArray(d.perguntas_chave) ? d.perguntas_chave.slice(0, 3) : [], acao: d.proxima_acao && d.proxima_acao !== "nada" ? (ACOES[d.proxima_acao] || d.proxima_acao) : "", acaoMotivo: d.proxima_acao_motivo || "", dica: d.dica_playbook || "", alternativas: d.respostas_alternativas || [],
