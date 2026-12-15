@@ -3,7 +3,7 @@
 // objeções do dia e do mês, o que fazer agora e o placar. Embaixo continua a barra (Início, Conversas, CRM, Follow-up, Pós-compra).
 // Servidor: GET /api/ads?op=minha_op (api/_minhaop.js), só do vendedor logado.
 S.mo=S.mo||{d:null,carr:false,erro:"",per:"hoje",em:0};
-function moCarrega(forca){const M=S.mo;if(M.carr)return;if(!forca&&M.d&&Date.now()-M.em<300000)return;M.carr=true;M.erro="";
+function moCarrega(forca){const M=S.mo;if(M.carr)return;if(!forca&&M.d&&Date.now()-M.em<60000)return;M.carr=true;M.erro="";
   fetch("/api/ads?op=minha_op",{credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"Erro "+r.status);M.d=j;M.em=Date.now()})
    .catch(e=>{M.erro=e.message}).finally(()=>{M.carr=false;if(S.tab==="crm"&&S.crmSub==="inicio"&&!S.crmChat&&!S.crmLead)render()})}
 const moCor=n=>n==null?"#71717A":n>=90?"#22C55E":n>=80?"#84CC16":n>=70?"#EAB308":n>=60?"#F59E0B":n>=40?"#F97316":"#EF4444";
@@ -93,3 +93,6 @@ document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.targ
   if(t.hasAttribute("data-moabre")){S.crmSub="conversas";history.pushState({},"","#crm/conversas");S.semAnim=true;route();abreChat({id:t.dataset.moabre,tel:"",nome:t.dataset.monome||"",quem:"",foto:""})}});
 // a tela entra no CRM do vendedor como a aba "Início" (#crm/inicio)
 {const _v=VIEWS.crm;VIEWS.crm=()=>{if(mpEhCrm()&&S.crmSub==="inicio"&&!S.crmChat&&!S.crmLead){siteHashSync();return dianaShell("inicio",moHTML())}return _v()}}
+// 14/12 (Paulo: "tem que atualizar sempre todas as vendas toda hora"): com a tela Início aberta, o placar e a avaliação recarregam sozinhos a cada 1 min
+siVivo(()=>{if(S.tab==="crm"&&S.crmSub==="inicio"&&!S.crmChat&&!S.crmLead&&!document.hidden)moCarrega(true)},60000);
+siVivo(()=>{if(S.dianaSub==="avaliacao"&&!document.hidden)avCarrega(true)},120000);
