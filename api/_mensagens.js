@@ -119,7 +119,7 @@ async function salvar(b, et) {
   const contato = deMim ? "" : String((p._data && (p._data.pushName || p._data.notifyName)) || "").slice(0, 80);
   // duração do áudio/vídeo (o WhatsApp manda em segundos) para mostrar "Mensagem de voz (0:10)" como no celular
   const mm = (p._data && p._data.message) || {}, mm2 = (mm.ephemeralMessage && mm.ephemeralMessage.message) || {}, am = mm.audioMessage || mm.pttMessage || mm.videoMessage || mm2.audioMessage || mm2.videoMessage || {};
-  const segundos = Number.isFinite(+am.seconds) && +am.seconds > 0 ? Math.round(+am.seconds) : (Number.isFinite(+(p.media && p.media.duration)) && +p.media.duration > 0 ? Math.round(+p.media.duration) : null);
+  const segundos = Number.isFinite(+am.seconds) && +am.seconds > 0 ? Math.round(+am.seconds) : (p.media && +p.media.duration > 0 ? Math.round(+p.media.duration) : null); // 14/12: p.media vem null em texto — antes quebrava e nada era salvo
   const k = await conecta();
   try {
     await k.query(`insert into public.wa_mensagens (id, sessao, chat, telefone, contato, de_mim, tipo, texto, midia_url, midia_tipo, midia_nome, anuncio, ack, criado_em, segundos)
