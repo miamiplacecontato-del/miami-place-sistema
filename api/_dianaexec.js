@@ -402,7 +402,10 @@ function tagsDaVenda(itens, troca) {
   // item por item: "IPHONE 17 PRO MAX…" é aparelho; "CAPA MAGSAFE IPHONE 17 PRO" é acessório
   const T = ["comprou"], L = String(itens || "").split("|").map(x => x.trim()).filter(Boolean);
   for (const x of L) {
-    if (/^(apple\s+)?iphone\b/i.test(x)) T.push("comprou-iphone");
+    if (/^(apple\s+)?iphone\b/i.test(x)) { T.push("comprou-iphone");
+      // 15/12/2026: etiqueta do modelo no padrão da BLINDAGEM ("17 PRO MAX", "16 PRO", "15 COMUM"), para o pós-venda puxar o kit certo
+      const md = /iphone\s*(\d{2})\s*(pro\s*max|pro|plus|e)?\b/i.exec(x);
+      if (md) { const v = (md[2] || "").toLowerCase().replace(/\s+/g, " "); T.push(md[1] + " " + (v === "pro max" ? "PRO MAX" : v === "pro" ? "PRO" : v === "plus" ? "PLUS" : "COMUM")); } }
     else if (/^(apple\s+)?watch\b|^apple watch/i.test(x)) T.push("comprou-apple-watch");
     else if (/^(apple\s+)?(ipad|macbook|imac|airpods)\b/i.test(x)) T.push("comprou-outro-apple");
     else T.push("comprou-acessorio");

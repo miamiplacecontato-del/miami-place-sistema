@@ -7741,7 +7741,12 @@ function dCatMeta(k){return DCAT.find(c=>c[0]===k)||["geral","Geral","#A855F7","
 function dNovoId(){return "d"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36)}
 async function dPost(corpo){const r=await fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({op:"diana"},corpo))});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"Erro "+r.status);return j}
 async function dCarrega(){if(S.dianaCarregando)return;S.dianaCarregando=true;try{S.dianaAutos=(await dPost({acao:"listar"})).autos||[]}catch(e){S.dianaAutos=[];toast("Não carregou as automações: "+e.message)}S.dianaCarregando=false;mpVai(false)}
-function dSave(a){if(!a)return;try{dPost({acao:"salvar",auto:a}).catch(()=>{})}catch(_){}}
+// uma gravação por vez para cada automação (a próxima sai com a versão que a anterior devolveu)
+const D_SALVANDO={};
+function dSave(a){if(!a)return;if(D_SALVANDO[a.id]){D_SALVANDO[a.id]=2;return}D_SALVANDO[a.id]=1;const fim=()=>{const de=D_SALVANDO[a.id];delete D_SALVANDO[a.id];if(de===2){const n=(S.dianaAutos||[]).find(x=>x.id===a.id);if(n)dSave(n)}};try{fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"diana",acao:"salvar",auto:a})}).then(r=>r.json().then(j=>{
+  if(r.ok&&j.auto){a.atualizado=j.auto.atualizado;return}
+  if(r.status===409&&j.auto){const L=S.dianaAutos||[],i=L.findIndex(x=>x.id===j.auto.id);if(i>=0)L[i]=j.auto;toast("Essa automação foi mudada em outro lugar: abri a versão nova.");delete D_SALVANDO[a.id];mpVai(false)}
+})).catch(()=>{}).finally(fim)}catch(_){fim()}}
 function dAtual(){return (S.dianaAutos||[]).find(a=>a.id===S.dianaAutoId)}
 function dMidiaPrev(u){if(!u||!/^https?:\/\//.test(u))return"";const ext=(u.split(/[?#]/)[0].split(".").pop()||"").toLowerCase(),box="margin-top:8px;max-width:440px;border:1px solid #29292D;border-radius:10px;overflow:hidden;background:#0f0f15";
  if(/^(jpg|jpeg|png|gif|webp|bmp|svg)$/.test(ext))return `<div style="${box}"><img src="${esc(u)}" style="width:100%;max-height:220px;object-fit:contain;display:block"></div>`;

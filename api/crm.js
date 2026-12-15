@@ -445,7 +445,10 @@ module.exports = async (req, res) => {
         autos.forEach(a => { try { const l = JSON.parse((log || {})[a.id] || "null"); a.disparos = l ? l.n : 0; a.ultimoDisparo = l ? l.ultimo : null; } catch {} });
         return send(res, 200, { autos });
       }
-      if (acao === "salvar") { const a = b.auto || {}; if (!a.id) return send(res, 400, { error: { code: "sem_id", message: "Automação sem id." } }); a.criado = a.criado || Date.now(); a.atualizado = Date.now(); await db.hset("diana:autos", a.id, JSON.stringify(a)); return send(res, 200, { auto: a }); }
+      if (acao === "salvar") { const a = b.auto || {}; if (!a.id) return send(res, 400, { error: { code: "sem_id", message: "Automação sem id." } });
+        // 15/12/2026: tela aberta com cópia velha não apaga a versão nova (salva pelo Claude ou por outra tela) — devolve a nova para a tela trocar
+        try { const ja = JSON.parse((await db.hget("diana:autos", a.id)) || "null"); if (ja && +ja.atualizado > (+a.atualizado || 0) + 1000) return send(res, 409, { error: { code: "versao_nova", message: "Essa automação foi mudada em outro lugar: abri a versão nova." }, auto: ja }); } catch (_) {}
+        a.criado = a.criado || Date.now(); a.atualizado = Date.now(); await db.hset("diana:autos", a.id, JSON.stringify(a)); return send(res, 200, { auto: a }); }
       if (acao === "remover") { await db.hdel("diana:autos", String(b.id || "")); await db.hdel("diana:disparos", String(b.id || "")); return send(res, 200, { ok: true }); }
       if (acao === "log") { const raw = await db.hget("diana:disparos", String(b.id || "")); return send(res, 200, raw ? JSON.parse(raw) : { n: 0, ultimo: null, itens: [] }); }
       // motor novo (blocos do DataCrazy): fila de execuções no banco
