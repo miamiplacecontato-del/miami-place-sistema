@@ -25,18 +25,37 @@ function doVendedor(r, nome) {
   };
 }
 
+// 15/12 (Paulo: "puxe do Miami Phone esses dados, direto de lá"): vendas do placar = TODAS as vendas concluídas do Miami Phone,
+// hoje + 6 dias antes (calendário de Brasília), por vendedor — o mesmo número que aparece no Miami Phone. Só leitura.
+async function vendasMiamiPhone() {
+  const k = await require("./_mensagens").conecta();
+  try {
+    await k.query("begin transaction read only");
+    // 15/12: + faturamento bruto e MARGEM de cada um, com a MESMA conta do Miami Phone (vendasComLucro: custo e taxa do cartão descontados;
+    // margem = lucro ÷ (custo + lucro), igual ao "%" do resumo do Miami Phone)
+    const fmt = d => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d), ate = fmt(new Date()), de = fmt(new Date(Date.now() - 6 * 864e5));
+    const V = await require("./_miami").vendasComLucro((sql, p) => k.query(sql, p).then(x => x.rows), de, ate);
+    await k.query("commit");
+    const G = {};
+    for (const v of V) { const n = String(v.vendedor || "").trim() || "Sem vendedor", g = G[n] || (G[n] = { nome: n, vendas: 0, total: 0, custo: 0, lucro: 0, de, ate }); g.vendas++; g.total += +v.total || 0; g.custo += +v.custo || 0; g.lucro += +v.lucro || 0; }
+    return Object.values(G).map(g => ({ ...g, margem: g.custo + g.lucro > 0 ? Math.round(g.lucro / (g.custo + g.lucro) * 1000) / 10 : null }));
+  } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
+}
 async function minhaOperacao(db, nome) {
   const M = require("./_mya"), d = hoje();
   // um depois do outro: em paralelo o banco reclamava ("tuple concurrently updated") ao preparar as tabelas; 1 nova tentativa se falhar
   const le = async o => { try { return await M.ler(db, o); } catch (_) { await new Promise(r => setTimeout(r, 400)); try { return await M.ler(db, o); } catch (e) { return { erro: e.message }; } } };
   const dia = await le({ tipo: "dia", dia: d }), mes = await le({ tipo: "mes", dia: d });
   const placar = await require("./_placar").placar().catch(e => ({ erro: e.message }));
-  const pv = placar && placar.atual ? (placar.atual.vendas.porVendedor || []) : [];
+  let vmp = null; try { vmp = await vendasMiamiPhone(); } catch (_) {}
+  const pv = vmp || (placar && placar.atual ? (placar.atual.vendas.porVendedor || []) : []);
   return {
     nome, dia: hoje(), hoje: dia.erro ? { erro: dia.erro } : doVendedor(dia, nome), mes: mes.erro ? { erro: mes.erro } : doVendedor(mes, nome),
     placar: placar && placar.atual ? {
       de: placar.de, ate: placar.ate,
-      vendas: pv.map(x => ({ nome: x.nome, vendas: x.vendas, total: x.total, ticket: x.ticket, eu: mesmo(x.nome, nome) })).sort((a, b) => b.vendas - a.vendas || b.total - a.total),
+      fonte: vmp ? "miamiphone" : "placar", vde: vmp && vmp[0] ? vmp[0].de : null, vate: vmp && vmp[0] ? vmp[0].ate : null, totalVendas: pv.reduce((a, x) => a + x.vendas, 0), totalValor: Math.round(pv.reduce((a, x) => a + x.total, 0)),
+      totalLucro: Math.round(pv.reduce((a, x) => a + (x.lucro || 0), 0)), totalMargem: (() => { const c = pv.reduce((a, x) => a + (x.custo || 0), 0), l = pv.reduce((a, x) => a + (x.lucro || 0), 0); return c + l > 0 ? Math.round(l / (c + l) * 1000) / 10 : null; })(),
+      vendas: pv.map(x => ({ nome: x.nome, vendas: x.vendas, total: Math.round(x.total), lucro: x.lucro != null ? Math.round(x.lucro) : null, margem: x.margem ?? null, ticket: x.vendas ? Math.round(x.total / x.vendas) : null, eu: mesmo(x.nome, nome) })).sort((a, b) => b.total - a.total || b.vendas - a.vendas),
       loja: { respostaMin: placar.atual.resposta.medianaMin, ate15: placar.atual.resposta.ate15, orcRespondidos: placar.atual.orcamentos.pct, followRespondidos: placar.atual.followups.pct, vendas: placar.atual.vendas.n, total: placar.atual.vendas.total }
     } : { erro: placar && placar.erro }
   };
