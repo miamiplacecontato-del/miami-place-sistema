@@ -45,7 +45,7 @@ const FERRAMENTAS = [
 ];
 // ---------- acesso a tudo ----------
 const CONSULTAS = ["painel", "dash", "grafico", "rel", "vendaslista", "vendas", "venda", "clienteslista", "clientes", "clientestodos", "cliente", "estoque", "produtoficha", "vendidos", "imei", "os", "os1", "osedita", "osopcoes", "caixa", "caixaperiodo", "financeiro", "rastreio"];
-const ROTAS = ["crm", "tool", "ads", "conversas", "dc", "caixa", "nota", "push", "db"];
+const ROTAS = ["crm", "tool", "ads", "conversas", "dc", "caixa", "nota", "push", "db", "midia", "seed"];
 const BLOQUEADAS = /^(mcpChave|apiChave)/; // chaves de acesso só com a senha, na tela
 const GUIA = { consultas: CONSULTAS, rotas: {
   crm: "POST corpo {op}: mp (consultas), plano, hoje, tarefa, rodar, auto, auto_log, avaliacao, capi, capi_cfg, capi_rodar, ferramentas, mpEspelho, mpint, wh_add, wh_edit, wh_del, wh_test. GET query op=cron&sync=1 atualiza do Mercado Fone.",
@@ -62,7 +62,7 @@ async function chamaRota(a) {
   const req = Readable.from(txt ? [Buffer.from(txt)] : []); Object.assign(req, { method: metodo, url: "/api/" + rota + (q.toString() ? "?" + q : ""), headers: { cookie: cookieInterno(), host: "sistema.miamiplace.com.br", "content-type": "application/json" } });
   const pedacos = [], cap = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, getHeader(k) { return this.headers[k]; }, write(x) { pedacos.push(Buffer.from(x)); return true; }, end(x) { if (x) pedacos.push(Buffer.from(x)); } };
   await require("./" + rota)(req, cap);
-  const t = Buffer.concat(pedacos).toString("utf8"); let j; try { j = JSON.parse(t); } catch (_) { j = { texto: t.slice(0, 5000) }; }
+  const t = Buffer.concat(pedacos).toString("utf8"); let j; try { j = JSON.parse(t); } catch (_) { j = { texto: t.slice(0, 200000) }; }
   if (cap.statusCode >= 400) throw new Error((j.error && j.error.message) || "Erro " + cap.statusCode);
   return j;
 }
@@ -121,7 +121,7 @@ const PORNOME = Object.fromEntries(FERRAMENTAS.map(f => [f[0], f]));
 async function chama(despacha, b) {
   const cap = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(x) { this.corpo = x; } };
   await despacha(cap, b);
-  let j = {}; try { j = JSON.parse(cap.corpo || "{}"); } catch (_) { j = { texto: String(cap.corpo || "").slice(0, 2000) }; }
+  let j = {}; try { j = JSON.parse(cap.corpo || "{}"); } catch (_) { j = { texto: String(cap.corpo || "").slice(0, 200000) }; }
   if (cap.statusCode >= 400) throw new Error((j.error && j.error.message) || "Erro " + cap.statusCode);
   return j;
 }
@@ -134,16 +134,18 @@ async function responde(m, despacha) {
   if (m.method === "initialize") return ok({ protocolVersion: (m.params && m.params.protocolVersion) || VERSAO, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "miami-phone", title: "Miami Phone", version: "1.0.0" },
     instructions: "Sistema da Miami Place (loja de iPhone): vendas, estoque, clientes, ordens de serviço, caixa e rastreio de aparelhos de troca. Valores em reais. Antes de gravar (venda, cancelamento, estoque, cliente, OS), confirme com o usuário o que vai ser feito: as gravações valem de verdade no Mercado Fone e no Miami Phone. Use opcoes_venda para pegar os códigos de vendedor, tipo e forma de pagamento. DIANA (automação/CRM/WhatsApp): leia diana_guia_blocos antes de montar automação; diana_listar/diana_automacao para ler, diana_salvar_automacao para criar ou editar (nasce desligada), diana_rodar_numero para testar, diana_execucoes para acompanhar. banco_sql e dados_app leem qualquer dado (só leitura). guia_sistema mostra todas as rotas de chamar_sistema. Mandar WhatsApp, ligar automação ou gravar: confirme antes com o usuário." });
   if (m.method === "ping") return ok({});
-  if (m.method === "tools/list") return ok({ tools: FERRAMENTAS.map(([name, description, inputSchema]) => ({ name, description, inputSchema, annotations: { readOnlyHint: !/(^|_)(salvar|editar|cancelar|criar|ajustar|lancar|completar|cadastrar|remover|voltar|chamar|ferramenta|apagar|rodar|parar|etiqueta|enviar|ligar|executar|acesso)/.test(name), destructiveHint: /(^|_)(cancelar|ajustar|editar|remover|apagar|enviar|rodar)/.test(name) } })) });
+  if (m.method === "tools/list") return ok({ tools: FERRAMENTAS.map(([name, description, inputSchema]) => ({ name, description, inputSchema, annotations: { readOnlyHint: !/(^|_)(salvar|editar|cancelar|criar|ajustar|lancar|completar|cadastrar|remover|voltar|chamar|ferramenta|apagar|gravar|rodar|parar|etiqueta|enviar|ligar|executar|acesso)/.test(name), destructiveHint: /(^|_)(cancelar|ajustar|editar|remover|apagar|enviar|rodar)/.test(name) } })) });
   if (m.method === "tools/call") {
     const p = m.params || {}, f = PORNOME[p.name]; if (!f) return erro(-32602, "Ferramenta desconhecida: " + p.name);
     try { const a = p.arguments || {}, r = await f[3](a, despacha); if (r && Array.isArray(r.itens) && +a.limite > 0 && r.itens.length > +a.limite) r.itens = r.itens.slice(0, +a.limite);
       let t = JSON.stringify(r);
       // resposta grande: corta a lista (nunca o texto no meio), para continuar sendo JSON válido
-      if (t.length > 90000 && r && Array.isArray(r.itens)) { let n = r.itens.length; while (n > 1 && t.length > 90000) { n = Math.floor(n * .7); t = JSON.stringify({ ...r, itens: r.itens.slice(0, n), cortado: "Mostrando " + n + " de " + r.itens.length + ": use filtros ou limite" }); } }
-      if (t.length > 90000) t = JSON.stringify({ cortado: "Resposta grande demais: use filtros", inicio: t.slice(0, 80000) });
+      // 15/12/2026: Paulo liberou o retorno completo — o teto subiu de 90 mil para 600 mil caracteres (só corta acima disso)
+      const TETO = 600000, lk = r && (Array.isArray(r.itens) ? "itens" : Array.isArray(r.linhas) ? "linhas" : null);
+      if (t.length > TETO && lk) { const tot = r[lk].length; let n = tot; while (n > 1 && t.length > TETO) { n = Math.floor(n * .8); t = JSON.stringify({ ...r, [lk]: r[lk].slice(0, n), cortado: "Mostrando " + n + " de " + tot + ": peça o resto com offset/filtro" }); } }
+      if (t.length > TETO) t = JSON.stringify({ cortado: "Resposta grande demais", inicio: t.slice(0, TETO - 20000) });
       console.log("mcp", p.name); return ok({ content: [{ type: "text", text: t }] }); }
-    catch (e) { return ok({ content: [{ type: "text", text: "Não deu certo: " + String(e.message || e).slice(0, 600) }], isError: true }); }
+    catch (e) { return ok({ content: [{ type: "text", text: "Não deu certo: " + String(e.message || e).slice(0, 4000) }], isError: true }); }
   }
   return erro(-32601, "Método não suportado: " + m.method);
 }

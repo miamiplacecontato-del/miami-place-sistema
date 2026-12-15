@@ -70,10 +70,21 @@ async function sqlLeitura(sql, limite) {
   const q = String(sql || "").trim().replace(/;+\s*$/, "");
   if (!/^(select|with|explain)\b/i.test(q) || /;/.test(q)) throw new Error("Só uma consulta de leitura (SELECT/WITH), sem ponto e vírgula no meio.");
   const { Client } = require("pg"), url = process.env.SUPABASE_DB_URL; if (!url) throw new Error("Banco não configurado");
-  const k = new Client({ connectionString: url, ssl: { rejectUnauthorized: false }, statement_timeout: 20000 }); await k.connect();
-  try { await k.query("begin read only"); const r = await k.query(q); await k.query("rollback"); const lim = Math.min(500, +limite || 200);
+  const k = new Client({ connectionString: url, ssl: { rejectUnauthorized: false }, statement_timeout: 60000 }); await k.connect();
+  try { await k.query("begin read only"); const r = await k.query(q); await k.query("rollback"); const lim = Math.min(20000, +limite || 1000);
     return { linhas: r.rows.slice(0, lim), total: r.rows.length, cortado: r.rows.length > lim ? "mostrando " + lim : undefined, colunas: (r.fields || []).map(f => f.name) };
   } finally { await k.end().catch(() => {}); }
+}
+// gravação no banco (15/12/2026, liberado pelo Paulo): qualquer comando (INSERT/UPDATE/DELETE/DDL), numa transação; DROP/TRUNCATE só com forcar
+async function sqlGrava(sql, forcar) {
+  const q = String(sql || "").trim().replace(/;+\s*$/, ""); if (!q) throw new Error("SQL vazio");
+  if (/^\s*(set|reset)\b|\bset\s+session\b/i.test(q)) throw new Error("SET no pooler vaza para outras conexões: não pode.");
+  if (/\b(drop|truncate)\b/i.test(q) && !forcar) throw new Error("DROP/TRUNCATE apaga tabela inteira: mande forcar=true (depois de o Paulo confirmar).");
+  const { Client } = require("pg"), url = process.env.SUPABASE_DB_URL; if (!url) throw new Error("Banco não configurado");
+  const k = new Client({ connectionString: url, ssl: { rejectUnauthorized: false }, statement_timeout: 60000 }); await k.connect();
+  try { await k.query("begin"); const r = await k.query(q); await k.query("commit"); const R = Array.isArray(r) ? r[r.length - 1] : r;
+    return { ok: true, comando: R.command, afetadas: R.rowCount, linhas: (R.rows || []).slice(0, 5000) };
+  } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
 }
 const REDIS_PROIBIDO = /^(mcp:chave|api:chaves|sess|auth|senha|p:subs|waha:cfg|acessos?:)/i;
 
@@ -106,12 +117,19 @@ const FERRAMENTAS = [
     if (/@g\.us$/.test(para)) { const r = await fetch(`${w.url}/api/sendText`, { method: "POST", headers: { "X-Api-Key": w.key, "Content-Type": "application/json" }, body: JSON.stringify({ session: w.sessao, chatId: para, text: String(a.texto || "") }) }); if (!r.ok) throw new Error("WhatsApp: " + r.status + " " + (await r.text()).slice(0, 150)); return { ok: true }; }
     if (a.midia_url) return M.waMidia(w, para, a.midia_url, a.texto || "", { mime: a.mime || "" });
     if (!a.texto) throw new Error("Faltou o texto"); return M.waTexto(w, para, a.texto); }],
-  ["banco_sql", "Consulta QUALQUER tabela do banco (Supabase/Postgres) — só leitura (SELECT). Tabelas úteis: wa_mensagens (todas as mensagens do WhatsApp), diana_exec (execuções das automações), diana_contato (contatos da DIANA), e as do Miami Phone (vendas, clientes, produtos, OS, caixa…). Sem nome de tabela? rode: select table_name from information_schema.tables where table_schema='public'.", obj({ sql: S("SELECT ..."), limite: N("máx. 500 linhas") }, ["sql"]), async a => sqlLeitura(a.sql, a.limite)],
+  ["banco_sql", "Consulta QUALQUER tabela do banco (Supabase/Postgres) — só leitura (SELECT). Tabelas úteis: wa_mensagens (todas as mensagens do WhatsApp), diana_exec (execuções das automações), diana_contato (contatos da DIANA), e as do Miami Phone (vendas, clientes, produtos, OS, caixa…). Sem nome de tabela? rode: select table_name from information_schema.tables where table_schema='public'.", obj({ sql: S("SELECT ..."), limite: N("máx. 20000 linhas (padrão 1000)") }, ["sql"]), async a => sqlLeitura(a.sql, a.limite)],
+  ["banco_gravar", "GRAVA no banco (Supabase/Postgres): INSERT, UPDATE, DELETE, ALTER, CREATE… numa transação (deu erro = nada muda). Use RETURNING para ver o que mudou. DROP/TRUNCATE exigem forcar=true. Vale de verdade: confirme com o usuário antes.", obj({ sql: S("Comando SQL"), forcar: B("true para DROP/TRUNCATE") }, ["sql"]), async a => sqlGrava(a.sql, a.forcar === true)],
+  ["dados_app_gravar", "GRAVA nos dados internos do app (Redis): põe (valor) ou apaga (apagar=true) um campo de um hash. Valor pode ser texto ou objeto (vira JSON). Vale de verdade: confirme com o usuário antes.", obj({ chave: S("Chave (hash)"), campo: S("Campo"), valor: { description: "Valor novo (texto ou objeto)" }, apagar: B("true apaga o campo") }, ["chave", "campo"]), async a => {
+    const db = store(); if (!db) throw new Error("Sem Redis"); const k = String(a.chave || ""), c = String(a.campo || ""); if (!k || !c) throw new Error("Falta chave/campo");
+    if (REDIS_PROIBIDO.test(k)) throw new Error("Chave de senha/acesso: não se mexe por aqui.");
+    const ant = await db.hget(k, c); if (ant != null) await db.hset("mcp:bkp", k + "|" + c + "|" + Date.now(), typeof ant === "string" ? ant : JSON.stringify(ant)).catch(() => {});
+    if (a.apagar === true) { await db.hdel(k, c); return { ok: true, apagado: true, antes: ant }; }
+    await db.hset(k, c, typeof a.valor === "string" ? a.valor : JSON.stringify(a.valor)); return { ok: true, antes: ant }; }],
   ["dados_app", "Lê os dados internos do app (Redis), só leitura: sem chave lista as chaves; com chave mostra o conteúdo (hash). Ex.: diana:autos (automações), origem:tel (de onde veio cada cliente), cupons, reclamacoes, qual:tel (qualidade dos leads), ads:codigos (código de cada anúncio).", obj({ chave: S("Nome da chave (vazio = lista)"), campo: S("Campo do hash (opcional)") }), async a => {
     const db = store(); if (!db) throw new Error("Sem Redis"); const k = String(a.chave || "");
     if (!k) { const L = await (db.keysAll ? db.keysAll() : Promise.resolve(null)); return { chaves: L || ["diana:autos", "diana:disparos", "origem:tel", "lead:origem", "qual:tel", "ads:codigos", "ads:cache", "cupons", "cupons:uso", "reclamacoes", "waha:status", "wa:grupos", "dc:pipes", "capi:auto"], aviso: L ? undefined : "lista das chaves principais" }; }
     if (REDIS_PROIBIDO.test(k)) throw new Error("Essa chave guarda senha/acesso: não é mostrada.");
     if (a.campo) { const v = await db.hget(k, String(a.campo)); try { return { valor: JSON.parse(v) }; } catch (_) { return { valor: v }; } }
-    const H = (await db.hgetall(k)) || {}, out = {}; let n = 0; for (const [c, v] of Object.entries(H)) { if (n++ >= 300) { out._cortado = "mais de 300 campos: peça um campo específico"; break; } try { out[c] = JSON.parse(v); } catch (_) { out[c] = v; } } return out; }]
+    const H = (await db.hgetall(k)) || {}, out = {}; let n = 0; for (const [c, v] of Object.entries(H)) { if (n++ >= 5000) { out._cortado = "mais de 5000 campos: peça um campo específico"; break; } try { out[c] = JSON.parse(v); } catch (_) { out[c] = v; } } return out; }]
 ];
 module.exports = { FERRAMENTAS, GUIA_BLOCOS };
