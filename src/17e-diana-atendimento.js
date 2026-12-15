@@ -216,11 +216,12 @@ function dianaFollow(){const F=S.fu;fuCarrega();const B="background:#171719;bord
   ${VS.length>1?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${bt('data-fuvend=""',"Todos os vendedores",!F.vend)}${VS.map(v=>bt(`data-fuvend="${esc(v)}"`,esc(v),F.vend===v)).join("")}</div>`:""}`;
  const tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"};
  const card=x=>`<div style="${B};padding:14px;display:flex;flex-direction:column;gap:8px">
-  <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b style="color:#F4F4F5;font-size:.95rem">${esc(x.nome)}</b><div style="color:#A1A1AA;font-size:.74rem">${esc(fone(x.tel))}${x.vendedor?" · "+esc(x.vendedor):""} · sem responder há <b style="color:#E4E4E7">${fuTempo(x.parado)}</b></div></div>
+  <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b data-fuprev="${esc(x.id)}" style="color:#F4F4F5;font-size:.95rem;cursor:pointer;text-decoration:underline dotted #52525B">${esc(x.nome)}</b><div style="color:#A1A1AA;font-size:.74rem">${esc(fone(x.tel))}${x.vendedor?" · "+esc(x.vendedor):""} · sem responder há <b style="color:#E4E4E7">${fuTempo(x.parado)}</b></div></div>
    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><span style="border:1px solid #E5B94F66;color:#FFD978;border-radius:6px;padding:1px 7px;font-size:.7rem;white-space:nowrap">${esc(x.passoNome)}</span>${x.temp?`<span style="border:1px solid ${tc[x.temp]||"#555"}88;color:${tc[x.temp]||"#ccc"};border-radius:6px;padding:1px 7px;font-size:.7rem">${esc(x.temp)}</span>`:""}</div></div>
+  ${x.chance!=null||x.obj||x.dor?`<div style="display:flex;gap:6px;flex-wrap:wrap;font-size:.72rem">${x.chance!=null?`<span style="background:#101014;border:1px solid #26262C;border-radius:6px;padding:1px 7px">🎯 chance <b style="color:${x.chance>=60?"#22C55E":x.chance>=35?"#EAB308":"#EF4444"}">${x.chance}%</b></span>`:""}${x.obj?`<span style="background:#101014;border:1px solid #26262C;border-radius:6px;padding:1px 7px">🛑 ${esc(x.obj)}</span>`:""}${x.dor?`<span style="background:#101014;border:1px solid #26262C;border-radius:6px;padding:1px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">💭 ${esc(x.dor)}</span>`:""}</div>`:""}
   ${x.modelo||x.resumo?`<div style="color:#A1A1AA;font-size:.76rem;line-height:1.4">${x.modelo?`📱 <b style="color:#D4D4D8">${esc(x.modelo)}</b> · `:""}${esc(x.resumo)}</div>`:""}
   <textarea data-futxt="${esc(x.id)}" rows="3" style="width:100%;box-sizing:border-box;background:#101014;border:1px solid #303034;color:#ECEAF2;border-radius:10px;padding:9px 10px;font:inherit;font-size:.84rem;resize:vertical">${esc((F.edit||{})[x.id]??x.texto)}</textarea>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">${F.roda===x.id?`<span style="color:#A1A1AA;font-size:.8rem">Enviando…</span>`:`<button type="button" class="dbtn dpri sm" data-fuenvia="${esc(x.id)}">Enviar</button>${bt(`data-fupula="${esc(x.id)}"`,"Pular")}${bt(`data-fuabre="${esc(x.id)}"`,"Abrir conversa")}`}</div></div>`;
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${F.roda===x.id?`<span style="color:#A1A1AA;font-size:.8rem">Enviando…</span>`:`<button type="button" class="dbtn dpri sm" data-fuenvia="${esc(x.id)}">Enviar</button>${bt(`data-fuprev="${esc(x.id)}"`,"👁 Prévia + IA",true)}${bt(`data-fupula="${esc(x.id)}"`,"Pular")}${bt(`data-fuabre="${esc(x.id)}"`,"Abrir conversa")}`}</div></div>`;
  const grade=L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px">${L.slice(0,F.mais?400:30).map(card).join("")}</div>${L.length>30&&!F.mais?`<div style="text-align:center;margin-top:12px">${bt("data-fumais","Ver todos ("+L.length+")")}</div>`:""}`
   :`<div style="${B};padding:20px;color:#A1A1AA;text-align:center">Ninguém para chamar agora 👏</div>`;
  return dianaShell("followup",`<div class="dmeta">${cab}${fil}${grade}</div>`)}
@@ -237,3 +238,61 @@ document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="
  try{const r=await fetch("/api/dc?op="+(pula?"wfollow_pula":"wfollow_envia"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:id,passo:x.passo,texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
   F.env[id]=1;toast(pula?"Pulado: "+x.nome+" volta no próximo passo":"✓ Enviado para "+x.nome)}catch(er){toast("Não deu: "+er.message)}
  F.roda=null;mpVai(false)},true);
+
+// ===== PRÉVIA DO FOLLOW-UP (15/12/2026, pedido do Paulo) =====
+// Clicar no nome ou em "👁 Prévia + IA" abre por cima: as últimas mensagens da conversa (com fotos e áudios) e a análise da DIANA,
+// que lê a conversa inteira, OLHA AS FOTOS, diz se vale chamar e escreve a mensagem. Nada sai sozinho: o vendedor aperta Enviar.
+function fuPrevFecha(){const o=document.getElementById("fuPrev");if(o)o.remove();document.removeEventListener("keydown",fuPrevEsc)}
+function fuPrevEsc(e){if(e.key==="Escape")fuPrevFecha()}
+function fuPrevBolhas(L){if(!L)return'<div style="color:#A1A1AA;padding:12px"><i class="fa-solid fa-spinner fa-spin"></i> Carregando a conversa…</div>';if(!L.length)return'<div style="color:#A1A1AA;padding:12px">Sem mensagens.</div>';
+ const hr=d=>new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+ return L.map(m=>{const a=(m.attachments||[])[0],eu=!m.received;let mid="";
+  if(a&&a.type==="IMAGE")mid=`<a href="${esc(a.url)}" target="_blank" rel="noopener"><img src="${esc(a.url)}" loading="lazy" style="max-width:220px;max-height:220px;border-radius:8px;display:block;margin-bottom:4px;background:#0c0c0e"></a>`;
+  else if(a&&a.type==="AUDIO")mid=`<audio controls preload="none" src="${esc(a.url)}" style="width:220px;height:34px;margin-bottom:4px"></audio>`;
+  else if(a&&a.type==="VIDEO")mid=`<video controls preload="none" src="${esc(a.url)}" style="max-width:220px;border-radius:8px;margin-bottom:4px"></video>`;
+  else if(a)mid='<div style="font-size:.76rem;color:#A1A1AA">📎 '+esc(a.fileName||"arquivo")+'</div>';
+  return `<div style="display:flex;justify-content:${eu?"flex-end":"flex-start"};margin:5px 0"><div style="max-width:82%;background:${eu?"#173B2A":"#202026"};border:1px solid ${eu?"#21573C":"#2C2C33"};border-radius:12px;padding:7px 10px;color:#ECEAF2;font-size:.83rem;line-height:1.4;white-space:pre-wrap;word-break:break-word">${mid}${esc(m.body||"")}<div style="color:#8A8A93;font-size:.66rem;text-align:right;margin-top:2px">${eu?"Loja · ":""}${hr(m.createdAt)}</div></div></div>`}).join("")}
+function fuPrevIA(P){const r=P.ia;if(P.iaErro)return`<div style="color:#FCA5A5;font-size:.84rem">Não consegui analisar: ${esc(P.iaErro)} <button type="button" class="ghost sm" data-fumia>Tentar de novo</button></div>`;
+ if(!r)return'<div style="color:#A1A1AA;font-size:.84rem"><i class="fa-solid fa-spinner fa-spin"></i> A DIANA está lendo a conversa inteira e olhando as fotos…</div>';
+ const cor=r.chance>=60?"#22C55E":r.chance>=35?"#EAB308":"#EF4444",FM={texto:"✍️ Texto",audio:"🎤 Áudio (20–40 s)",foto:"📸 Foto do aparelho",video:"🎥 Vídeo do aparelho"};
+ const li=(i,tt,v)=>v?`<div style="margin-top:8px"><div style="color:#929299;font-size:.72rem;font-weight:700">${i} ${tt}</div><div style="color:#E4E4E7;font-size:.84rem;line-height:1.45">${esc(v)}</div></div>`:"";
+ return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="border-radius:8px;padding:3px 10px;font-weight:800;font-size:.8rem;background:${r.vale_mandar?"#0F2A1A":"#2A1414"};color:${r.vale_mandar?"#86EFAC":"#FCA5A5"};border:1px solid ${r.vale_mandar?"#1F5A35":"#5A2020"}">${r.vale_mandar?"✓ Vale chamar":"✗ Melhor não chamar agora"}</span><span style="font-size:.8rem;color:#A1A1AA">Chance de fechar <b style="color:${cor}">${r.chance}%</b></span><span style="font-size:.8rem;color:#A1A1AA">Mandar: <b style="color:#FFD978">${FM[r.formato]||esc(r.formato||"")}</b></span>${r.cache?'<span style="font-size:.7rem;color:#71717A">(análise guardada)</span>':""}</div>
+  <div style="height:5px;border-radius:9px;background:#26262C;margin:8px 0 2px;overflow:hidden"><div style="width:${r.chance}%;height:100%;background:${cor}"></div></div>
+  ${li("💡","Por quê",r.motivo)}${li("📍","Onde travou",r.situacao)}${r.objecao&&r.objecao!=="nenhuma"?li("🛑","Objeção",r.objecao):""}
+  ${(r.fotos||[]).length?`<div style="margin-top:8px"><div style="color:#929299;font-size:.72rem;font-weight:700">📸 O que tem nas fotos</div>${r.fotos.map(f=>`<div style="color:#E4E4E7;font-size:.82rem;line-height:1.4">• Foto ${f.n}: ${esc(f.conteudo)}</div>`).join("")}</div>`:""}
+  ${li("🧭","Dica",r.dica)}${li("🚫","Não fazer",r.evitar)}`}
+function fuPrevDesenha(){const P=S.fuPrev,o=document.getElementById("fuPrev");if(!P||!o)return;const x=P.x;
+ const ta=o.querySelector("[data-fumtxt]"),txt=ta?ta.value:(P.txt??x.texto);P.txt=txt;
+ o.innerHTML=`<div style="background:#121215;border:1px solid #2C2C33;border-radius:16px;width:min(1080px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:14px 16px;border-bottom:1px solid #26262C"><div><div style="font-weight:800;font-size:1.1rem;color:#F4F4F5">${esc(x.nome)}</div><div style="color:#A1A1AA;font-size:.76rem">${esc(fone(x.tel))}${x.vendedor?" · "+esc(x.vendedor):""} · follow-up <b style="color:#FFD978">${esc(x.passoNome)}</b> · sem responder há ${fuTempo(x.parado)}</div></div><button type="button" class="ghost sm" data-fumx>✕</button></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0;overflow:auto;flex:1">
+   <div data-fumconv style="padding:10px 14px;border-right:1px solid #26262C;overflow:auto;max-height:70vh;background:#0E0E11">${fuPrevBolhas(P.msgs)}</div>
+   <div style="padding:14px 16px;overflow:auto;max-height:70vh"><div style="font-weight:800;color:#F4F4F5;margin-bottom:8px">🧠 Análise da DIANA</div>${fuPrevIA(P)}
+    <div style="margin-top:14px;font-weight:700;color:#F4F4F5;font-size:.86rem">Mensagem que vai sair</div>
+    <textarea data-fumtxt rows="5" style="width:100%;box-sizing:border-box;margin-top:6px;background:#101014;border:1px solid #303034;color:#ECEAF2;border-radius:10px;padding:9px 10px;font:inherit;font-size:.86rem;resize:vertical">${esc(txt)}</textarea>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${P.envia?'<span style="color:#A1A1AA;font-size:.82rem">Enviando…</span>':`<button type="button" class="dbtn dpri sm" data-fumenv>Enviar pelo WhatsApp</button>${P.ia&&P.ia.mensagem?'<button type="button" class="ghost sm" data-fumusa="ia">✨ Usar a da DIANA</button>':""}<button type="button" class="ghost sm" data-fumusa="pad">Mensagem padrão</button><button type="button" class="ghost sm" data-fumpula>Pular</button><button type="button" class="ghost sm" data-fumabre>Abrir conversa</button>`}</div>
+    <div style="color:#71717A;font-size:.72rem;margin-top:6px">Nada sai sozinho: só envia quando você aperta "Enviar". Se a DIANA sugerir áudio, grave você mesmo usando o texto acima como roteiro.</div></div></div></div>`;
+ const cv=o.querySelector("[data-fumconv]");if(cv)cv.scrollTop=cv.scrollHeight}
+async function fuPrevAbre(x){fuPrevFecha();S.fuPrev={x,msgs:null,ia:null,iaErro:"",txt:(S.fu.edit||{})[x.id]??x.texto,usouIA:false};
+ const o=document.createElement("div");o.id="fuPrev";o.style.cssText="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;padding:12px";o.addEventListener("click",e=>{if(e.target===o)fuPrevFecha()});document.body.appendChild(o);document.addEventListener("keydown",fuPrevEsc);fuPrevDesenha();
+ fetch("/api/dc?op=wmsgs&take=25&chat="+encodeURIComponent(x.id),{credentials:"same-origin"}).then(r=>r.json()).then(L=>{if(S.fuPrev&&S.fuPrev.x===x){S.fuPrev.msgs=(Array.isArray(L)?L:[]).slice().reverse();fuPrevDesenha()}}).catch(()=>{if(S.fuPrev&&S.fuPrev.x===x){S.fuPrev.msgs=[];fuPrevDesenha()}});
+ fuPrevAnalisa()}
+async function fuPrevAnalisa(vez){const P=S.fuPrev;if(!P)return;const x=P.x;P.ia=null;P.iaErro="";fuPrevDesenha();
+ try{const j=await fetch("/api/dc?op=wfollow_ia",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:x.id,passo:x.passo})}).then(r=>r.json());
+  if(S.fuPrev!==P)return;if((j.erro||!j.ia)&&!vez)return fuPrevAnalisa(1); // IA ocupada: tenta mais uma vez sozinha
+  if(j.erro||!j.ia)P.iaErro=j.erro||(j.error&&j.error.message)||"sem resposta";else{P.ia=j.ia;const o=document.getElementById("fuPrev"),ta=o&&o.querySelector("[data-fumtxt]");
+   // se o vendedor ainda não mexeu no texto, já coloca a mensagem da DIANA
+   if(j.ia.mensagem&&ta&&ta.value.trim()===String(x.texto).trim()){ta.value=j.ia.mensagem;P.usouIA=true}}}catch(e){if(S.fuPrev===P)P.iaErro=e.message}
+ if(S.fuPrev===P)fuPrevDesenha()}
+document.addEventListener("click",async e=>{if(!e.target.closest)return;
+ const pv=e.target.closest("[data-fuprev]");if(pv){e.preventDefault();e.stopPropagation();const x=((S.fu.d||{}).itens||[]).find(y=>y.id===pv.dataset.fuprev);if(x)fuPrevAbre(x);return}
+ const o=document.getElementById("fuPrev");if(!o||!o.contains(e.target))return;const P=S.fuPrev;if(!P)return;const x=P.x,ta=o.querySelector("[data-fumtxt]");
+ if(e.target.closest("[data-fumx]"))return fuPrevFecha();
+ if(e.target.closest("[data-fumia]"))return fuPrevAnalisa(1);
+ const us=e.target.closest("[data-fumusa]");if(us){if(ta)ta.value=us.dataset.fumusa==="ia"&&P.ia?P.ia.mensagem:x.texto;return}
+ if(e.target.closest("[data-fumabre]")){fuPrevFecha();S.crmSub="conversas";history.pushState({},"","#crm/conversas");S.tab="crm";route();abreChat({id:x.id,tel:x.tel,nome:x.nome,quem:x.vendedor||"",foto:""});return}
+ const pula=!!e.target.closest("[data-fumpula]"),env=!!e.target.closest("[data-fumenv]");if(!pula&&!env)return;
+ const txt=(ta?ta.value:x.texto).trim();if(env&&!txt)return toast("Mensagem vazia");
+ P.txt=txt;P.envia=true;fuPrevDesenha();
+ try{const r=await fetch("/api/dc?op="+(pula?"wfollow_pula":"wfollow_envia"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:x.id,passo:x.passo,texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
+  S.fu.env[x.id]=1;fuPrevFecha();toast(pula?"Pulado: "+x.nome:"✓ Enviado para "+x.nome);mpVai(false)}catch(er){P.envia=false;fuPrevDesenha();toast("Não deu: "+er.message)}},true);

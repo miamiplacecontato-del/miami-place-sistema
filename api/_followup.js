@@ -34,7 +34,7 @@ async function lista(k) {
       t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' and chat in (select chat from u) order by chat, criado_em desc),
       a as (select distinct on (right(tel,8)) right(tel,8) f, dados from public.conv_analise where dados is not null and coalesce(tel,'') <> '' and ultima_msg > now() - interval '50 days' order by right(tel,8), ultima_msg desc)
     select u.chat, u.criado_em ult, cli.ult_cli, n.contato, t.telefone, v.vendedor, a.dados->>'fase' fase, a.dados->>'temperatura' temp,
-      coalesce(nullif(a.dados->>'iphone_procurado',''), nullif(a.dados->>'produto','')) modelo, a.dados->>'resumo' resumo,
+      coalesce(nullif(a.dados->>'iphone_procurado',''), nullif(a.dados->>'produto','')) modelo, a.dados->>'resumo' resumo, a.dados->>'chance_fechar' chance, a.dados->>'objecao_principal' obj, a.dados->>'dor_cliente' dor, a.dados->>'proxima_acao' prox,
       (select count(*) from public.conv_followup f where f.chat = u.chat and f.em > coalesce(cli.ult_cli, 'epoch')) feitos,
       (select max(em) from public.conv_followup f where f.chat = u.chat) ult_fu
     from u join cli using (chat) left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join a on a.f = right(t.telefone, 8) left join public.conv_etapa e using (chat)
@@ -49,7 +49,7 @@ async function lista(k) {
     const p = Math.max(+r.feitos, ate); if (ate < 0 || p >= PASSOS.length || parado < H[p]) continue;
     if (r.ult_fu && +r.feitos > 0 && agora - +new Date(r.ult_fu) < 20 * 36e5) continue; // no máximo 1 por dia
     if (parado > 24 * 20) continue;
-    const c = { id: "w:" + r.chat, nome: r.contato || (r.telefone ? "+" + r.telefone : "Cliente"), tel: r.telefone || "", vendedor: r.vendedor || "", fase: r.fase || "", temp: r.temp || "", modelo: r.modelo || "", resumo: String(r.resumo || "").slice(0, 240), parado: Math.round(parado), passo: p, passoNome: PASSOS[p][1], chat: r.chat, horasLoja: (agora - +new Date(r.ult)) / 36e5 };
+    const c = { id: "w:" + r.chat, nome: r.contato || (r.telefone ? "+" + r.telefone : "Cliente"), tel: r.telefone || "", vendedor: r.vendedor || "", fase: r.fase || "", temp: r.temp || "", modelo: r.modelo || "", resumo: String(r.resumo || "").slice(0, 240), parado: Math.round(parado), passo: p, passoNome: PASSOS[p][1], chance: r.chance != null && r.chance !== "" ? Math.round(+r.chance) : null, obj: r.obj && r.obj !== "nenhuma" ? r.obj : "", dor: String(r.dor || "").slice(0, 140), prox: String(r.prox || "").slice(0, 140), chat: r.chat, horasLoja: (agora - +new Date(r.ult)) / 36e5 };
     c.texto = texto(p, c); out.push(c);
   }
   return out.sort((a, b) => (b.temp === "quente") - (a.temp === "quente") || a.passo - b.passo || a.parado - b.parado);
@@ -95,4 +95,45 @@ async function tickAuto(db) {
 }
 async function hoje(db) { try { const h = JSON.parse((await db.hget("fu:auto", "hoje")) || "{}"); return h.dia === require("./_dianaexec").brtAgora().dia ? +h.n || 0 : 0; } catch { return 0; } }
 
-module.exports = { lista, marca, PASSOS, cfgAuto, cfgSalva, tickAuto, hoje };
+// 15/12/2026 (Paulo: "analise mais seriamente os leads e veja o que mandar"): a DIANA lê a conversa inteira e diz
+// se vale chamar, por quê, o que mandar (texto/áudio/vídeo) e escreve a mensagem do passo. Só sugere: o vendedor aperta Enviar.
+async function analisa(k, chat, passo, db) {
+  const M = (await k.query("select id, de_mim, tipo, texto, criado_em, midia_url, midia_tipo from public.wa_mensagens where chat = $1 order by criado_em desc limit 45", [chat])).rows.reverse();
+  if (!M.length) throw new Error("Conversa sem mensagens");
+  const ult = +new Date(M[M.length - 1].criado_em), chave = chat + ":" + passo;
+  try { const c = JSON.parse((db && await db.hget("fu:ia", chave)) || "null"); if (c && c.ult === ult && Date.now() - c.em < 12 * 36e5) return Object.assign(c.r, { cache: true }); } catch (_) {}
+  const tel = (await k.query("select telefone from public.wa_mensagens where chat = $1 and coalesce(telefone,'') <> '' limit 1", [chat])).rows[0];
+  const an = tel ? (await k.query("select dados from public.conv_analise where right(tel,8) = right($1,8) order by ultima_msg desc limit 1", [tel.telefone])).rows[0] : null, d = (an && an.dados) || {};
+  const hora = x => new Date(x).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const fotos = [], ehFoto = m => m.tipo === "imagem" || /^image\//.test(m.midia_tipo || "");
+  for (const m of M.filter(ehFoto).slice(-5)) {
+    try { // a foto vem do WhatsApp (WAHA) pelo id da mensagem; o link antigo do Blob está suspenso desde 28/11
+      const u = String(m.midia_url || ""), r = /^https?:/.test(u) && !/blob\.vercel-storage/.test(u) ? await fetch(u, { signal: AbortSignal.timeout(12000) }) : await require("./_mensagens").arquivo(/^waha:/.test(u) ? u.slice(5) : m.id);
+      if (r && r.ok) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length && buf.length < 4 * 1024 * 1024) { m._foto = fotos.length + 1; fotos.push({ mt: String(r.headers.get("content-type") || m.midia_tipo || "image/jpeg").split(";")[0], b64: buf.toString("base64") }); } } } catch (_) {}
+  }
+  const conversa = M.map(m => `[${hora(m.criado_em)}] ${m.de_mim ? "LOJA" : "CLIENTE"}${m._foto ? " (FOTO #" + m._foto + ")" : m.tipo && m.tipo !== "texto" ? " (" + m.tipo + ")" : ""}: ${String(m.texto || "").replace(/\s+/g, " ").slice(0, 400)}`).join("\n");
+  const parado = Math.round((Date.now() - +new Date((M.filter(m => !m.de_mim).pop() || M[0]).criado_em)) / 36e5);
+  const prompt = `Você é a DIANA, gerente comercial da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). Analise A FUNDO esta conversa de WhatsApp de um cliente que parou de responder há ${parado} horas e decida o follow-up. Este é o passo "${(PASSOS[passo] || PASSOS[0])[1]}" da sequência.
+REGRAS DA LOJA: nunca mandar tabela ou lista de preços; atendimento personalizado com UMA pergunta no fim; fechar pelo WhatsApp com sinal no Pix ("vem pra loja" só em último caso); não inventar preço, estoque, promoção, prazo ou urgência que não estejam na conversa; mensagem curta (até 3 linhas), tom humano e próximo, sem parecer robô; usar o nome do cliente; não repetir a mesma mensagem que a loja já mandou; se o cliente disse que comprou em outro lugar, desistiu ou pediu para parar, NÃO vale mandar.
+Áudio de 20–40 s funciona melhor para retomar cliente parado; foto/vídeo do aparelho quando o cliente quer ver o produto; texto quando é para confirmar valor/condição.
+O que a análise anterior já sabe: ${JSON.stringify({ fase: d.fase, temperatura: d.temperatura, chance: d.chance_fechar, objecao: d.objecao_principal, dor: d.dor_cliente, procurado: d.iphone_procurado || d.produto, troca: d.troca_aparelho || d.troca, valor: d.valor_citado || d.valor_negociado, proxima_acao: d.proxima_acao }).slice(0, 900)}
+CONVERSA (mais antiga → mais nova):
+${conversa}
+${fotos.length ? "\nAs FOTOS marcadas como (FOTO #n) vêm a seguir. OLHE cada uma de verdade (print de preço de concorrente, foto do aparelho do cliente para troca, tela quebrada, bateria, comprovante, modelo que ele quer…) e use o conteúdo na análise e na mensagem. Descreva cada uma em 'fotos'." : ""}
+Responda SÓ em JSON.`;
+  const A = require("./_analise")._int, esquemaR = { type: "object", properties: {
+    vale_mandar: { type: "boolean" }, motivo: { type: "string", description: "por que vale ou não vale chamar agora, 1 frase" },
+    situacao: { type: "string", description: "o que aconteceu na conversa e onde travou, 2 frases" }, chance: { type: "integer", description: "0 a 100" },
+    objecao: { type: "string", description: "a objeção ou trava real do cliente, ou vazio" }, formato: { type: "string", enum: ["texto", "audio", "foto", "video"] },
+    mensagem: { type: "string", description: "a mensagem pronta para enviar neste follow-up (se formato for audio, o texto que o vendedor fala)" },
+    dica: { type: "string", description: "1 dica curta para o vendedor sobre este cliente" }, evitar: { type: "string", description: "o que NÃO fazer com este cliente, 1 frase" },
+    fotos: { type: "array", description: "o que tem em cada FOTO #n e o que isso muda na venda", items: { type: "object", properties: { n: { type: "integer" }, conteudo: { type: "string" } }, required: ["n", "conteudo"] } } },
+    required: ["vale_mandar", "motivo", "situacao", "chance", "formato", "mensagem", "dica"] };
+  const j = await A.gemini(A.GEM_ANALISE, { contents: [{ role: "user", parts: [{ text: prompt }, ...fotos.flatMap((x, i) => [{ text: "FOTO #" + (i + 1) + ":" }, { inline_data: { mime_type: x.mt, data: x.b64 } }])] }], generationConfig: { temperature: 0.4, responseMimeType: "application/json", responseSchema: A.semAdd(esquemaR) } });
+  let r; try { r = JSON.parse(A.gemTexto(j).replace(/^```json|```$/g, "").trim()); } catch (_) { throw new Error("A IA respondeu fora do formato, tente de novo"); }
+  r.chance = Math.max(0, Math.min(100, Math.round(+r.chance || 0)));
+  if (db) await db.hset("fu:ia", chave, JSON.stringify({ em: Date.now(), ult, r })).catch(() => {});
+  return r;
+}
+
+module.exports = { analisa, lista, marca, PASSOS, cfgAuto, cfgSalva, tickAuto, hoje };
