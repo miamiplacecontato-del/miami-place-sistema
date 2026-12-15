@@ -3,7 +3,8 @@
 // o Padrão das 4 perguntas, o que precisa melhorar (pontos do caderno do Paulo + o que a IA mais encontrou) e o MAPA DAS
 // OBJEÇÕES com o contorno de cada uma. Só leitura.
 const semAc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-const primeiro = s => semAc(s).split(/\s+/)[0] || "";
+const APELIDO = { lia: "livia" }; // nas conversas a Lívia aparece como "Lia"
+const primeiro = s => { const p = semAc(s).split(/\s+/)[0] || ""; return APELIDO[p] || p; };
 
 // pontos do caderno do Paulo (14/12/2026 — nota "CADERNO - O que Luiz e Lia precisam melhorar") — chave = 1º nome sem acento
 const REGRA = "Pergunta → Valor → Preço → Pergunta. Objeção: Acolher → Isolar → Valor, em áudio, em até 15 min.";
@@ -30,6 +31,41 @@ const CONTORNO = {
 };
 const MYA = [["apresentacao", "Apresentação"], ["agilidade", "Agilidade"], ["sondagem", "Sondagem"], ["qualidade", "Qualidade"], ["valor", "Gerar valor"], ["objecoes", "Objeções"], ["followup", "Follow-up"], ["fechamento", "Fechamento"]];
 
+// ÁUDIO × TEXTO (Paulo, 15/12/2026: "quero dados concretos para saber se áudio converte mais"): últimos 120 dias, conversa a conversa.
+// Venda = venda concluída (> R$ 300) no Mercado Fone para o mesmo telefone, do 1º dia da conversa até 10 dias depois da última mensagem.
+// Só conversas em que o cliente mandou 10+ mensagens (conversa de verdade), para comparar em pé de igualdade. Guardado 1 h no Redis.
+const FAIXAS = [["so_texto", "Só texto (0% áudio)"], ["pouco", "1–24% áudio"], ["ideal", "25–49% áudio"], ["muito", "50–74% áudio"], ["quase_tudo", "75–100% áudio"]];
+async function audioTexto(db, nome) {
+  let base = null;
+  try { const c = db && await db.hget("aval:audio", "base"); if (c) { const j = JSON.parse(c); if (Date.now() - j.em < 3600e3) base = j; } } catch (_) {}
+  if (!base) {
+    const k = await require("./_mensagens").conecta();
+    try {
+      await k.query("begin transaction read only");
+      const conv = (await k.query(`with m as (select chat, right(regexp_replace(coalesce(telefone,''),'\\D','','g'),8) t8, de_mim, tipo, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em > now() - interval '120 days'),
+        c as (select chat, max(t8) filter (where length(t8)=8) t8, min(criado_em) ini, max(criado_em) fim, count(*) filter (where not de_mim) cli, count(*) filter (where de_mim and tipo='audio') aud, count(*) filter (where de_mim and tipo='texto') txt from m group by chat),
+        v as (select right(regexp_replace(cl.telefone,'\\D','','g'),8) t8, vd.data from public.vendas vd join public.clientes cl on cl.loja_id=vd.loja_id and cl.id_mf=vd.cliente_id_mf where vd.status='concluido' and vd.total>300 and vd.data > now() - interval '130 days')
+        select split_part(coalesce(cv.vendedor,''),',',1) vend, c.cli::int cli, c.aud::int aud, c.txt::int txt, exists(select 1 from v where v.t8=c.t8 and v.data >= c.ini - interval '1 day' and v.data <= c.fim + interval '10 days') comprou
+        from c left join public.conv_vendedor cv using (chat) where c.cli >= 10 and (c.aud + c.txt) >= 1`)).rows;
+      const mom = (await k.query(`with m as (select chat, de_mim, tipo, coalesce(texto,'') tx, criado_em, lag(de_mim) over w pv_mim, lag(criado_em) over w pv_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em > now() - interval '120 days' window w as (partition by chat order by criado_em)),
+        g as (select *, sum(case when pv_mim is distinct from de_mim then 1 else 0 end) over (partition by chat order by criado_em) b from m),
+        b as (select chat, b, bool_and(de_mim) loja, min(criado_em) ini, max(criado_em) fim, min(pv_em) filter (where pv_mim is distinct from de_mim) antes, bool_or(pv_mim is null) primeiro, bool_or(tipo='audio') tem_aud, bool_or(tipo='texto') tem_txt, bool_or(tx ~ 'R\\$\\s*\\d|à vista|a vista|pix') preco from g group by chat, b),
+        r as (select b.*, lead(ini) over (partition by chat order by b) prox from b)
+        select case when primeiro then 'primeiro' when antes is not null and ini - antes >= interval '12 hours' then 'retomada' when preco then 'orcamento' else 'conversa' end momento,
+          case when tem_aud and tem_txt then 'ambos' when tem_aud then 'audio' else 'texto' end forma, count(*)::int n, count(*) filter (where prox is not null and prox - fim <= interval '24 hours')::int resp
+        from r where loja and (tem_aud or tem_txt) group by 1,2`)).rows;
+      await k.query("commit");
+      base = { em: Date.now(), conv, mom };
+      try { if (db) await db.hset("aval:audio", "base", JSON.stringify(base)); } catch (_) {}
+    } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
+  }
+  const faixa = r => { const p = r.aud / (r.aud + r.txt); return r.aud === 0 ? "so_texto" : p < .25 ? "pouco" : p < .5 ? "ideal" : p < .75 ? "muito" : "quase_tudo"; };
+  const agrega = rows => FAIXAS.map(([k, n]) => { const L = rows.filter(r => faixa(r) === k), v = L.filter(r => r.comprou).length; return { k, n, conversas: L.length, vendas: v, pct: L.length ? Math.round(v / L.length * 1000) / 10 : null }; });
+  const p1 = primeiro(nome), meus = base.conv.filter(r => primeiro(r.vend) === p1);
+  const pctAud = rows => { const a = rows.reduce((s, r) => s + r.aud, 0), t = rows.reduce((s, r) => s + r.aud + r.txt, 0); return t ? Math.round(a / t * 100) : null; };
+  const momentos = ["primeiro", "retomada", "orcamento"].map(m => ({ m, formas: ["audio", "texto", "ambos"].map(f => { const x = base.mom.find(r => r.momento === m && r.forma === f) || { n: 0, resp: 0 }; return { f, n: x.n, pct: x.n ? Math.round(x.resp / x.n * 1000) / 10 : null }; }) }));
+  return { em: base.em, loja: { faixas: agrega(base.conv), pctAudio: pctAud(base.conv), conversas: base.conv.length }, eu: p1 && meus.length >= 10 ? { faixas: agrega(meus), pctAudio: pctAud(meus), conversas: meus.length } : null, momentos };
+}
 async function avaliacao(db, nome) {
   const A = require("./_analise"), OBJ = A.OBJECOES || {}, ERR = A.ERROS || {};
   const k = await require("./_mensagens").conecta();
@@ -61,6 +97,7 @@ async function avaliacao(db, nome) {
     nome: L[0] ? L[0].atendente : nome, regra: REGRA, pontos: PONTOS[p1] || PONTOS_PADRAO,
     numeros: { conversas: L.length, vendas: L.filter(r => r.res === "comprou").length, vaiComprar: L.filter(r => r.res === "vai_comprar").length, perdidas: L.filter(perdeu).length },
     mya, padrao, erros, objecoes,
+    audio: await audioTexto(db, nome).catch(e => ({ erro: e.message })),
     vendedores: [...new Set(R.map(r => r.atendente).filter(a => a && !/sem vendedor|miami place/i.test(a)))]
   };
 }
