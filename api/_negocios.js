@@ -69,6 +69,16 @@ async function quadro(db, { funil, vendedor } = {}) {
     const N = (await k.query(`select n.*, (select min(a.quando) from public.crm_ativ a where a.negocio_id=n.id and not a.feito and a.quando is not null) prox,
         (select a.tipo from public.crm_ativ a where a.negocio_id=n.id and not a.feito and a.quando is not null order by a.quando limit 1) prox_tipo
       from public.crm_negocio n where n.funil_id=$1 and n.status='aberto' ${vendedor ? "and upper(coalesce(n.vendedor,''))=upper($2)" : ""} order by n.movido_em desc limit 1500`, vendedor ? [f.id, vendedor] : [f.id])).rows;
+    // 16/12 (Paulo: "valor por cliente, saber quanto em dinheiro está parado em cada lugar"): negócio sem valor recebe
+    // uma ESTIMATIVA da conversa (valor negociado pela IA ou o preço citado), marcada como estimada (~)
+    const sem8 = [...new Set(N.filter(n => !(+n.valor > 0) && n.tel).map(n => String(n.tel).replace(/\D/g, "").slice(-8)).filter(x => x.length === 8))];
+    if (sem8.length) { try {
+      const E = (await k.query(`select distinct on (t8) t8, vn, vc, iph from (select right(regexp_replace(coalesce(tel,''),'\\D','','g'),8) t8, dados->>'valor_negociado' vn, dados->>'valor_citado' vc, dados->>'iphone_procurado' iph, ultima_msg from public.conv_analise where right(regexp_replace(coalesce(tel,''),'\\D','','g'),8) = any($1::text[])) x order by t8, ultima_msg desc`, [sem8])).rows;
+      const M8 = {}; for (const e of E) { let v = +e.vn > 0 ? Math.round(+e.vn) : 0;
+        if (!v && e.vc) { const L = (String(e.vc).match(/\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{3,5}(?:,\d{2})?/g) || []).map(x => +x.replace(/\./g, "").replace(",", ".")).filter(x => x >= 300 && x <= 25000); if (L.length) v = Math.round(Math.max(...L)); }
+        if (v) M8[e.t8] = v; }
+      for (const n of N) if (!(+n.valor > 0) && n.tel) { const v = M8[String(n.tel).replace(/\D/g, "").slice(-8)]; if (v) n.valor_est = v; }
+    } catch (e) { console.info("valor estimado:", e.message); } }
     const R = (await k.query(`select status, count(*)::int n, coalesce(sum(valor),0)::float8 v from public.crm_negocio where funil_id=$1 and status<>'aberto' and fechado_em > now() - interval '30 days' group by status`, [f.id])).rows;
     const vend = (await k.query("select distinct vendedor from public.crm_negocio where vendedor is not null and vendedor<>'' and status='aberto'")).rows.map(r => r.vendedor).sort();
     const res = s => R.find(r => r.status === s) || { n: 0, v: 0 };
@@ -76,7 +86,7 @@ async function quadro(db, { funil, vendedor } = {}) {
       mes: { ganhos: res("ganho"), perdidos: res("perdido") }, dcLigado: !!process.env.DATACRAZY_API_TOKEN, sync: db ? JSON.parse((await db.hget("crm:sync", "ult").catch(() => null)) || "null") : null };
   });
 }
-const limpa = n => ({ ...n, id: +n.id, valor: +n.valor || 0, venda_id: n.venda_id ? +n.venda_id : null });
+const limpa = n => ({ ...n, id: +n.id, valor: +n.valor || 0, valor_est: +n.valor_est || 0, venda_id: n.venda_id ? +n.venda_id : null });
 
 async function motivos(db) {
   const raw = db ? await db.hget("crm:cfg", "motivos").catch(() => null) : null; let L = null; try { L = JSON.parse(raw || "null"); } catch (_) {}
