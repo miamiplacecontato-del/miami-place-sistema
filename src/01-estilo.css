@@ -1727,35 +1727,40 @@ html.dsplash #splash .splsub{color:#FFD978!important}
 .convmais{display:flex;justify-content:center;padding:14px 0 18px;min-height:20px}
 .convmais .spin{border-color:rgba(229,185,79,.25);border-top-color:#FFD978;width:16px;height:16px}
 
-/* ===== TECLADO PRÓPRIO DO CRM (04/12) ===== */
+/* ===== TECLADO DA DIANA v2 (16/12) — estilo iPhone escuro, detalhes dourados ===== */
 #wkb{display:none}
 @media (max-width:760px){
- body.wkbab #wkb{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9400;padding:4px 3px calc(env(safe-area-inset-bottom,0px) + 4px);background:linear-gradient(180deg,#17120a,#0c0a05);border-top:1px solid rgba(229,185,79,.35);animation:up .22s cubic-bezier(.25,.8,.25,1);-webkit-user-select:none;user-select:none;touch-action:manipulation}
+ body.wkbab #wkb{display:block;position:fixed;left:0;right:0;bottom:0;z-index:9400;padding:0 3px calc(env(safe-area-inset-bottom,0px) + 6px);background:#1c1b19;border-top:1px solid rgba(255,255,255,.07);animation:up .18s cubic-bezier(.25,.8,.25,1);-webkit-user-select:none;user-select:none;touch-action:none;-webkit-touch-callout:none}
  html body.chatcheio.wkbab:not(.teclado) #main #dianaConteudo{top:0!important;bottom:var(--wkbh,0px)!important;height:auto!important}
  html body.chatcheio.wkbab #dianaConteudo .sitecrm>.crmenvia{padding-bottom:4px!important}
  body.wkbab .wpuxa{display:none!important}
- #wkb .wkfaixa{display:flex;gap:4px;align-items:center;height:40px;padding:0 4px 4px;overflow-x:auto}
- #wkb .wkfaixa button{flex:none;min-width:40px;height:36px;padding:0 8px;border-radius:10px;border:1px solid rgba(229,185,79,.3);background:rgba(229,185,79,.1);color:#FFD978;font-size:1.15rem}
- #wkb .wkfaixa .wkfecha{margin-left:auto;font-size:1.3rem;color:#FFD978;background:none;border:0}
- #wkb .wkdica{color:rgba(255,255,255,.35);font-size:.75rem;padding-left:6px}
- #wkb .wkl{display:flex;gap:5px;justify-content:center;margin:0 0 8px}
- #wkb .wkl1{padding:0 4.5%}
- #wkb .wk{flex:1 1 0;max-width:40px;height:44px;min-height:0;padding:0;border-radius:8px;border:0;background:#2a2620;color:#fff;font-size:1.3rem;font-family:-apple-system,"SF Pro Text",sans-serif;box-shadow:0 1px 0 rgba(0,0,0,.6);display:inline-flex;align-items:center;justify-content:center;transition:none}
- #wkb .wk.wkesp{max-width:none;flex:1.4 1 0;background:#1b1812;color:#FFD978;font-size:1rem}
- #wkb .wk.wkesp2{flex:4.5 1 0;max-width:none;background:#2a2620;color:rgba(255,255,255,.6);font-size:.95rem}
- #wkb .wk.on{background:#FFD978;color:#1d1a10}
- #wkb .wk.ap{background:#D8A93A!important;color:#1d1a10!important;transform:scale(1.08)}
- #wkb [data-wk="↵"]{background:linear-gradient(135deg,#FFD978,#D8A93A)!important;color:#1d1a10!important}
  body.wkbab #chatMsg{border-color:rgba(229,185,79,.7)!important;caret-color:transparent}
+ #wkb .wkfaixa{display:flex;gap:4px;align-items:center;height:42px;padding:0 2px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ #wkb .wkfaixa::-webkit-scrollbar{display:none}
+ #wkb .wkdica{flex:1;color:rgba(255,255,255,.32);font-size:.74rem;text-align:center;padding-left:40px}
+ #wkb .wkl{display:flex;gap:6px;justify-content:center;margin:0 0 11px}
+ #wkb .wkl3{margin:0}
+ #wkb .wkl1{padding:0 5%}
+ #wkb .wkl2 .wkesp{flex:1.35 1 0;margin:0 4px}
+ #wkb .wkl2 .wkesp:first-child{margin-left:0}
+ #wkb .wkl2 .wkesp:last-child{margin-right:0}
+ #wkb #wkpop{display:none;position:absolute;height:54px;align-items:center;justify-content:center;border-radius:10px;background:#6d6962;color:#fff;font:400 2rem -apple-system,"SF Pro Text",system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.55);pointer-events:none;z-index:3}
+ #wkb #wkac{display:none;position:absolute;height:54px;padding:0 4px;gap:2px;align-items:center;border-radius:10px;background:#6d6962;box-shadow:0 4px 14px rgba(0,0,0,.55);pointer-events:none;z-index:4}
+ #wkb #wkac span{min-width:38px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:#fff;font:400 1.6rem -apple-system,"SF Pro Text",system-ui,sans-serif}
+ #wkb #wkac span.on{background:#FFD978;color:#1d1a10}
 }
 @media (max-width:760px){
- html body #wkb button.wk{border-radius:8px!important;border:0!important;background:#2a2620!important;color:#fff!important;-webkit-text-fill-color:#fff!important;box-shadow:0 1px 0 rgba(0,0,0,.6)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;padding:0!important;min-height:0!important;opacity:1!important}
- html body #wkb button.wk.wkesp{background:#1b1812!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important}
- html body #wkb button.wk.wkesp2{background:#2a2620!important;color:rgba(255,255,255,.6)!important;-webkit-text-fill-color:rgba(255,255,255,.6)!important}
- html body #wkb button.wk.on,html body #wkb button.wk.ap,html body #wkb button[data-wk="↵"]{background:linear-gradient(135deg,#FFD978,#D8A93A)!important;color:#1d1a10!important;-webkit-text-fill-color:#1d1a10!important}
- html body #wkb .wkfaixa button{color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;opacity:1!important}
- html body #wkb .wkfaixa .wkfecha{background:none!important;border:0!important;box-shadow:none!important}
- html body #wkb button:active{transform:none!important}
+ html body #wkb button.wk{flex:1 1 0;max-width:42px;height:45px;min-width:0;min-height:0;margin:0;padding:0;border-radius:6px!important;border:0!important;background:#5a5750!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:400 1.4rem/1 -apple-system,"SF Pro Text",system-ui,sans-serif!important;box-shadow:0 1px 0 rgba(0,0,0,.6)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;opacity:1!important;display:inline-flex;align-items:center;justify-content:center;transition:none!important;transform:none!important}
+ html body #wkb button.wk.wkesp{max-width:none;flex:1.3 1 0;background:#363430!important;font-size:.95rem!important}
+ html body #wkb button.wk.wkspc{flex:4.6 1 0;background:#5a5750!important;color:rgba(255,255,255,.75)!important;-webkit-text-fill-color:rgba(255,255,255,.75)!important;font-size:.95rem!important}
+ html body #wkb button.wk.wkret{flex:1.6 1 0;background:linear-gradient(135deg,#FFD978,#D8A93A)!important;color:#1d1a10!important;-webkit-text-fill-color:#1d1a10!important}
+ html body #wkb button.wk.on{background:#f2f0ea!important;color:#1c1b19!important;-webkit-text-fill-color:#1c1b19!important}
+ html body #wkb button.wk.wkesp.ap{background:#5a5750!important}
+ html body #wkb button.wk.wkle.ap,html body #wkb button.wk.wkspc.ap{background:#7a766e!important}
+ html body #wkb button.wk.wkret.ap{filter:brightness(.85)!important}
+ html body #wkb button.wk svg{pointer-events:none}
+ html body #wkb .wkfaixa button{flex:none;min-width:40px;height:36px;padding:0 6px;border-radius:9px;border:0!important;background:none!important;box-shadow:none!important;font-size:1.45rem;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;opacity:1!important}
+ html body #wkb .wkfaixa .wkfecha{margin-left:auto;color:rgba(255,255,255,.6)!important;-webkit-text-fill-color:rgba(255,255,255,.6)!important}
 }
 /* (04/12) CRM no celular: a lista rola sozinha, sem "escapar" para a página (o elástico do iPhone prendia o dedo e travava a tela) */
 html.mpcrm,html.mpcrm body{overscroll-behavior:none}
