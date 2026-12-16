@@ -122,7 +122,7 @@ module.exports = async (req, res) => {
       try { await require("./_dianaexec").recebida(corpo); } catch (_) {}
       try { await require("./_auto").wahaEvento(db, corpo); } catch (_) {}
       // conectou: puxa o histórico das últimas 48 h (padrão, 27/11)
-      try { if (corpo && corpo.event === "session.status" && corpo.payload && corpo.payload.status === "WORKING") await require("./_wahahist").marca(db, 48); } catch (_) {}
+      try { if (corpo && corpo.event === "session.status" && corpo.payload && corpo.payload.status === "WORKING") { if (!(await db.hget("waha:hist", "pendente"))) await require("./_wahahist").marca(db, 720, 180); } } catch (_) {} // 16/12: reconectou → puxa 30 dias, repassando por 3 h (histórico chega aos poucos)
     })();
     try { require("@vercel/functions").waitUntil(trabalho); } catch (_) { await trabalho; }
     return send(res, 200, { ok: true, recebido: true });

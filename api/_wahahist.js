@@ -20,14 +20,17 @@ async function garanteStore(url, sessao, H) {
 const CONFIG_NOVA = { noweb: { store: { enabled: true, fullSync: true } } };
 
 // marca para puxar (chamado no aviso de conexão)
-async function marca(db, horas) { if (db) await db.hset("waha:hist", "pendente", JSON.stringify({ em: Date.now(), horas: horas || 48, feitos: [] })); }
+// 16/12/2026: depois de ler o QR o celular manda o histórico AOS POUCOS (conversas vão aparecendo por vários minutos). Com `repeteMin`
+// a puxada não termina na 1ª passada: repassa a cada 10 min até esse prazo, só nas conversas novas ou que mudaram (não duplica: id da mensagem).
+async function marca(db, horas, repeteMin) { if (db) await db.hset("waha:hist", "pendente", JSON.stringify({ em: Date.now(), horas: horas || 48, feitos: [], vistos: {}, repeteAte: repeteMin ? Date.now() + repeteMin * 60000 : 0 })); }
 
 // uma rodada (relógio): puxa até acabar o tempo; guarda quais conversas já foram
 async function tick(db, maxMs) {
   if (!db) return { ok: false };
   let P; try { P = JSON.parse((await db.hget("waha:hist", "pendente")) || "null"); } catch { P = null; }
   if (!P) return { ok: true, nada: true };
-  const ate = Date.now() + (maxMs || 50000), desde = P.em / 1000 - (P.horas || 48) * 3600, feitos = new Set(P.feitos || []);
+  if (P.prox && Date.now() < P.prox) return { ok: true, esperando: Math.round((P.prox - Date.now()) / 1000) };
+  const vistos = P.vistos || {}, ate = Date.now() + (maxMs || 50000), desde = P.em / 1000 - (P.horas || 48) * 3600, feitos = new Set(P.feitos || []);
   const w = cfgWa(JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {});
   const H = { "X-Api-Key": w.key }, base = `${w.url}/api/${encodeURIComponent(w.sessao)}`;
   const r = await fetch(`${base}/chats?limit=400&sortBy=conversationTimestamp&sortOrder=desc`, { headers: H });
@@ -41,13 +44,18 @@ async function tick(db, maxMs) {
     const id = String((c.id && (c.id._serialized || c.id)) || ""), ts = +c.conversationTimestamp || +c.timestamp || 0;
     if (!id || feitos.has(id) || /status@|@newsletter|@broadcast|@g\.us/.test(id)) continue;
     if (ts && ts < desde) { feitos.add(id); continue; }
+    if (ts && vistos[id] === ts) { feitos.add(id); continue; } // repassada: conversa igual à da última vez
     if (Date.now() > ate) { acabou = false; break; }
     const L = await fetch(`${base}/chats/${encodeURIComponent(id)}/messages?limit=${(P.horas || 48) > 48 ? 400 : 80}&downloadMedia=false`, { headers: H }).then(x => x.ok ? x.json() : []).catch(() => []);
     for (const m of (L || []).filter(m => +m.timestamp >= desde)) { try { await salvar({ event: "message.any", session: w.sessao, payload: m }); msgs++; } catch (_) {} }
-    feitos.add(id); conv++;
+    feitos.add(id); conv++; if (ts) vistos[id] = ts;
+  }
+  if (acabou && P.repeteAte && Date.now() < P.repeteAte) { // histórico ainda chegando do celular: repassa daqui a 10 min
+    await db.hset("waha:hist", "pendente", JSON.stringify({ ...P, feitos: [], vistos, prox: Date.now() + 600000, total: (P.total || 0) + msgs }));
+    return { ok: true, conversas: conv, mensagens: msgs, repassa: true };
   }
   if (acabou) { await db.hdel("waha:hist", "pendente"); await db.hset("waha:hist", "ultimo", JSON.stringify({ em: Date.now(), conversas: feitos.size })); }
-  else await db.hset("waha:hist", "pendente", JSON.stringify({ ...P, feitos: [...feitos] }));
+  else await db.hset("waha:hist", "pendente", JSON.stringify({ ...P, feitos: [...feitos], vistos }));
   return { ok: true, conversas: conv, mensagens: msgs, acabou };
 }
 
