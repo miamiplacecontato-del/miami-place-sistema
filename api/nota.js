@@ -45,7 +45,7 @@ async function reciboDados(vid) {
   let st = V.status || ""; if (!st) try { const k = await require("./_mensagens").conecta(); try { st = ((await k.query("select status from public.vendas where id_mf=$1 limit 1", [+vid])).rows[0] || {}).status || ""; } finally { await k.end().catch(() => {}); } } catch (_) {}
   return { vid: V.id, status: st, data: dia.split("-").reverse().join("/"), vendedor: V.vendedorNome || "", obs: V.observacao || "",
     cli: { nome: val("nome") || V.clienteNome || "", tel: val("tel"), cpf: val("cpf"), email: val("email"), rua: val("rua"), numero: val("numero"), bairro: val("bairro"), cep: val("cep"), cidade: val("cidade"), uf: val("uf") },
-    itens: (V.itens || []).map(i => { const d = det.find(x => x.produtoId === i.produtoId) || {}; return { cod: i.produtoId, desc: d.produtoDescricao || i.produtoNome || "", q: i.quantidade, unit: i.valorCliente, descV: i.desconto, total: i.valorTotal, estado: d.estadoProdutoDescricao || "" }; }),
+    itens: (V.itens || []).map(i => { const d = det.find(x => x.produtoId === i.produtoId) || {}; return { cod: i.produtoId, desc: d.produtoDescricao || i.produtoNome || "", q: i.quantidade, unit: i.valorCliente, descV: i.desconto, total: i.valorTotal, estado: d.estadoProdutoDescricao || "", imei: d.imei1 || d.imei || "", serial: d.serialNumber || "" }; }),
     pags: (V.pagamentos || []).map(p => ({ forma: p.formaPagamentoDescricao || "", detalhes: p.detalhes || "", valor: p.valor, parcela: p.parcela || "" })) };
 }
 module.exports = async (req, res) => {
