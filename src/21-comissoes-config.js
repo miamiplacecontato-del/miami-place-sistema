@@ -18,10 +18,14 @@ function comMult(a){if(a<.4)return 0;if(a>=1)return 1;for(let i=1;i<COM_PONTOS.l
 function comPartes(L){return L.reduce((o,v)=>{const c=comVenda(v),tAcc=(v.dia||"")>=META_IND_INI+"-01"&&(v.dia||"")<COM_VOLTA+"-01"?COM_APARELHO:COM_ACESSORIO;o.apar+=c.apar/COM_APARELHO;o.acc+=c.acc/tAcc;return o},{apar:0,acc:0})}
 // A faixa do mês vem do fechamento do mês anterior: bateu 100% sobe, não bateu desce (nunca recalcula o que passou)
 function comNivel(k,m){let n=0,x=META_IND_INI;while(x<m){const q=comPartes(cxVendas(x).filter(v=>v.vend===vnome(k))),p=q.apar+q.acc;n=p/metaIndiv(x)>=1?Math.min(2,n+1):Math.max(0,n-1);x=addMonths(x+"-01",1).slice(0,7)}return n}
-function comJusta(k,m,Lx){const L=Lx||cxVendas(m).filter(v=>v.vend===vnome(k)),p=comPartes(L),meta=metaIndiv(m),metaAcc=Math.min(meta,metaAcess(m)),metaApar=meta-metaAcc,vendido=p.apar+p.acc,ating=vendido/meta,nivel=comNivel(k,m),mult=comMult(ating),variavel=Math.round(COM_FAIXAS[nivel].base*mult*100)/100,prox=ating>=1?Math.min(2,nivel+1):Math.max(0,nivel-1);
+// 16/12/2026 (Paulo: "as OS também entram na meta total"): manutenção (OS) de cada vendedor soma no "vendido" da meta individual.
+// Vem do servidor (op mp osmeta), a mesma conta do Retorno da Manutenção: valor limpo, sem contar em dobro.
+function osMetaCarrega(){if(S.osMeta||S.osMetaInd)return;S.osMetaInd=1;fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"mp",v:"osmeta"})}).then(r=>r.ok?r.json():{meses:{}}).catch(()=>({meses:{}})).then(j=>{S.osMeta=(j&&j.meses)||{};S.osMetaInd=0;if(S.tab==="mp"&&typeof mpVai==="function")mpVai(false);else if(typeof render==="function")render()})}
+function osVendMes(k,m){if(!S.osMeta){osMetaCarrega();return{liq:0,n:0}}const o=S.osMeta[m]||{},p=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase().split(/\s+/)[0],eu=p(vnome(k));for(const[n,v]of Object.entries(o))if(p(n)===eu)return v;return{liq:0,n:0}}
+function comJusta(k,m,Lx){const L=Lx||cxVendas(m).filter(v=>v.vend===vnome(k)),p=comPartes(L),os=osVendMes(k,m),meta=metaIndiv(m),metaAcc=Math.min(meta,metaAcess(m)),metaApar=meta-metaAcc,vendido=p.apar+p.acc+(+os.liq||0),ating=vendido/meta,nivel=comNivel(k,m),mult=comMult(ating),variavel=Math.round(COM_FAIXAS[nivel].base*mult*100)/100,prox=ating>=1?Math.min(2,nivel+1):Math.max(0,nivel-1);
   // conferência: aparelhos + acessórios tem que dar o total recebido das vendas (se não der, a tela avisa em vez de mostrar número errado)
-  const somaLiq=L.reduce((s,v)=>s+(+v.liq||0),0),confere=Math.abs(vendido-somaLiq)<=Math.max(1,somaLiq*0.001);
-  return{L,somaLiq,confere,apar:p.apar,acc:p.acc,vendido,meta,metaAcc,metaApar,ating,nivel,mult,variavel,total:variavel,atual:comSoma(L).com,prox,iph:L.filter(v=>v.iph).length}}
+  const somaLiq=L.reduce((s,v)=>s+(+v.liq||0),0),confere=Math.abs(p.apar+p.acc-somaLiq)<=Math.max(1,somaLiq*0.001);
+  return{L,somaLiq,confere,os,apar:p.apar,acc:p.acc,vendido,meta,metaAcc,metaApar,ating,nivel,mult,variavel,total:variavel,atual:comSoma(L).com,prox,iph:L.filter(v=>v.iph).length}}
 const comMerito=(n,m)=>m>=META_IND_INI&&m<COM_VOLTA&&META_PESSOAS.some(k=>vnome(k)===n);
 const comKey=n=>META_PESSOAS.find(k=>vnome(k)===n);
 // manutenção (5%) e bônus Pix por vendedor, calculados no servidor com o caixa e o cadastro (valor 1 e valor 2)

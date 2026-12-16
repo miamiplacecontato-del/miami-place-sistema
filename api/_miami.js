@@ -181,6 +181,15 @@ const consultas = {
   // todos os clientes com o que precisa para baixar (Meta, planilha, PDF); o Consumidor Padrão fica de fora
   // vendas item a item no formato do Mercado Fone (o mesmo que o app recebe), para a tela Metas do site rodar o código do app
   async trocas(q, b) { return require("./_trocas").lista(q, b); },
+  // 16/12/2026 (Paulo: "as OS também entram na meta total"): valor limpo da manutenção de cada vendedor por mês (mesma conta do Retorno)
+  async osmeta(q, b) {
+    const F = require("./_financas"), hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7), meses = {};
+    let m = mesOk(b.de) || (() => { const d = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 6, 1)); return d.toISOString().slice(0, 7); })();
+    for (let i = 0; i < 13 && m <= hoje; i++) { const r = await F.osRetorno(q, m), o = {};
+      for (const x of r.itens || []) { const k = String(x.vendedor || "SEM VENDEDOR").trim().toUpperCase() || "SEM VENDEDOR", y = o[k] || (o[k] = { liq: 0, n: 0 }); y.liq = Math.round((y.liq + x.liquido) * 100) / 100; y.n++; }
+      meses[m] = o; const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)); m = d.toISOString().slice(0, 7); }
+    return { meses };
+  },
   async appvendas(q, b) {
     const de = dataOk(b.de) || "2026-01-01";
     const K = ["vendaId", "dataVenda", "statusVenda", "vendedorNome", "tipoProdutoDescricao", "aparelhoDescricao", "produtoDescricao", "gbDescricao", "corDescricao", "estadoProdutoDescricao", "clienteId", "clienteNome", "imei1", "serialNumber", "obsItem", "quantidade", "valorTotal", "desconto", "valor", "valorCliente", "valorCusto", "lucro", "tipoVendaDescricao", "dataEntrada"];
