@@ -204,6 +204,23 @@ module.exports = async (req, res) => {
     // grupos do WhatsApp (o DataCrazy não traz): vêm do nosso banco de mensagens (WAHA), no mesmo formato das conversas
     // ----- Conversas 100% DIANA (fase 1): lidas do banco da DIANA e enviadas pelo WhatsApp dela -----
     // 🔁 FOLLOW-UP (api/_followup.js): lista quem sumiu; o vendedor revisa e envia (ou pula) cada mensagem
+    // 16/12/2026: aba Avaliação no Google (DIANA › Marketing) — api/_googleav.js
+    if (q.get("op") === "gav" || q.get("op") === "gav_envia" || q.get("op") === "gav_atualiza") {
+      const G = require("./_googleav"), db = store();
+      if (q.get("op") === "gav_atualiza") return send(res, 200, { google: await G.google(db, true) });
+      const k = await require("./_mensagens").conecta();
+      try {
+        if (q.get("op") === "gav") { const g = await G.google(db, false); return send(res, 200, { google: g, lista: (await G.lista(k, db, g)).filter(i => require("./_lib").vendedorVe(i.vendedor, euCrm)) }); }
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        const b = await readBody(req).catch(() => ({})), chat = String(b.chat || ""), tel8 = String(b.tel8 || "").replace(/\D/g, "").slice(-8), t = String(b.texto || "").trim();
+        if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net)$/.test(chat) || tel8.length !== 8 || !t) return send(res, 400, { error: { code: "dados", message: "Conversa ou texto inválido" } });
+        const L = require("./_lib"), quem = await L.nomeAssinatura(req).catch(() => null), c = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
+        const r = await require("./_dianamotor").waTexto(c, chat, L.assina(quem, t));
+        if (!r.ok) return send(res, 502, { error: { code: "waha", message: "WhatsApp não enviou: " + r.erro } });
+        await G.marca(db, tel8, quem);
+        return send(res, 200, { ok: true });
+      } finally { await k.end().catch(() => {}); }
+    }
     if (q.get("op") === "wfollow" || q.get("op") === "wfollow_envia" || q.get("op") === "wfollow_pula" || q.get("op") === "wfollow_auto" || q.get("op") === "wfollow_ia") {
       const F = require("./_followup"), k = await require("./_mensagens").conecta();
       try {
