@@ -15,8 +15,39 @@ const ERROS = {
 const OBJECOES = {
   preco: "Achou caro / preço", parcelamento: "Parcelamento / juros / entrada", troca_valor: "Valor da troca do usado", confianca: "Confiança (seminovo, garantia, procedência)", peca_trocada: "Peça trocada / recondicionado",
   disponibilidade: "Não tinha o modelo / cor / memória", prazo: "Prazo / urgência / entrega", pensar: "Vai pensar / falar com alguém", pesquisando: "Só pesquisando preço",
-  ir_loja: "Distância / ir até a loja", concorrencia: "Achou mais barato em outro lugar", outra: "Outra objeção", nenhuma: "Sem objeção"
+  ir_loja: "Distância / ir até a loja", concorrencia: "Achou mais barato em outro lugar",
+  bateria: "Bateria (saúde / duração)", quer_lacrado: "Quer lacrado / não aceita seminovo", ver_pessoalmente: "Quer ver pessoalmente antes", duvida_modelo: "Em dúvida entre modelos", limite_cartao: "Sem limite / sem entrada / sem dinheiro agora",
+  outra: "Outra objeção", nenhuma: "Sem objeção"
 };
+// 16/12/2026 (Paulo: "71% sem objeção? procure objeções mais pontuais, quero saber tudo"):
+// quando a IA marcou "nenhuma", o painel mostra o que de fato aconteceu com o lead (sumiu antes/depois do preço,
+// ainda conversando, comprou) e procura pistas de objeção no resumo da conversa.
+const OBJ_SIT = { sumiu_apos_preco: "Sumiu depois do preço (não disse o porquê)", sumiu_antes_preco: "Sumiu antes de receber o preço", loja_parou: "Loja não respondeu / parou de responder", em_conversa: "Ainda em conversa (sem objeção até agora)", comprou_sem: "Comprou sem objeção" };
+const OBJ_PISTA = [
+  ["peca_trocada", /pe[çc]a (trocada|n[ãa]o original|paralela)|n[ãa]o (é |seja |for )?original|recondicionad/],
+  ["bateria", /bateria (baixa|fraca|abaixo|ruim)|sa[úu]de da bateria (baixa|abaixo)|(preocup|d[úu]vida|questionou|reclamou)[^.]{0,40}bateria|bateria[^.]{0,30}(preocup|d[úu]vida|questionou)/],
+  ["quer_lacrado", /(?<![a-zà-ú])(só|apenas|somente) (quer|aceita|compra|pega)[^.]{0,20}lacrad|faz quest[ãa]o de lacrad|n[ãa]o (quer|aceita|gosta de)[^.]{0,20}seminov/],
+  ["limite_cartao", /limite (do|no) cart[ãa]o|sem limite|cart[ãa]o (n[ãa]o passa|recusad|sem limite)|n[ãa]o tem (o valor|dinheiro|condi[çc][ãa]o)|sem dinheiro/],
+  ["concorrencia", /mais barato|outra loja|outro lugar|concorr[êe]n/],
+  ["troca_valor", /(avalia[çc][ãa]o|valor) (baixa|baixo|da troca baixo)|achou (pouco|baixo)[^.]{0,30}(troca|avalia|aparelho)|valorizou pouco/],
+  ["parcelamento", /juros|parcela (alta|cara|pesada)|achou (a )?parcela|quer(ia)? mais parcelas|boleto|credi[áa]rio/],
+  ["ver_pessoalmente", /pessoalmente|ver de perto|ver o aparelho (na|em) loja|passar na loja|ir (at[ée] )?[àa] loja|visitar a loja/],
+  ["disponibilidade", /n[ãa]o (trabalha|trabalhamos|tinha|tem|temos)[^.]{0,30}(modelo|cor|mem[óo]ria|estoque|dispon)|sem estoque|em falta|indispon/],
+  ["duvida_modelo", /d[úu]vida entre|indecis|entre o iphone|compar(ar|ando|ou) (os |dois |dois )?modelos|diferen[çc]as? entre/],
+  ["pensar", /vai pensar|vou pensar|ia pensar|falar com (a |o )?(esposa|marido|m[ãa]e|pai|namorad|fam[íi]lia|s[óo]ci)/],
+  ["prazo", /s[óo] (no|em|para o) (m[êe]s|ano) que vem|mais (pra|para) frente|depois do sal[áa]rio|quando receber|s[óo] em (janeiro|fevereiro|mar[çc]o)/]
+];
+function objRefina(d, comprou) {
+  const p = d.objecao_principal || ""; if (!p) return ""; if (p !== "nenhuma") return p;
+  const lista = (d.objecoes || []).map(x => String(x).trim()).find(x => OBJECOES[x] && x !== "nenhuma"); if (lista) return lista;
+  if (comprou || d.resultado === "comprou" || d.pos_venda) return "comprou_sem";
+  const t = [d.resumo, d.objecao_trecho, ...(d.objecoes || [])].join(" ").toLowerCase();
+  for (const [k, re] of OBJ_PISTA) if (re.test(t)) return k;
+  if (d.resultado === "loja_nao_respondeu") return "loja_parou";
+  if (["em_negociacao", "vai_comprar"].includes(d.resultado)) return "em_conversa";
+  return d.so_orcamento || d.valor_citado || ["orcamento", "negociacao"].includes(d.fase) || d.resultado === "orcamento_sem_retorno" ? "sumiu_apos_preco" : "sumiu_antes_preco";
+}
+
 const RESULTADOS = {
   comprou: "Comprou", vai_comprar: "Vai comprar / combinou visita", em_negociacao: "Em negociação", orcamento_sem_retorno: "Só orçamento, sem retorno",
   perdido_preco: "Perdido por preço", perdido_outro: "Perdido por outro motivo", cliente_sumiu: "Cliente parou de responder", loja_nao_respondeu: "Loja não respondeu",
@@ -109,6 +140,7 @@ Regras:
 - ÁUDIO × TEXTO (dados reais da loja, 15/12/2026): conversas com 25–49% de áudio vendem 12,5% contra 3–4% das que são só texto ou quase tudo áudio. Use midia_tipo="audio" no 1º contato, para RETOMAR cliente parado (12 h+) e na objeção. O ORÇAMENTO vai por escrito (formato da calculadora): o cliente quer ler o valor. Se a loja já mandou 2 áudios seguidos na conversa, a próxima é texto.
 - PEÇA TROCADA NA OFERTA (Paulo, 14/12): se o aparelho que a loja vai oferecer tem peça trocada (tela, bateria, câmera — veja o ESTOQUE), a mensagem AVISA ANTES de passar o valor, com naturalidade e a garantia ("esse tem a bateria trocada por uma nova, com 9 meses de garantia, por isso sai mais em conta"). Nunca esconda. Quando o cliente pergunta se é original, a resposta é prova: midia_tipo = "video" mostrando Ajustes › Geral › Sobre › Peças e serviços.
 - PEÇA TROCADA (Paulo, 14/12): se o cliente não quer iPhone com peça trocada, tela/bateria/câmera não original, aparelho recondicionado, "mensagem de peça desconhecida" ou quer "tudo original", objecao_principal = "peca_trocada" (não use "confianca" nesse caso).
+- OBJEÇÕES MAIS PONTUAIS (Paulo, 16/12/2026): use a categoria mais específica que existir: "bateria" (saúde/duração da bateria), "quer_lacrado" (não aceita seminovo), "ver_pessoalmente" (quer ver/testar na loja antes), "duvida_modelo" (indeciso entre modelos/memórias), "limite_cartao" (sem limite, sem entrada, sem dinheiro agora). Se o campo "objecoes" tem alguma objeção, objecao_principal NUNCA é "nenhuma". "nenhuma" só quando o cliente não levantou barreira nenhuma.
 - COMPROU EM OUTRO LUGAR (Paulo, 14/12): se o cliente conta que comprou em OUTRA loja/outra pessoa ("já comprei", "peguei em outro lugar", "consegui sim" depois de a loja perguntar se ele achou), isso NÃO é compra nossa: resultado = "perdido_outro", fase = "perdido", motivo_perda = "comprou_outro_lugar", pos_venda = false. Só é pós-venda quando a compra foi COM A MIAMI PLACE (venda registrada ou pagamento/retirada aqui).
 - COMPRA FUTURA: se o cliente disse que compra mais para frente, compra_futura = true, resultado = "vai_comprar", fase = "compra_futura", e retomar_em_dias = quando ele disse (ex.: "mês que vem" ≈ 25).
 - DADOS: use o nome que aparece na conversa (nome_cliente). Modelo, memória e valor só se aparecem de verdade na conversa; não chute.
@@ -630,7 +662,7 @@ async function relatorio(db, o = {}) {
   const conv = rows.map(r => { const d = r.dados || {}, comp = V[String(r.tel || "").slice(-8)] || [];
     return { id: r.conv_id, tel: r.tel, nome: r.nome, atendente: r.atendente || "Sem vendedor definido", ultima: r.ultima_msg, nMsgs: r.n_msgs, nAudios: r.n_audios, tResp: r.t_resp, erro: r.erro,
       resultado: comp.length ? "comprou" : d.resultado || null, soOrcamento: !comp.length && !!d.so_orcamento, nota: d.nota_atendimento ?? null, temperatura: d.temperatura || "", produto: d.produto || "", valor: d.valor_citado || "",
-      resumo: d.resumo || "", objecao: d.objecao_principal || "", objecaoTrecho: d.objecao_trecho || "", erros: (d.erros || []).map(e => e.tipo).filter(e => !(e === "demorou_responder" && r.t_resp != null && r.t_resp <= 15)), vazio: !!d.vazio, comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0),
+      resumo: d.resumo || "", objecao: objRefina(d, comp.length > 0), objecaoTrecho: d.objecao_trecho || "", erros: (d.erros || []).map(e => e.tipo).filter(e => !(e === "demorou_responder" && r.t_resp != null && r.t_resp <= 15)), vazio: !!d.vazio, comprou: comp.length > 0, fat: comp.reduce((s, v) => s + (v.total || 0), 0),
       fase: comp.length ? (d.fase === "pos_venda" ? "pos_venda" : "comprou") : d.fase || "", iphone: d.iphone_procurado || "", condicao: d.condicao_procurada || "", troca: d.troca || "", valorNeg: d.valor_negociado || 0, futura: !!d.compra_futura, crm: d.crm && d.crm.feito ? d.crm.feito : "" }; });
   const validas = conv.filter(c => !c.vazio && c.resultado && c.resultado !== "nao_era_venda");
   const med = L => { const x = L.filter(v => v != null).sort((a, b) => a - b); return x.length ? x[Math.floor(x.length / 2)] : null; }, media = L => { const x = L.filter(v => v != null); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
@@ -641,12 +673,12 @@ async function relatorio(db, o = {}) {
     return { nome, atendimentos: L.length, nota, conversao: conv_, vendas: L.filter(c => c.comprou).length, fat: L.reduce((s, c) => s + c.fat, 0), soOrcamento: so, tResp: tr, pontos, erros: conta(L).slice(0, 5),
       resultados: L.reduce((m, c) => (m[c.resultado] = (m[c.resultado] || 0) + 1, m), {}) }; }).sort((a, b) => b.pontos - a.pontos);
   const comObj = validas.filter(c => c.objecao), ob = {};
-  for (const c of comObj) { const g = ob[c.objecao] = ob[c.objecao] || { tipo: c.objecao, nome: OBJECOES[c.objecao] || c.objecao, n: 0, compraram: 0, exemplos: [] }; g.n++; if (c.comprou) g.compraram++; if (c.objecaoTrecho && g.exemplos.length < 8) g.exemplos.push({ id: c.id, nome: c.nome, atendente: c.atendente, trecho: c.objecaoTrecho }); }
-  const objecoes = Object.values(ob).map(g => ({ ...g, pct: comObj.length ? g.n / comObj.length : 0 })).sort((a, b) => (a.tipo === "nenhuma") - (b.tipo === "nenhuma") || b.n - a.n);
+  for (const c of comObj) { const g = ob[c.objecao] = ob[c.objecao] || { tipo: c.objecao, nome: OBJECOES[c.objecao] || OBJ_SIT[c.objecao] || c.objecao, sit: !!OBJ_SIT[c.objecao], n: 0, compraram: 0, exemplos: [] }; g.n++; if (c.comprou) g.compraram++; const tr = c.objecaoTrecho || String(c.resumo || "").slice(0, 240); if (tr && g.exemplos.length < 8) g.exemplos.push({ id: c.id, nome: c.nome, atendente: c.atendente, trecho: tr, res: !c.objecaoTrecho }); }
+  const objecoes = Object.values(ob).map(g => ({ ...g, pct: comObj.length ? g.n / comObj.length : 0 })).sort((a, b) => (a.sit || a.tipo === "nenhuma") - (b.sit || b.tipo === "nenhuma") || b.n - a.n);
   const resultados = validas.reduce((m, c) => (m[c.resultado] = (m[c.resultado] || 0) + 1, m), {});
   const travadas = conv.filter(c => !c.resultado && c.erro), naoVenda = conv.filter(c => c.vazio || c.resultado === "nao_era_venda").length;
   return { dias, de, ate, total: conv.length, analisadas: validas.length, semVenda: naoVenda, travadas: travadas.length, erroIA: travadas.length ? travadas[0].erro : "", notaMedia: media(validas.map(c => c.nota)), soOrcamento: validas.filter(c => c.soOrcamento).length, compraram: validas.filter(c => c.comprou).length,
-    tResp: med(validas.map(c => c.tResp)), lentas: validas.filter(c => c.tResp != null && c.tResp > 30).length, erros: conta(validas), objecoes, comObjecao: comObj.length, resultados, atendentes, conversas: conv, NOMES: { ERROS, RESULTADOS, OBJECOES, FASES: FASE_NOME } };
+    tResp: med(validas.map(c => c.tResp)), lentas: validas.filter(c => c.tResp != null && c.tResp > 30).length, erros: conta(validas), objecoes, comObjecao: comObj.length, resultados, atendentes, conversas: conv, NOMES: { ERROS, RESULTADOS, OBJECOES: { ...OBJECOES, ...OBJ_SIT }, FASES: FASE_NOME } };
 }
 
 // ---------- o que o pessoal está procurando: iPhone (lacrado/seminovo), troca, fases do funil — período atual × anterior ----------
