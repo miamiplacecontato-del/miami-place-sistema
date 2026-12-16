@@ -197,7 +197,7 @@ async function planoContas(q, b) {
         sum(i.valor_total)::float8 valor, sum(coalesce(i.custo,0) * coalesce(i.quantidade,1))::float8 custo, count(*)::int n
       from public.venda_itens i join public.vendas v on v.loja_id=i.loja_id and v.id_mf=i.venda_id_mf
       where v.loja_id=$1 and v.status='concluido' and to_char(v.data,'YYYY-MM') = $2 group by 1, 2 order by 1, 3 desc`, [LOJA, m]);
-  const os = (await q(`select coalesce(sum(valor),0)::float8 v, count(*)::int n from public.caixa where loja_id=$1 and origem='OS' and to_char(data,'YYYY-MM') = $2`, [LOJA, m]))[0];
+  const os = (await q(`select coalesce(sum(valor),0)::float8 v, count(*)::int n from public.caixa where loja_id=$1 and origem='OS' and coalesce(forma,'')<>'LOJA' and to_char(data,'YYYY-MM') = $2`, [LOJA, m]))[0];
   let desp = []; try { desp = ((await require("./_financas").despesasLista(q, { mes: m })).itens || []).filter((x) => x.pago && String(x.pago_em || x.vencimento || "").slice(0, 7) === m); } catch (_) {}
   const receitas = {}; rec.forEach((r) => { const g = (receitas[r.grupo] = receitas[r.grupo] || { conta: r.grupo, valor: 0, custo: 0, n: 0, sub: [] }); g.valor += r.valor; g.custo += r.custo; g.n += r.n; g.sub.push({ conta: r.tipo, valor: r.valor, n: r.n }); });
   const R = Object.values(receitas); if (os.v) R.push({ conta: "1.5 Ordens de serviço", valor: os.v, custo: 0, n: os.n, sub: [] });

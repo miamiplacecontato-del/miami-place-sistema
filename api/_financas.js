@@ -84,6 +84,8 @@ async function osCaixa(idMf, os) {
     let n = 0;
     if (+os.situacaoId !== 2) for (const p of os.pagamentos || []) {
       if (p.sit !== "Pago") continue; const v = num(p.valor); if (!(v > 0)) continue;
+      // 16/12 (Paulo): forma "LOJA" = conserto de aparelho da própria loja: o valor SAI do caixa (saída), não é manutenção recebida
+      if (String(p.formaId) === "LOJA" || /^LOJA$/i.test(String(p.nome || "").trim())) { await k.query("insert into public.caixa (loja_id,data,valor,forma,banco,origem,observacao,venda_id_mf,fonte,parcelas,os_id_mf) values ($1,($2::date + time '12:00'),$3,'LOJA',null,'OS',$4,null,'os',null,$5)", [LOJA, data, -v, "Conserto de aparelho da loja · OS #" + cod, +idMf]); n++; continue; }
       const parc = Math.max(1, Math.min(21, +p.parc || 1));
       await k.query("insert into public.caixa (loja_id,data,valor,forma,banco,origem,observacao,venda_id_mf,fonte,parcelas,os_id_mf) values ($1,($2::date + time '12:00'),$3,$4,null,'OS',$5,null,'os',$6,$7)",
         [LOJA, data, p.mov === "Despesa" ? -v : v, t(p.nome, 60), "Pagamento da OS #" + cod + (os.cliente ? " · " + String(os.cliente).slice(0, 60) : ""), parc > 1 ? parc : null, +idMf]); n++;
@@ -110,7 +112,7 @@ const liquido = (forma, v, parc) => { const f = String(forma || "").toUpperCase(
 const custoOs = d => (d.servicos || []).reduce((a, s) => a + (+s.custo || 0) + (+s.taxa || 0), 0) + (d.pecas || []).reduce((a, p) => a + (+p.custo || 0) * (+p.q || 1) + (+p.taxa || 0), 0);
 // 16/12/2026 (Paulo: "manutenção é pra entrar SEMPRE no faturamento e no lucro"): a conta da OS vale para qualquer período (painel inicial usa de..ate)
 async function osPeriodo(q, de, ate) {
-  const R0 = await q("select c.os_id_mf id, c.valor::float8 valor, c.forma, c.parcelas, c.observacao, to_char(c.data,'YYYY-MM-DD') dia, so.codigo::text codigo from public.caixa c left join public.ordens_servico so on so.loja_id=c.loja_id and so.id_mf=c.os_id_mf where c.loja_id=$1 and c.fonte='os' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
+  const R0 = await q("select c.os_id_mf id, c.valor::float8 valor, c.forma, c.parcelas, c.observacao, to_char(c.data,'YYYY-MM-DD') dia, so.codigo::text codigo from public.caixa c left join public.ordens_servico so on so.loja_id=c.loja_id and so.id_mf=c.os_id_mf where c.loja_id=$1 and c.fonte='os' and coalesce(c.forma,'')<>'LOJA' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
   const mfR = await q("select valor::float8 valor, forma, parcelas, observacao, to_char(data,'YYYY-MM-DD') dia from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS' and data::date between $2::date and $3::date", [LOJA, de, ate]);
   // 08/12/2026: o pagamento da OS aparecia 2 vezes (lançado no Miami Phone E vindo do caixa do Mercado Fone "Pagamento da OS #60") e a manutenção do mês somava em dobro.
   // Mesma regra da comissão: se a OS está no caixa do Mercado Fone, vale o de lá.
@@ -129,7 +131,7 @@ async function osPeriodo(q, de, ate) {
 // custo de serviço/peça (entra 1 vez por OS, no 1º pagamento) e comissão de 5% do valor limpo.
 async function osRetorno(q, m) {
   const de = m + "-01", ate = ultimoDia(m), codMf = x => (String(x || "").match(/OS\s*#\s*(\d+)/i) || [])[1];
-  const R0 = await q("select c.os_id_mf::text id, c.valor::float8 valor, c.forma, c.parcelas, to_char(c.data,'YYYY-MM-DD') dia, 'Miami Phone' origem from public.caixa c where c.loja_id=$1 and c.fonte='os' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
+  const R0 = await q("select c.os_id_mf::text id, c.valor::float8 valor, c.forma, c.parcelas, to_char(c.data,'YYYY-MM-DD') dia, 'Miami Phone' origem from public.caixa c where c.loja_id=$1 and c.fonte='os' and coalesce(c.forma,'')<>'LOJA' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
   const mfR = await q("select valor::float8 valor, forma, parcelas, observacao, to_char(data,'YYYY-MM-DD') dia, 'Mercado Fone' origem from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS' and data::date between $2::date and $3::date", [LOJA, de, ate]);
   const doMf = new Set((await q("select observacao from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS'", [LOJA])).map(c => codMf(c.observacao)).filter(Boolean));
   const O = await q("select id_mf::text id, codigo::text codigo, cliente_nome cli, dados->>'vendedorNome' vend, dados->>'tecnicoNome' tec from public.ordens_servico where loja_id=$1", [LOJA]), porId = {}, porCod = {}; O.forEach(o => { porId[o.id] = o; porCod[o.codigo] = o; });
@@ -180,7 +182,7 @@ async function vendasCom(q, m, vendasComLucro, ign) {
 async function comExtras(q, m, ign) {
   const out = {}, de = k => out[k] || (out[k] = { os: { n: 0, bruto: 0, liq: 0, com: 0, itens: [] }, pix: { n: 0, dif: 0, com: 0, itens: [] } }), N = s => String(s || "").trim().toUpperCase() || "SEM VENDEDOR", r2 = x => Math.round(x * 100) / 100;
   // OS: o caixa do Mercado Fone ("Pagamento da OS #60") vale; se a OS só tem o lançamento do Miami Phone, vale esse. O vendedor vem da OS.
-  const C = await q("select c.valor::float8 valor, c.forma, c.parcelas, c.fonte, c.os_id_mf::text os, c.observacao from public.caixa c where c.loja_id=$1 and c.origem='OS' and to_char(c.data,'YYYY-MM')=$2 and c.valor > 0", [LOJA, m]);
+  const C = await q("select c.valor::float8 valor, c.forma, c.parcelas, c.fonte, c.os_id_mf::text os, c.observacao from public.caixa c where c.loja_id=$1 and c.origem='OS' and coalesce(c.forma,'')<>'LOJA' and to_char(c.data,'YYYY-MM')=$2 and c.valor > 0", [LOJA, m]);
   const O = await q("select id_mf::text id, codigo::text codigo, dados->>'vendedorNome' vend, cliente_nome cli from public.ordens_servico where loja_id=$1", [LOJA]);
   const porCod = {}, porId = {}; O.forEach(o => { porCod[o.codigo] = o; porId[o.id] = o; });
   const doMf = new Set(C.filter(c => c.fonte !== "os").map(c => (String(c.observacao || "").match(/OS\s*#\s*(\d+)/i) || [])[1]).filter(Boolean));
