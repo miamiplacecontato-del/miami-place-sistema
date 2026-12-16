@@ -204,10 +204,37 @@ function redisStore(cfg) {
     todas: () => cmd("KEYS", "*"), tipo: k => cmd("TYPE", k), get: k => cmd("GET", k), smembers: k => cmd("SMEMBERS", k), lrange: k => cmd("LRANGE", k, 0, -1)
   };
 }
+// 16/12/2026 — DADOS DO APP NO SUPABASE (tabela public.kv_hash), no lugar do Redis da Upstash.
+// O sistema gasta ~50 mil comandos/dia (1,5 milhão/mês) e o plano grátis da Upstash só dá 500 mil/mês: estourou 3 vezes
+// (24/11, 08/12, 16/12) e travou tudo. O Supabase não cobra por comando. Mesmas funções do Redis (hget/hset/...), então
+// o resto do código não muda. Para voltar ao Redis: variável KV_REDIS=1 na Vercel.
+let _kvPool = null, _kvOk = null;
+function kvPool() {
+  if (!_kvPool) { const { Pool } = require("pg"); _kvPool = new Pool({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false }, max: 3, idleTimeoutMillis: 8000, connectionTimeoutMillis: 10000 }); _kvPool.on("error", () => {}); }
+  return _kvPool;
+}
+async function kvQ(sql, p) {
+  if (!_kvOk) _kvOk = kvPool().query("create table if not exists public.kv_hash (k text not null, f text not null, v text, em timestamptz not null default now(), primary key (k, f)); alter table public.kv_hash enable row level security; revoke all on public.kv_hash from anon, authenticated;").catch(e => { _kvOk = null; throw e; });
+  await _kvOk; return (await kvPool().query(sql, p)).rows;
+}
+const kvS = v => v == null ? "" : typeof v === "string" ? v : String(v);
+function pgStore() {
+  return {
+    async hget(k, f) { const r = await kvQ("select v from public.kv_hash where k=$1 and f=$2", [k, kvS(f)]); return r.length ? r[0].v : null; },
+    async hset(k, f, v) { const r = await kvQ("insert into public.kv_hash (k, f, v) values ($1, $2, $3) on conflict (k, f) do update set v = excluded.v, em = now() returning (xmax = 0) as novo", [k, kvS(f), kvS(v)]); return r[0] && r[0].novo ? 1 : 0; },
+    async hsetnx(k, f, v) { const r = await kvQ("insert into public.kv_hash (k, f, v) values ($1, $2, $3) on conflict (k, f) do nothing returning 1 as ok", [k, kvS(f), kvS(v)]); return r.length > 0; },
+    async hdel(k, f) { const r = await kvQ("delete from public.kv_hash where k=$1 and f=$2 returning 1", [k, kvS(f)]); return r.length; },
+    async hgetall(k) { const o = {}; for (const x of await kvQ("select f, v from public.kv_hash where k=$1", [k])) o[x.f] = x.v; return o; },
+    async keys() { return (await kvQ("select distinct k from public.kv_hash where k like 'c:%'")).map(x => x.k); },
+    async todas() { return (await kvQ("select distinct k from public.kv_hash")).map(x => x.k); },
+    tipo: async () => "hash", get: async () => null, smembers: async () => [], lrange: async () => []
+  };
+}
 function store() {
+  if (process.env.DEV_DB_FILE) return fileStore();
+  if (process.env.SUPABASE_DB_URL && process.env.KV_REDIS !== "1") return pgStore();
   const cfg = redisCfg();
   if (cfg) return redisStore(cfg);
-  if (process.env.DEV_DB_FILE) return fileStore();
   return null;
 }
 
