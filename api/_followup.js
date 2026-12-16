@@ -71,7 +71,10 @@ async function marca(k, chat, passo, acao, por) { await esquema(k); await k.quer
 // ---------- AUTOMÁTICO ----------
 const CFG_PADRAO = { ligado: false, porVez: 3, maxDia: 60 }; // começa desligado; até 3 a cada 2 min e no máximo 60 por dia (protege o número)
 async function cfgAuto(db) { try { return Object.assign({}, CFG_PADRAO, JSON.parse((db && await db.hget("fu:auto", "v")) || "{}")); } catch { return { ...CFG_PADRAO }; } }
-async function cfgSalva(db, c) { const v = { ligado: !!c.ligado, porVez: Math.max(1, Math.min(10, Math.round(+c.porVez || 3))), maxDia: Math.max(5, Math.min(300, Math.round(+c.maxDia || 60))) }; await db.hset("fu:auto", "v", JSON.stringify(v)); return v; }
+async function cfgSalva(db, c) { const v = { ligado: !!c.ligado, porVez: Math.max(1, Math.min(10, Math.round(+c.porVez || 3))), maxDia: Math.max(5, Math.min(300, Math.round(+c.maxDia || 60))) };
+  // 16/12: lista de vendedores cujos clientes recebem o automático (sem lista = todos, como antes)
+  if (Array.isArray(c.vendedores)) v.vendedores = [...new Set(c.vendedores.map(x => String(x).trim()).filter(Boolean))].slice(0, 30); else { const ant = await cfgAuto(db); if (Array.isArray(ant.vendedores)) v.vendedores = ant.vendedores; }
+  await db.hset("fu:auto", "v", JSON.stringify(v)); return v; }
 // roda no relógio do servidor (a cada ~2 min): manda até "porVez" follow-ups, no horário permitido e no limite por cliente
 async function tickAuto(db) {
   const cfg = await cfgAuto(db); if (!cfg.ligado) return { ligado: false };
@@ -85,6 +88,7 @@ async function tickAuto(db) {
     const itens = await lista(k);
     for (const c of itens) {
       if (out.enviados >= cfg.porVez || jaHoje + out.enviados >= cfg.maxDia) break;
+      if (Array.isArray(cfg.vendedores) && !String(c.vendedor || "").split(/,\s*/).some(v => cfg.vendedores.some(w => w.toUpperCase() === v.trim().toUpperCase()))) { out.foraVend = (out.foraVend || 0) + 1; continue; } // vendedor fora do automático: só à mão
       if (c.horasLoja < 2) { out.pulados++; continue; }            // a loja falou com ele há pouco: não atropela o vendedor
       const chave = String(c.tel || c.chat).replace(/\D/g, "") || c.chat;
       if (rg.ligado && rg.maxDia > 0) {
