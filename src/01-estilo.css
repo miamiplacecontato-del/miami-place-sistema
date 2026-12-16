@@ -1774,3 +1774,11 @@ html.mpcrm body:not(.chatcheio) #dianaConteudo{overscroll-behavior-y:contain;-we
 
 /* (16/12) OS: linha de serviço/peça/pagamento tocável para editar */
 tr[data-osed]{cursor:pointer}tr[data-osed]:hover td{background:rgba(18,60,192,.05)}tr.osedit td{background:rgba(18,60,192,.12)!important;font-weight:600}
+
+/* (16/12) Painel do Miami Phone: a 2ª linha de atalhos (Alertas / Mínimo / Aniversariantes) estava preta com texto ilegível — agora clara como os atalhos de cima */
+html.mpsite #main .mpatalhos .mpat.c3{background:#fff!important;border:1px solid #c9d3e6!important;color:#1b2a4a!important;-webkit-text-fill-color:#1b2a4a!important;box-shadow:none!important}
+html.mpsite #main .mpatalhos .mpat.c3 i{color:#3b5bdb!important}
+html.mpsite #main .mpatalhos .mpat.c3.mpatw{background:#fff8e6!important;border-color:#f0b429!important;color:#7a4b00!important;-webkit-text-fill-color:#7a4b00!important}
+html.mpsite #main .mpatalhos .mpat.c3.mpatw i{color:#d99a00!important}
+html.mpsite #main .mpatalhos .mpat.c3.mpat1{background:#eef2ff!important;border-color:#5c7cfa!important;color:#2b3fa0!important;-webkit-text-fill-color:#2b3fa0!important}
+html.mpsite #main .mpatalhos .mpat.c3:hover{filter:brightness(.97)}
