@@ -16,6 +16,8 @@ alter table public.venda_extra add column if not exists modelo text;
 alter table public.venda_extra add column if not exists pelo_site boolean not null default false;
 alter table public.venda_extra add column if not exists tipo_local text;
 alter table public.venda_extra add column if not exists vendedor_local text;
+alter table public.venda_extra add column if not exists obs text;
+alter table public.venda_extra add column if not exists pag_det jsonb;
 create table if not exists public.venda_log (id bigserial primary key, venda_id_mf bigint not null, acao text, antes jsonb, novo jsonb, criado timestamptz default now());
 create table if not exists public.aparelho_rastreio (id bigserial primary key, venda_id_mf bigint not null, serial text, imei text, email text, modelo text, capacidade text, cor text, bateria text, valor numeric, cliente_id_mf bigint, cliente_nome text, vendedor text, data timestamptz default now());
 create index if not exists aparelho_rastreio_venda on public.aparelho_rastreio (venda_id_mf);
@@ -148,6 +150,10 @@ async function vendedorLocalSalva(id, nome) { if (!(+id > 0) || nome === undefin
 async function extraSalva(id, e = {}) { if (await simulado(id)) return; const k = await conecta(); try { await k.query("insert into public.venda_extra (id_mf,termo,canal,obs_interna) values ($1,$2,$3,$4) on conflict (id_mf) do update set termo=excluded.termo,canal=excluded.canal,obs_interna=excluded.obs_interna,atualizado=now()", [id, (["lacr", "semi"].includes(e.termo) || /^t_[a-z0-9]{4,24}$/.test(String(e.termo || ""))) ? e.termo : null, txt(e.canal, 40), txt(e.obsInt, 500)]); } finally { await k.end(); } await modeloSalva(id, e.modelo); }
 // venda feita na tela do site mas gravada no Mercado Fone: marca para aparecer com a etiqueta "site"
 async function marcaSite(id) { if (!(+id > 0) || await simulado(id)) return; const k = await conecta(); try { await k.query("insert into public.venda_extra (id_mf,pelo_site) values ($1,true) on conflict (id_mf) do update set pelo_site=true", [+id]); } finally { await k.end(); } }
+// 16/12/2026 (Paulo: "a observação de pagamento não está sendo salva e não sai no termo"): o Mercado Fone (via n8n) não guarda
+// a observação da venda nem a dos pagamentos desde 02/12 — o Miami Phone guarda a sua cópia e o recibo/termo/edição usam ela.
+async function obsSalva(id, obs, dets) { if (!(+id > 0) || await simulado(id)) return; const o = obs == null ? null : String(obs).slice(0, 500), d = Array.isArray(dets) ? JSON.stringify(dets.map(x => String(x || "").slice(0, 200))) : null; if (o == null && d == null) return; const k = await conecta(); try { await k.query("insert into public.venda_extra (id_mf, obs, pag_det) values ($1,$2,$3::jsonb) on conflict (id_mf) do update set obs=coalesce($2, venda_extra.obs), pag_det=coalesce($3::jsonb, venda_extra.pag_det), atualizado=now()", [+id, o, d]); } finally { await k.end(); } }
+async function obsLe(id) { const k = await conecta(); try { const x = (await k.query("select obs, pag_det from public.venda_extra where id_mf=$1", [+id])).rows[0] || {}; return { obs: x.obs || "", dets: Array.isArray(x.pag_det) ? x.pag_det : [] }; } finally { await k.end(); } }
 async function extraLe(id) { const k = await conecta(); try { const x = (await k.query("select termo, canal, obs_interna, modelo, tipo_local, vendedor_local from public.venda_extra where id_mf=$1", [id])).rows[0] || {}; const a = (await k.query("select serial, imei, email, modelo, capacidade cap, cor, bateria bat, detalhes from public.aparelho_rastreio where venda_id_mf=$1 order by id", [id])).rows; return { termo: x.termo || "", canal: x.canal || "", obsInt: x.obs_interna || "", modelo: x.modelo || "", tipoLocal: x.tipo_local || "", vendedorLocal: x.vendedor_local || "", aparelhos: a }; } finally { await k.end(); } }
 // Guarda a venda como estava antes de editar, para dar para conferir ou voltar
 // depois de editar no Mercado Fone: grava data, vendedor e tipo de venda no banco na hora (a sincronização confirma depois)
@@ -183,4 +189,4 @@ async function produtoGrava(p) {
       [LOJA, +p.id, JSON.stringify(p), n(p.quantidade) || 0, n(p.valorCusto), n(p.valorVenda), t(p.corDescricao), t(p.gbDescricao), t(p.estadoProdutoDescricao), t(p.imei), t(p.imei2), t(p.serialNumber), t(p.aparelhoDescricao), t(p.descricao), t(p.tipoProdutoDescricao)]); }
   finally { await k.end().catch(() => {}); }
 }
-module.exports = { produtoLe, produtoGrava, vendaCabecalho, marcaSite, modeloSalva, tipoLocalSalva, vendedorLocalSalva, consertoSalva, osExtraLe, osExtraSalva, aparelhosSalva, extraSalva, extraLe, logSalva, generoSalva, salvar, cancelar, carrega, recibo, ehSite, BASE, ESQ };
+module.exports = { obsSalva, obsLe, produtoLe, produtoGrava, vendaCabecalho, marcaSite, modeloSalva, tipoLocalSalva, vendedorLocalSalva, consertoSalva, osExtraLe, osExtraSalva, aparelhosSalva, extraSalva, extraLe, logSalva, generoSalva, salvar, cancelar, carrega, recibo, ehSite, BASE, ESQ };

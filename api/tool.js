@@ -813,10 +813,10 @@ async function osSalvar(res, b) {
 async function vendaCarrega(res, b) {
   try {
     const id = +b.id; if (!id) throw new McpError("valor", "Faltou a venda");
-    const { V } = await vendaAtual(id), ex = await require("./_sitevenda").extraLe(id).catch(() => ({}));
-    send(res, 200, { id, status: V.status || "concluido", data: String(V.dataVenda || "").replace(" ", "T").slice(0, 16), cli: { id: +V.clienteId || 0, nome: V.clienteNome || "" }, vendedorId: V.vendedorId || "", tipoVendaId: V.tipoVendaId || "", tipoLocal: ex.tipoLocal || "", entrega: +V.tipoEntregaId === 1 ? 1 : 2, obs: V.observacao || "", termo: ex.termo || "", canal: ex.canal || (String(V.canalVendaId) === "14977" ? "LOJA" : ""), obsInt: ex.obsInt || "", modelo: ex.modelo || "", aparelhos: ex.aparelhos || [],
+    const { V } = await vendaAtual(id), ex = await require("./_sitevenda").extraLe(id).catch(() => ({})), ob = await require("./_sitevenda").obsLe(id).catch(() => ({ obs: "", dets: [] }));
+    send(res, 200, { id, status: V.status || "concluido", data: String(V.dataVenda || "").replace(" ", "T").slice(0, 16), cli: { id: +V.clienteId || 0, nome: V.clienteNome || "" }, vendedorId: V.vendedorId || "", tipoVendaId: V.tipoVendaId || "", tipoLocal: ex.tipoLocal || "", entrega: +V.tipoEntregaId === 1 ? 1 : 2, obs: V.observacao || ob.obs || "", termo: ex.termo || "", canal: ex.canal || (String(V.canalVendaId) === "14977" ? "LOJA" : ""), obsInt: ex.obsInt || "", modelo: ex.modelo || "", aparelhos: ex.aparelhos || [],
       itens: (V.itens || []).map(i => ({ id: i.id, produtoId: i.produtoId, nome: i.produtoNome || "", q: +i.quantidade || 1, vu: +i.valorUnitario || 0, vc: +i.valorCliente || +i.valorUnitario || 0, d: +i.desconto || 0, custo: +i.valorCusto || 0, obs: i.observacao || "" })),
-      pags: (V.pagamentos || []).map(p => ({ id: p.id, formaId: p.formaPagamentoId, nome: p.formaPagamentoDescricao || "", valor: +p.valor || 0, parcela: +p.parcela || null, det: p.detalhes || "" })) });
+      pags: (V.pagamentos || []).map((p, k) => ({ id: p.id, formaId: p.formaPagamentoId, nome: p.formaPagamentoDescricao || "", valor: +p.valor || 0, parcela: +p.parcela || null, det: p.detalhes || ob.dets[k] || "" })) });
   } catch (e) { mcpErro(res, e); }
 }
 // Editar a venda. Sem b.itens/b.pagamentos, produtos e pagamentos vão exatamente como estão
@@ -866,6 +866,7 @@ async function vendaEditar(res, b) {
     if (Array.isArray(b.pagamentos) && st === "concluido" && cx1.n && cx1.n !== nova.pagamentos.length) aviso += "O caixa do Mercado Fone ficou com " + cx1.n + " lançamento" + (cx1.n === 1 ? "" : "s") + " para " + nova.pagamentos.length + " pagamento" + (nova.pagamentos.length === 1 ? "" : "s") + ". Confira lá. ";
     await require("./_rastreio").guarda(dep.V).catch(() => {});
     // 16/12 (Paulo: "tem um número que não atualizou"): a edição grava itens e pagamentos no banco próprio NA HORA (antes a lista mostrava o valor antigo até o sync completo)
+    try { await require("./_sitevenda").obsSalva(id, m.observacao != null ? m.observacao : null, Array.isArray(b.pagamentos) ? b.pagamentos.map(p => p.detalhes || "") : null); } catch (_) {}
     try { const DV = dep.V; await require("./_mfsync").vendaLocalUma({ ...DV, status: DV.status || st }, id, { clienteNome: DV.clienteNome, vendedorNome: DV.vendedorNome, tipoVendaNome: DV.tipoVendaDescricao, tipoEntregaNome: DV.tipoEntregaDescricao, formaNome: fid => ((DV.pagamentos || []).find(p => +p.formaPagamentoId === +fid) || {}).formaPagamentoDescricao || null }); } catch (e) { console.info("venda local:", e.message); }
     try { if (b.extra) await sv.extraSalva(id, b.extra); if (m.tipoVendaId != null) await sv.tipoLocalSalva(id, tipoEhReal(m.tipoVendaId) ? null : tipoNomeLocal(m.tipoVendaId)); if (m.vendedorId != null) await sv.vendedorLocalSalva(id, vendedorEhReal(m.vendedorId) ? null : vendedorNomeLocal(m.vendedorId)); if (Array.isArray(b.aparelhos)) await sv.aparelhosSalva(id, b.aparelhos, { clienteId: nova.clienteId, clienteNome: nova.clienteNome, vendedor: dep.V.vendedorNome }); } catch (e) { aviso += "Termo, canal ou aparelho da troca não salvaram: " + String(e.message).slice(0, 80) + ". "; }
     if (cx0.n !== cx1.n || Math.abs(cx0.soma - cx1.soma) > .01) aviso += `O caixa desta venda mudou (${cx0.n} → ${cx1.n} lançamentos, R$ ${cx0.soma.toFixed(2)} → R$ ${cx1.soma.toFixed(2)}). Confira no Mercado Fone. `;
@@ -929,6 +930,7 @@ async function vendaCriar(res, b) {
     // 14/12: tudo junto (Promise.all) em vez de uma por vez: a venda volta para a tela ~2 s mais rápido
     await Promise.all([
       (async () => { if (Array.isArray(b.aparelhos) && b.aparelhos.length && venda.status === "concluido") { try { await require("./_sitevenda").aparelhosSalva(+id, b.aparelhos, { clienteId: venda.clienteId, clienteNome: b.clienteNome, vendedor: (VENDA_OPCOES.vendedores.find(x => x[0] === venda.vendedorId) || [])[1] }); } catch (e) { aviso += " A venda salvou, mas o aparelho da troca não entrou no rastreio."; } } })(),
+      (async () => { try { await require("./_sitevenda").obsSalva(+id, b.observacao || "", (b.pagamentos || []).map(p => p.detalhes || "")); } catch (e) { aviso += " A observação não salvou no Miami Phone."; } })(),
       (async () => { try { await require("./_sitevenda").marcaSite(+id); } catch (e) { aviso += " A etiqueta site não foi gravada."; } })(),
       (async () => { if (b.extra) { try { await require("./_sitevenda").extraSalva(+id, b.extra); } catch (e) { aviso += " Termo, canal ou modelo de venda não salvaram no Miami Phone."; } } })(),
       (async () => { try { await require("./_sitevenda").tipoLocalSalva(+id, tipoEhReal(b.tipoVendaId) ? null : tipoNomeLocal(b.tipoVendaId)); } catch (e) { aviso += " O tipo de venda próprio não salvou no Miami Phone."; } })(),

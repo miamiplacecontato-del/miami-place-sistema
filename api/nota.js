@@ -43,10 +43,11 @@ async function reciboDados(vid) {
   const dia = String(V.dataVenda || "").slice(0, 10), mf = await session(cfg("MERCADO_FONE")), det = itens(parse(await mf.call("Consultar_Venda_Detalhe", { dataVendaInicial: dia, dataVendaFinal: dia }))).filter(x => String(x.vendaId) === String(vid));
   const cad = (await doCadastro(V.clienteId, V.clienteNome).catch(() => null)) || {}, bas = (await daVenda(vid).catch(() => null)) || {}, val = k => cad[k] || bas[k] || "";
   let st = V.status || ""; if (!st) try { const k = await require("./_mensagens").conecta(); try { st = ((await k.query("select status from public.vendas where id_mf=$1 limit 1", [+vid])).rows[0] || {}).status || ""; } finally { await k.end().catch(() => {}); } } catch (_) {}
-  return { vid: V.id, status: st, data: dia.split("-").reverse().join("/"), vendedor: V.vendedorNome || "", obs: V.observacao || "",
+  const ob = await require("./_sitevenda").obsLe(vid).catch(() => ({ obs: "", dets: [] }));
+  return { vid: V.id, status: st, data: dia.split("-").reverse().join("/"), vendedor: V.vendedorNome || "", obs: V.observacao || ob.obs || "",
     cli: { nome: val("nome") || V.clienteNome || "", tel: val("tel"), cpf: val("cpf"), email: val("email"), rua: val("rua"), numero: val("numero"), bairro: val("bairro"), cep: val("cep"), cidade: val("cidade"), uf: val("uf") },
     itens: (V.itens || []).map(i => { const d = det.find(x => x.produtoId === i.produtoId) || {}; return { cod: i.produtoId, desc: d.produtoDescricao || i.produtoNome || "", q: i.quantidade, unit: i.valorCliente, descV: i.desconto, total: i.valorTotal, estado: d.estadoProdutoDescricao || "", imei: d.imei1 || d.imei || "", serial: d.serialNumber || "" }; }),
-    pags: (V.pagamentos || []).map(p => ({ forma: p.formaPagamentoDescricao || "", detalhes: p.detalhes || "", valor: p.valor, parcela: p.parcela || "" })) };
+    pags: (V.pagamentos || []).map((p, k) => ({ forma: p.formaPagamentoDescricao || "", detalhes: p.detalhes || ob.dets[k] || "", valor: p.valor, parcela: p.parcela || "" })) };
 }
 module.exports = async (req, res) => {
   if (!(await requireAuth(req, res))) return;
