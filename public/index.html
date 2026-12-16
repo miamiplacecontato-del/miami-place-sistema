@@ -6850,7 +6850,7 @@ function dianaFollow(){const F=S.fu;fuCarrega();const B="background:#171719;bord
  const fil=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${bt('data-fupasso=""',"Todos ("+T.length+")",F.passo==="")}${P.map(([h,n],i)=>bt(`data-fupasso="${i}"`,n+" ("+T.filter(x=>x.passo===i).length+")",F.passo===String(i))).join("")}</div>
   ${VS.length>1?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${bt('data-fuvend=""',"Todos os vendedores",!F.vend)}${VS.map(v=>bt(`data-fuvend="${esc(v)}"`,esc(v),F.vend===v)).join("")}</div>`:""}`;
  const tc={quente:"#EF4444",morno:"#F59E0B",frio:"#60A5FA"};
- const card=x=>`<div style="${B};padding:14px;display:flex;flex-direction:column;gap:8px">
+ const card=x=>`<div data-chat="fu:${esc(x.id)}" style="${B};padding:14px;display:flex;flex-direction:column;gap:8px">
   <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b data-fuprev="${esc(x.id)}" style="color:#F4F4F5;font-size:.95rem;cursor:pointer;text-decoration:underline dotted #52525B">${esc(x.nome)}</b><div style="color:#A1A1AA;font-size:.74rem">${esc(fone(x.tel))}${x.vendedor?" · "+esc(x.vendedor):""} · sem responder há <b style="color:#E4E4E7">${fuTempo(x.parado)}</b></div></div>
    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><span style="border:1px solid #E5B94F66;color:#FFD978;border-radius:6px;padding:1px 7px;font-size:.7rem;white-space:nowrap">${esc(x.passoNome)}</span>${x.temp?`<span style="border:1px solid ${tc[x.temp]||"#555"}88;color:${tc[x.temp]||"#ccc"};border-radius:6px;padding:1px 7px;font-size:.7rem">${esc(x.temp)}</span>`:""}</div></div>
   ${x.chance!=null||x.obj||x.dor?`<div style="display:flex;gap:6px;flex-wrap:wrap;font-size:.72rem">${x.chance!=null?`<span style="background:#101014;border:1px solid #26262C;border-radius:6px;padding:1px 7px">🎯 chance <b style="color:${x.chance>=60?"#22C55E":x.chance>=35?"#EAB308":"#EF4444"}">${x.chance}%</b></span>`:""}${x.obj?`<span style="background:#101014;border:1px solid #26262C;border-radius:6px;padding:1px 7px">🛑 ${esc(x.obj)}</span>`:""}${x.dor?`<span style="background:#101014;border:1px solid #26262C;border-radius:6px;padding:1px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">💭 ${esc(x.dor)}</span>`:""}</div>`:""}
@@ -6869,10 +6869,15 @@ document.addEventListener("click",async e=>{if(!e.target.closest||S.dianaSub!=="
  const id=t.dataset.fuenvia||t.dataset.fupula||t.dataset.fuabre,x=((F.d||{}).itens||[]).find(y=>y.id===id);if(!x)return;
  if(t.hasAttribute("data-fuabre")){S.crmSub="conversas";history.pushState({},"","#crm/conversas");S.tab="crm";route();abreChat({id:x.id,tel:x.tel,nome:x.nome,quem:x.vendedor||"",foto:""});return}
  const pula=t.hasAttribute("data-fupula"),txt=((F.edit||{})[id]??x.texto).trim();if(!pula&&!txt)return toast("Mensagem vazia");
- F.roda=id;mpVai(false);
+  F.env[id]=1;mpVai(false);
  try{const r=await fetch("/api/dc?op="+(pula?"wfollow_pula":"wfollow_envia"),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat:id,passo:x.passo,texto:txt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);
-  F.env[id]=1;toast(pula?"Pulado: "+x.nome+" volta no próximo passo":"✓ Enviado para "+x.nome)}catch(er){toast("Não deu: "+er.message)}
- F.roda=null;mpVai(false)},true);
+  toast(pula?"Pulado: "+x.nome+" volta no próximo passo":"✓ Enviado para "+x.nome)}catch(er){delete F.env[id];toast("Não deu para "+x.nome+": "+er.message+" — voltou para a lista")}
+ mpVai(false)},true);
+// 16/12/2026 (Paulo: "quero que os clientes que ele vai mandando vão saindo da lista instantaneamente, ao vivo"):
+// enquanto a tela de Follow-up está aberta, recarrega a fila a cada 15 s em silêncio — quem a DIANA (automático) ou outro vendedor
+// já mandou some sozinho, e o contador "enviados hoje" anda junto.
+setInterval(()=>{try{if(S.dianaSub!=="followup"||document.hidden||!document.querySelector("[data-fuatu]"))return;const F=S.fu;if(!F||!F.d||F.carr||F.roda)return;if(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-futxt]"))return;fuCarrega(true)}catch(_){}},15000);
+
 
 // ===== PRÉVIA DO FOLLOW-UP (15/12/2026, pedido do Paulo) =====
 // Clicar no nome ou em "👁 Prévia + IA" abre por cima: as últimas mensagens da conversa (com fotos e áudios) e a análise da DIANA,
