@@ -11770,6 +11770,15 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=
 },true);
 document.addEventListener("change",async e=>{const i=e.target.closest&&e.target.closest("[data-ctimporta]");if(!i||!i.files||!i.files[0])return;const conta=i.dataset.ctimporta;try{const f=i.files[0];let txt=await f.text();if(/�/.test(txt)){const b=await f.arrayBuffer();txt=new TextDecoder("latin1").decode(b)}const linhas=mxLeExtrato(txt);if(!linhas.length)return toast("⚠️ Não achei lançamentos nesse arquivo. Use OFX ou CSV.");toast("⏳ Importando "+linhas.length+" lançamentos…");const r=await vnPost({op:"extratoImporta",conta,linhas});toast("✓ "+r.novos+" novos"+(r.repetidos?" · "+r.repetidos+" já estavam":""));mxLimpa("conciliacao");render(true)}catch(x){toast("⚠️ "+x.message)}finally{i.value=""}},true);
 
+// 16/12/2026 (Paulo: "quando eu finalizo a venda ela não aparece na hora na lista, demora uns 3 minutos"):
+// a tela nova de venda (PDV) não mandava o app reler as vendas — a lista só mudava quando o guardado vencia (até 4 min).
+// Agora qualquer venda criada, editada, finalizada ou cancelada faz o app reler na hora: vendas do mês, retorno do servidor, pré-vendas e listas do Miami Phone.
+let _vdAtuT=0;function vdAtualizaJa(){clearTimeout(_vdAtuT);_vdAtuT=setTimeout(()=>{try{if(typeof loadVendas==="function")loadVendas(true,true)}catch(_){}
+ try{const m=String(typeof TODAY!=="undefined"?TODAY:new Date().toISOString()).slice(0,7);if(S.rtSrv&&S.rtSrv[m]){S.rtSrv[m].em=0;S.rtSrv[m].carr=false}if(typeof rtSrvCarrega==="function")rtSrvCarrega(m)}catch(_){}
+ try{if(typeof loadPreVenda==="function")loadPreVenda(true)}catch(_){}
+ try{if(S.mp&&S.mp.dados){for(const k of Object.keys(S.mp.dados))if(/^(vendaslista|dash|painel|retorno|vendas|metas|rel)\|/.test(k))delete S.mp.dados[k];if(S.tab==="mp"&&!S.vdPag&&!S.mp.form&&document.getElementById("mpCorpo"))mpPinta()}}catch(_){}},300)}
+{const _vp=vnPost;vnPost=async corpo=>{const j=await _vp(corpo);if(corpo&&/^(vendaCriar|vendaCriarSoSite|vendaEditar|spVendaSalvar|vendaCancelar|spVendaCancelar)$/.test(corpo.op||""))vdAtualizaJa();return j}}
+
 /* ============ CALCULADORA ============ */
 S.calc={item:"",estado:"SEMINOVO",preco:"",custo:"",entrada:"",usado:"",revenda:"",forma:"12",acrescimo:"repassar"};
 // 16/11: 12x passou a receber 0,90 (taxa 10%). Tabelas salvas antes (taxasV 3) ganham o 12x novo; salvar de novo grava como v4.
