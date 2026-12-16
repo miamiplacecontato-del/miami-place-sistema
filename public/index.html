@@ -4093,7 +4093,7 @@ function rtSrvCarrega(m){if(!/^\d{4}-\d\d$/.test(m))return;const c=S.rtSrv[m];if
 function rtSrvAplica(m,L){if(m+"-01"<HIST_INI)return L; // meses antigos: vale a planilha, como antes
  const c=S.rtSrv[m];if(!c||Date.now()-(c.em||0)>5*60000)rtSrvCarrega(m);const it=c&&c.it;if(!it)return L;const by={},vis=new Set();it.forEach(x=>{by[String(x.id)]=x});
  const num=x=>({liq:+x.liquido||0,troca:+x.troca||0,hora:+x.hora||0,cartao:Math.max(0,(+x.liquido||0)-(+x.hora||0)-(+x.troca||0)),custo:+x.custo||0,lucro:+x.lucro||0,parcelas:+x.parcelas||0,fonte:x.semPag?"sem":"sistema"});
- L.forEach(v=>{const x=by[String(v.vid)];if(!x)return;vis.add(String(v.vid));Object.assign(v,num(x))});
+ L.forEach(v=>{const x=by[String(v.vid)];if(!x)return;vis.add(String(v.vid));Object.assign(v,num(x));if(x.vendedor)v.vend=vnome(String(x.vendedor).toUpperCase())}); // 16/12: vale o vendedor do Miami Phone (trocado no site), igual ao Relatório do vendedor
  // vendas que o app ainda não tinha (ex.: feitas no site do Miami Phone) entram também
  it.forEach(x=>{if(vis.has(String(x.id)))return;L.push(Object.assign({vid:x.id,dia:String(x.data||"").slice(0,10),vend:vnome(String(x.vendedor||"").toUpperCase()),cli:x.cliente||"",bruto:+x.cobrado||0,iph:(+x.custo||0)>=1000,itens:[],prods:[],desc:0},num(x)))});
  return L.sort((a,b)=>a.dia<b.dia?1:-1)}
