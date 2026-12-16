@@ -80,7 +80,7 @@ async function myaFolhaMonta(F){await carregaLib(LIB_PDF,"jspdf");let logo=null;
  // onde melhorar: critérios abaixo de 70, do que mais pesa no IEC para o que menos pesa
  const melhorar=c=>crits.filter(k=>c&&c[k]!=null&&c[k]<70).map(k=>({k,n:c[k],perda:(100-c[k])*(PE[k]||10)})).sort((a,b)=>b.perda-a.perda).slice(0,3);
  const vDia={},vMes={},meta={};(P.vendedores||[]).forEach(v=>vDia[myaChave(v.nome)]=v);(MS.vendedores||[]).forEach(v=>vMes[myaChave(v.nome)]=v);(F.metas||[]).forEach(m=>{if(m.vendedor)meta[myaChave(m.vendedor)]=m});
- MYA_PRIO.forEach(k=>{const m=meta[k]||{};if(!m.meta)meta[k]={...m,vendedor:k,meta:122000,vendido:m.vendido||0,ating:(m.vendido||0)/122000}}); // Gabriel, Luiz e Lívia sempre com a meta individual padrão
+ MYA_PRIO.forEach(k=>{const m=meta[k]||{};if(!m.meta)meta[k]={...m,vendedor:k,meta:200000,vendido:m.vendido||0,ating:(m.vendido||0)/200000}}); // Gabriel, Luiz e Lívia sempre com a meta individual padrão
  const outros=[...new Set([...Object.keys(vDia),...Object.keys(vMes)])].filter(k=>k&&!MYA_PRIO.includes(k)&&!MYA_FORA.includes(k));
  const ordem=[...MYA_PRIO,...outros],nomeDe=k=>myaNomeBonito[k]||((vDia[k]||vMes[k]||{}).nome)||k;
  const taxa=v=>v&&v.orcamentos?v.vendas/v.orcamentos*100:null;

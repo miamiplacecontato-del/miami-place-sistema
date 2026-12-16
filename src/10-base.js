@@ -252,7 +252,7 @@ function M(rows){const ok=rows.filter(r=>r.st==="concluido"),can=rows.filter(r=>
   const canV=new Set(can.map(r=>r.vid)).size,canFat=can.filter(r=>!r.brinde).reduce((a,r)=>a+(r.total||r.pago),0);
   return{fat,lucro,marg:fat?lucro/fat:NaN,vendas,ticket:vendas?fat/vendas:0,iph,fatIph,lucIph,margIph:fatIph?lucIph/fatIph:NaN,accQ,accFat,accLuc,brQ,brC,desc,descPct:fat?desc/fat:NaN,taxa,pago,prod,ppv:vendas?prod/vendas:0,vendasIph,soAcc,canV,canFat,lucVenda:vendas?lucro/vendas:0}}
 function rowsBetween(a,b,f){return (S.vendas||[]).filter(r=>r.dia>=a&&r.dia<=b&&(!f||f(r)))}
-const META_IND_INI="2026-11",META_IND_PADRAO=122000,META_ACC_PADRAO=7000,META_PESSOAS=["LUIZ GUILHERME","LIVIA","GABRIEL"];
+const META_IND_INI="2026-11",META_IND_PADRAO=200000,META_ACC_PADRAO=7000,META_PESSOAS=["LUIZ GUILHERME","LIVIA","GABRIEL"];
 const metaIndiv=m=>(typeof mpEhVendApp==="function"&&mpEhVendApp()&&S.vmeta)?S.vmeta:+(((S.cfg||{}).metas||{})[m]||{}).ind||META_IND_PADRAO;
 const metaAcess=m=>{const a=((S.cfg||{}).metas||{})[m]||{};return a.acc===undefined?META_ACC_PADRAO:+a.acc||0};
 function metaMes(m){if(m>=META_IND_INI)return{fat:0,iph:0,vend:{}};const c=S.cfg||{};const mm=(c.metas||{})[m]||{};return{fat:+mm.fat||0,iph:+mm.iph||0,vend:mm.vend||{}}}

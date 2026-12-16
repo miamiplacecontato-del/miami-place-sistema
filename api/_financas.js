@@ -128,7 +128,7 @@ async function osMes(q, m) {
 // DEZ/2026 (Paulo, 07/12): VOLTA 1% em iPhone/aparelho e 10% em acessório (sem Comissão Justa), + 5% da MANUTENÇÃO (OS) e + BÔNUS PIX:
 // 10% da diferença quando o cliente paga no Pix o valor 2 (parcelado) em vez do valor 1 (à vista) do cadastro. Tudo sobre o valor limpo (sem a taxa da maquininha).
 const COM_VOLTA = "2026-12", COM_OS = 0.05, COM_PIX = 0.10;
-const COM_APARELHO = 0.01, COM_ACESSORIO = 0.10, COM_INICIO = "2026-10-01", META_IND_INI = "2026-11", META_IND_PADRAO = 122000, META_PESSOAS = ["LUIZ GUILHERME", "LIVIA", "GABRIEL"];
+const COM_APARELHO = 0.01, COM_ACESSORIO = 0.10, COM_INICIO = "2026-10-01", META_IND_INI = "2026-11", META_IND_PADRAO = 200000, META_PESSOAS = ["LUIZ GUILHERME", "LIVIA", "GABRIEL"];
 const COM_FAIXAS = [{ n: "Consultor", base: 1500 }, { n: "Especialista", base: 2000 }, { n: "Elite", base: 2700 }], COM_PONTOS = [[.4, .2], [.5, .3], [.6, .4], [.7, .5], [.8, .65], [.9, .85], [1, 1]];
 const ehAparelho = t => /IPHONE|IPAD|APPLE ?WATCH|MACBOOK|CELULAR/i.test(t || "");
 function comMult(a) { if (a < .4) return 0; if (a >= 1) return 1; for (let i = 1; i < COM_PONTOS.length; i++) { const [a1, m1] = COM_PONTOS[i - 1], [a2, m2] = COM_PONTOS[i]; if (a <= a2) return m1 + (a - a1) / (a2 - a1) * (m2 - m1); } return 1; }
