@@ -108,19 +108,29 @@ async function despesasLista(q, b) {
 const TX = [0.9926, 0.9732, 0.9607, 0.9555, 0.9503, 0.9452, 0.9402, 0.935, 0.9302, 0.925, 0.9202, 0.9152, 0.9102, 0.8802, 0.8754, 0.8704, 0.8652, 0.8599, 0.8542, 0.8478, 0.8414, 0.835];
 const liquido = (forma, v, parc) => { const f = String(forma || "").toUpperCase(); if (f.includes("DÉBITO") || f.includes("DEBITO")) return v * TX[0]; if (f.includes("CRÉDITO") || f.includes("CREDITO") || f.includes("PARCELAMENTO")) return v * TX[Math.max(1, Math.min(21, +parc || 1))]; return v; };
 const custoOs = d => (d.servicos || []).reduce((a, s) => a + (+s.custo || 0) + (+s.taxa || 0), 0) + (d.pecas || []).reduce((a, p) => a + (+p.custo || 0) * (+p.q || 1) + (+p.taxa || 0), 0);
-// OS do mês: as que receberam no mês (lucro = recebido líquido - custo) e as da loja sem pagamento (conserto de aparelho próprio = custo)
-async function osMes(q, m) {
-  const R0 = await q("select c.os_id_mf id, c.valor::float8 valor, c.forma, c.parcelas, c.observacao, so.codigo::text codigo from public.caixa c left join public.ordens_servico so on so.loja_id=c.loja_id and so.id_mf=c.os_id_mf where c.loja_id=$1 and c.fonte='os' and to_char(c.data,'YYYY-MM')=$2", [LOJA, m]);
-  const mfR = await q("select valor::float8 valor, forma, parcelas, observacao from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS' and to_char(data,'YYYY-MM')=$2", [LOJA, m]);
+// 16/12/2026 (Paulo: "manutenção é pra entrar SEMPRE no faturamento e no lucro"): a conta da OS vale para qualquer período (painel inicial usa de..ate)
+async function osPeriodo(q, de, ate) {
+  const R0 = await q("select c.os_id_mf id, c.valor::float8 valor, c.forma, c.parcelas, c.observacao, to_char(c.data,'YYYY-MM-DD') dia, so.codigo::text codigo from public.caixa c left join public.ordens_servico so on so.loja_id=c.loja_id and so.id_mf=c.os_id_mf where c.loja_id=$1 and c.fonte='os' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
+  const mfR = await q("select valor::float8 valor, forma, parcelas, observacao, to_char(data,'YYYY-MM-DD') dia from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS' and data::date between $2::date and $3::date", [LOJA, de, ate]);
   // 08/12/2026: o pagamento da OS aparecia 2 vezes (lançado no Miami Phone E vindo do caixa do Mercado Fone "Pagamento da OS #60") e a manutenção do mês somava em dobro.
   // Mesma regra da comissão: se a OS está no caixa do Mercado Fone, vale o de lá.
-  const doMf = new Set(mfR.map(c => (String(c.observacao || "").match(/OS\s*#\s*(\d+)/i) || [])[1]).filter(Boolean)), R = R0.filter(r => !(r.codigo && doMf.has(String(r.codigo))));
-  const ids = [...new Set(R.map(r => +r.id))], ex = ids.length ? await q("select id_mf, dados from public.os_extra where id_mf = any($1::bigint[])", [ids]) : [];
-  const internas = await q("select e.id_mf, e.dados, so.codigo from public.os_extra e left join public.ordens_servico so on so.loja_id=$1 and so.id_mf=e.id_mf where coalesce(e.dados->>'situacaoId','1')<>'2' and coalesce(left(e.dados->>'dataCriacao',7), to_char(e.atualizado,'YYYY-MM'))=$2 and exists (select 1 from jsonb_array_elements(coalesce(e.dados->'aparelhos','[]'::jsonb)) ap where coalesce(ap->>'produtoId','')<>'') and not exists (select 1 from jsonb_array_elements(coalesce(e.dados->'pagamentos','[]'::jsonb)) p where p->>'sit'='Pago') and not exists (select 1 from public.caixa c where c.os_id_mf=e.id_mf)", [LOJA, m]);
-  let recebido = 0, liq = 0, custo = 0; R.concat(mfR).forEach(r => { recebido += r.valor; liq += r.valor > 0 ? liquido(r.forma, r.valor, r.parcelas) : r.valor; });
+  // 16/12: olha o caixa do Mercado Fone de QUALQUER dia (a OS #60 foi lançada no app em 05/12 e no Mercado Fone em 06/12: num dia só contava as duas)
+  const codMf = s => (String(s || "").match(/OS\s*#\s*(\d+)/i) || [])[1];
+  const doMf = new Set((await q("select observacao from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS'", [LOJA])).map(c => codMf(c.observacao)).filter(Boolean)), R = R0.filter(r => !(r.codigo && doMf.has(String(r.codigo))));
+  // custo de peças/serviços: também das OS cujo pagamento veio do Mercado Fone (antes o custo dessas sumia e o lucro ficava maior)
+  const cods = [...new Set(mfR.map(c => codMf(c.observacao)).filter(Boolean))], idsMf = cods.length ? (await q("select id_mf from public.ordens_servico where loja_id=$1 and codigo::text = any($2::text[])", [LOJA, cods])).map(x => +x.id_mf) : [];
+  const ids = [...new Set(R.map(r => +r.id).filter(Boolean).concat(idsMf))], ex = ids.length ? await q("select id_mf, dados from public.os_extra where id_mf = any($1::bigint[])", [ids]) : [];
+  let recebido = 0, liq = 0, custo = 0; const porDia = {}; R.concat(mfR).forEach(r => { const l = r.valor > 0 ? liquido(r.forma, r.valor, r.parcelas) : r.valor; recebido += r.valor; liq += l; const d = porDia[r.dia] || (porDia[r.dia] = { v: 0, l: 0 }); d.v += r.valor; d.l += l; });
   ex.forEach(e => { custo += custoOs(e.dados || {}); });
+  return { recebido, liquido: liq, custo, lucro: liq - custo, n: R.length + mfR.length, porDia };
+}
+// OS do mês: as que receberam no mês (lucro = recebido líquido - custo) e as da loja sem pagamento (conserto de aparelho próprio = custo)
+async function osMes(q, m) {
+  const P = await osPeriodo(q, m + "-01", ultimoDia(m));
+  const internas = await q("select e.id_mf, e.dados, so.codigo from public.os_extra e left join public.ordens_servico so on so.loja_id=$1 and so.id_mf=e.id_mf where coalesce(e.dados->>'situacaoId','1')<>'2' and coalesce(left(e.dados->>'dataCriacao',7), to_char(e.atualizado,'YYYY-MM'))=$2 and exists (select 1 from jsonb_array_elements(coalesce(e.dados->'aparelhos','[]'::jsonb)) ap where coalesce(ap->>'produtoId','')<>'') and not exists (select 1 from jsonb_array_elements(coalesce(e.dados->'pagamentos','[]'::jsonb)) p where p->>'sit'='Pago') and not exists (select 1 from public.caixa c where c.os_id_mf=e.id_mf)", [LOJA, m]);
+  const { recebido, liquido: liq, custo } = P;
   const consertos = internas.map(e => ({ id: +e.id_mf, codigo: e.codigo, custo: custoOs(e.dados || {}), aparelho: ((e.dados || {}).aparelhos || []).map(a => a.descricao || a.modelo || "").filter(Boolean).join(", ") })).filter(x => x.custo > 0);
-  return { recebido, liquido: liq, custo, lucro: liq - custo, n: R.length + mfR.length, consertos, consertoLoja: consertos.reduce((a, x) => a + x.custo, 0) };
+  return { recebido, liquido: liq, custo, lucro: liq - custo, n: P.n, consertos, consertoLoja: consertos.reduce((a, x) => a + x.custo, 0) };
 }
 // ---------- Comissão: a MESMA regra da aba Comissões do app ----------
 // 1% em iPhone/iPad/Watch/MacBook e 10% em acessório, sobre o valor já sem a taxa da maquininha (antes de out/2026: 1% em tudo).
@@ -202,4 +212,4 @@ async function lucroMes(q, b, vendasComLucro) {
   const limpo = vend.lucro + os.lucro - os.consertoLoja - despesas - comissao - trocas.prejuizo;
   return { mes: m, vendas: vend, os, trocas, comissoes: comissao, comissaoCalculada: com.total, comissaoPaga: comPaga, despesas, porCategoria: Object.entries(porCat).filter(([c]) => c !== RETIRADA && c !== COM_PAGA).map(([categoria, valor]) => ({ categoria, valor })).sort((a, b) => b.valor - a.valor), aPagar: D.totais.aPagar, retiradas, limpo, sobra: limpo - retiradas };
 }
-module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes, comExtras, osMes, COM_VOLTA };
+module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes, comExtras, osMes, osPeriodo, COM_VOLTA };

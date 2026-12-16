@@ -109,11 +109,17 @@ const consultas = {
     const de = dataOk(b.de), ate = dataOk(b.ate); if (!de || !ate || de > ate) throw new Error("Período inválido");
     const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()), ini = hoje.slice(0, 8) + "01";
     const L = await vendasComLucro(q, de, ate), M = await vendasComLucro(q, ini, hoje), r = resumo(L), m = resumo(M);
+    // 16/12/2026 (Paulo): MANUTENÇÃO (OS) entra SEMPRE no faturamento e no lucro — mesma conta da tela Lucro limpo (sem dobrar, taxa da maquininha e custo de peças/serviços descontados)
+    const F = require("./_financas"), osP = await F.osPeriodo(q, de, ate), osM = await F.osPeriodo(q, ini, hoje);
+    const tk = { ticket: r.vendas ? r.fat / r.vendas : 0, lucroMedio: r.vendas ? r.lucro / r.vendas : 0 }; // ticket e lucro médio continuam só das vendas
+    r.fat += osP.recebido; r.lucro += osP.lucro; r.custo += osP.custo; m.fat += osM.recebido; m.lucro += osM.lucro;
+    const manut = { recebido: Math.round(osP.recebido * 100) / 100, lucro: Math.round(osP.lucro * 100) / 100, n: osP.n };
     const dia = +hoje.slice(8, 10), dm = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7), 0)).getUTCDate(), pj = x => x / Math.max(1, dia) * dm;
     const chartDe = de === ate ? ini : de, chartAte = de === ate ? hoje : ate, CH = de === ate ? M : L, porDia = {}; CH.forEach(v => { const x = porDia[v.dia] || (porDia[v.dia] = { d: v.dia, v: 0, n: 0 }); x.v += v.total; x.n++; });
+    for (const [d0, o] of Object.entries((de === ate ? osM : osP).porDia)) { const x = porDia[d0] || (porDia[d0] = { d: d0, v: 0, n: 0 }); x.v += o.v; }
     const os = await q("select coalesce(situacao,'Sem situação') s, count(*)::int n from public.ordens_servico o where o.loja_id=$1 and not exists (select 1 from public.os_extra xx where xx.id_mf=o.id_mf and xx.dados->>'excluida'='true') and left(dados->>'dataCriacao',10) between $2 and $3 group by 1 order by 2 desc", [LOJA, chartDe, chartAte]);
     const fora = (await q("select count(*)::int n, coalesce(sum(total),0)::float8 soma from public.vendas where loja_id=$1 and status='concluido' and data::date between $2::date and $3::date and id_mf = any($4::bigint[])", [LOJA, de, ate, [...CX_IGN]]))[0];
-    return { de, ate, fora, ...r, ticket: r.vendas ? r.fat / r.vendas : 0, lucroMedio: r.vendas ? r.lucro / r.vendas : 0, liquido: r.custo + r.lucro, pct: r.custo + r.lucro > 0 ? r.lucro / (r.custo + r.lucro) * 100 : 0, proj: { fat: pj(m.fat), lucro: pj(m.lucro), vendas: pj(m.vendas), qtd: pj(m.qtd) }, grafico: { de: chartDe, ate: chartAte, dias: Object.values(porDia) }, os, ultimas: L.slice(0, 30).map(v => ({ id: v.id, data: v.data, vendedor: v.vendedor, cliente: v.cliente, resumo: v.resumo, produtos: v.produtos, desconto: v.desconto, total: v.total, lucro: v.lucro, semPag: v.semPag })) };
+    return { de, ate, fora, ...r, manut, ...tk, liquido: r.custo + r.lucro, pct: r.custo + r.lucro > 0 ? r.lucro / (r.custo + r.lucro) * 100 : 0, proj: { fat: pj(m.fat), lucro: pj(m.lucro), vendas: pj(m.vendas), qtd: pj(m.qtd) }, grafico: { de: chartDe, ate: chartAte, dias: Object.values(porDia) }, os, ultimas: L.slice(0, 30).map(v => ({ id: v.id, data: v.data, vendedor: v.vendedor, cliente: v.cliente, resumo: v.resumo, produtos: v.produtos, desconto: v.desconto, total: v.total, lucro: v.lucro, semPag: v.semPag })) };
   },
   async grafico(q, b) {
     const de = dataOk(b.de), ate = dataOk(b.ate); if (!de || !ate) throw new Error("Período inválido");
