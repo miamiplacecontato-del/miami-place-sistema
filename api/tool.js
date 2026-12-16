@@ -785,7 +785,7 @@ async function osSalvar(res, b) {
     const fim = txt("dataFinalizacao"); if (fim && !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(fim)) throw new McpError("valor", "Data de finalização inválida");
     const ex = b.extra || {}, id0 = +b.id || 0, antes = id0 ? await sv.osExtraLe(id0) : {};
     // estoque das peças: diferença entre o que estava e o que ficou; OS cancelada devolve tudo
-    const conta = (L, sit, pc) => { const o = {}; if (+sit !== 2) (L || []).filter(p => (p.origem === "peca") === pc).forEach(p => { const k = pc ? p.pecaId : p.produtoId; o[k] = (o[k] || 0) + (+p.q || 1); }); return o; }, dif = (x, y) => { const r = {}; for (const p of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = (y[p] || 0) - (x[p] || 0); if (d) r[p] = d; } return r; };
+    const conta = (L, sit, pc) => { const o = {}; if (+sit !== 2) (L || []).filter(p => pc ? p.origem === "peca" : p.origem !== "peca" && p.origem !== "avulsa" && +p.produtoId > 0).forEach(p => { const k = pc ? p.pecaId : p.produtoId; o[k] = (o[k] || 0) + (+p.q || 1); }); return o; }, dif = (x, y) => { const r = {}; for (const p of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = (y[p] || 0) - (x[p] || 0); if (d) r[p] = d; } return r; };
     const delta = dif(conta(antes.pecas, antes.situacaoId, false), conta(ex.pecas, b.situacaoId, false)), deltaPc = dif(conta(antes.pecas, antes.situacaoId, true), conta(ex.pecas, b.situacaoId, true));
     if (Object.keys(deltaPc).length) await require("./_pecas").confere(deltaPc);
     const est = Object.keys(delta).length ? await estLista() : [];
