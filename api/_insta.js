@@ -112,7 +112,7 @@ async function lancamento(db, b) {
 // legenda com IA (Gemini, se tiver a chave)
 async function legendaIA(b) {
   if (!GK.tem()) throw new Error("Sem chave da IA para legenda");
-  const pedido = `Escreva uma legenda de Instagram para a Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba-SP; vende à vista, PIX, parcelado e aceita o usado na troca).
+  const pedido = `Escreva uma legenda de Instagram para a Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba-SP; vende à vista, PIX, parcelado e aceita o usado na troca). A loja também faz MANUTENÇÃO/assistência técnica (troca de tela, bateria, conserto): nunca diga que não faz; peça modelo, defeito e foto, e o técnico passa o valor (não invente preço).
 Campanha: ${b.campanha || "-"} · Post: ${b.titulo || "-"} · Formato: ${b.tipo || "foto"}
 O que o post mostra / objetivo: ${b.ideia || b.legenda || "-"}
 Regras: português do Brasil, tom próximo e animado, gancho forte na 1ª linha, até 900 caracteres, chamada para ação clara (chamar no WhatsApp / vir à loja), 3 a 8 hashtags locais e do produto no fim. Responda só com a legenda.`;
