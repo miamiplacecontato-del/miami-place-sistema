@@ -539,7 +539,7 @@ module.exports = async (req, res) => {
       const de = `${mes}-01`, ate = `${mes}-${String(ultimo).padStart(2, "0")}`;
       let r = { itens: [], soma: 0, lucro: 0 };
       try { r = await require("./_miami").miami({ v: "vendedorvendas", vendedor: u.nome, de, ate, mes }); } catch (e) {}
-      return send(res, 200, { nome: u.nome, meta: +u.meta || 0, metaTipo: u.metaTipo === "loja" ? "loja" : "individual", mensagem: u.mensagem || "", mes, itens: r.itens || [], soma: r.soma || 0, liquido: r.liquido || 0, lucro: r.lucro || 0, n: (r.itens || []).length, hoje });
+      return send(res, 200, { nome: u.nome, meta: +u.meta || 0, metaTipo: u.metaTipo === "loja" ? "loja" : "individual", mensagem: u.mensagem || "", mes, itens: r.itens || [], manut: r.manut || [], nOs: r.nOs || 0, manutBruto: r.manutBruto || 0, manutCom: r.manutCom || 0, soma: r.soma || 0, liquido: r.liquido || 0, lucro: r.lucro || 0, n: (r.itens || []).length, hoje });
     }
     if (b.op === "wa") {
       const cfg = JSON.parse((db && await db.hget("waha:cfg", "dados")) || "null") || {};

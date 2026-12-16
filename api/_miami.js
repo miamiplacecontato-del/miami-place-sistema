@@ -211,7 +211,11 @@ const consultas = {
     const X = ids.length ? await q("select venda_id_mf id, valor::float8 valor, forma, fonte, parcelas from public.caixa where loja_id=$1 and origem='Vendas' and venda_id_mf = any($2::bigint[])", [LOJA, ids]) : [], por = {}; X.forEach(x => (por[x.id] = por[x.id] || []).push(x));
     const itens = meu.map(v => { const d = detVenda(v, por[v.id] || []); return { id: v.id, data: v.data, cliente_nome: v.cliente, resumo: v.resumo, total: v.total, liquido: d.semPag ? v.total : d.liquido, custo: v.custo, lucro: v.lucro, semPag: v.semPag, qtd: v.qtd }; }).sort((a, c) => a.data < c.data ? 1 : -1);
     const s = k => itens.reduce((a, x) => a + (+x[k] || 0), 0);
-    return { mes: b.mes, itens, soma: s("total"), liquido: Math.round(s("liquido") * 100) / 100, lucro: s("lucro"), custo: s("custo"), n: itens.length };
+    // 16/12/2026 (Paulo: "por que não aparece para os meninos a manutenção"): as OS pagas do vendedor entram no relatório, na meta e no lucro dele
+    const pn = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase(), eu = pn(nome), eu1 = eu.split(/\s+/)[0];
+    let manut = []; try { manut = ((await require("./_financas").osRetorno(q, de.slice(0, 7))).itens || []).filter(x => { const v = pn(x.vendedor); return v && (v === eu || v.split(/\s+/)[0] === eu1); }); } catch (_) {}
+    const sm = k => manut.reduce((a, x) => a + (+x[k] || 0), 0), r2 = x => Math.round(x * 100) / 100;
+    return { mes: b.mes, itens, manut, soma: s("total") + sm("bruto"), liquido: r2(s("liquido") + sm("liquido")), lucro: s("lucro") + sm("lucro"), custo: s("custo") + sm("custo"), n: itens.length, nOs: manut.length, manutBruto: r2(sm("bruto")), manutCom: r2(sm("comissao")) };
   },
   // DIANA: quem recebe cada automação, por gatilho. Só leitura. Telefone obrigatório (é pra WhatsApp).
   async diana(q, b) {
@@ -248,7 +252,7 @@ const consultas = {
   },
   // OS para editar, com o que fica só no banco próprio
   async pecas(q) { return require("./_pecas").lista(q); },
-  async retorno(q, b) { return retorno(q, b); },
+  async retorno(q, b) { const r = await retorno(q, b); try { r.manut = await require("./_financas").osRetorno(q, r.mes); } catch (e) { r.manut = { erro: String(e.message || e) }; } return r; },
   async despesaslista(q, b) { return require("./_financas").despesasLista(q, b); },
   async lucrolimpo(q, b) { return require("./_financas").lucroMes(q, b, vendasComLucro); },
   async comissao(q, b) { return require("./_financas").comissaoMes(q, b, vendasComLucro); },

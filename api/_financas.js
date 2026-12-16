@@ -124,6 +124,29 @@ async function osPeriodo(q, de, ate) {
   ex.forEach(e => { custo += custoOs(e.dados || {}); });
   return { recebido, liquido: liq, custo, lucro: liq - custo, n: R.length + mfR.length, porDia };
 }
+// 16/12/2026 — RETORNO DA MANUTENÇÃO (Paulo: "quero uma planilha de retorno de manutenção, separada, na mesma aba de Retorno").
+// Cada pagamento de OS do mês, com a MESMA conta do painel e do Lucro limpo (osPeriodo): não conta em dobro, taxa da maquininha,
+// custo de serviço/peça (entra 1 vez por OS, no 1º pagamento) e comissão de 5% do valor limpo.
+async function osRetorno(q, m) {
+  const de = m + "-01", ate = ultimoDia(m), codMf = x => (String(x || "").match(/OS\s*#\s*(\d+)/i) || [])[1];
+  const R0 = await q("select c.os_id_mf::text id, c.valor::float8 valor, c.forma, c.parcelas, to_char(c.data,'YYYY-MM-DD') dia, 'Miami Phone' origem from public.caixa c where c.loja_id=$1 and c.fonte='os' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
+  const mfR = await q("select valor::float8 valor, forma, parcelas, observacao, to_char(data,'YYYY-MM-DD') dia, 'Mercado Fone' origem from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS' and data::date between $2::date and $3::date", [LOJA, de, ate]);
+  const doMf = new Set((await q("select observacao from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS'", [LOJA])).map(c => codMf(c.observacao)).filter(Boolean));
+  const O = await q("select id_mf::text id, codigo::text codigo, cliente_nome cli, dados->>'vendedorNome' vend, dados->>'tecnicoNome' tec from public.ordens_servico where loja_id=$1", [LOJA]), porId = {}, porCod = {}; O.forEach(o => { porId[o.id] = o; porCod[o.codigo] = o; });
+  const L = [];
+  for (const r of R0) { const o = porId[r.id]; if (o && doMf.has(o.codigo)) continue; L.push({ ...r, o }); }
+  for (const r of mfR) { const cod = codMf(r.observacao), o = cod ? porCod[cod] : null; L.push({ ...r, id: o ? o.id : "", o, cod }); }
+  const ids = [...new Set(L.map(x => +x.id).filter(Boolean))], E = ids.length ? await q("select id_mf::text id, dados from public.os_extra where id_mf = any($1::bigint[])", [ids]) : [], ex = {}; E.forEach(e => { ex[e.id] = e.dados || {}; });
+  L.sort((a, b) => a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0);
+  const r2 = x => Math.round(x * 100) / 100, jaCusto = new Set(), cartao = fm => /D[EÉ]BITO|CR[EÉ]DITO|PARCEL|CART/i.test(fm || "");
+  const itens = L.map(x => { const d = ex[x.id] || {}, liq = x.valor > 0 ? liquido(x.forma, x.valor, x.parcelas) : x.valor, custo = x.id && !jaCusto.has(x.id) ? custoOs(d) : 0; if (x.id) jaCusto.add(x.id);
+    const serv = (d.servicos || []).map(z => z.servico || z.descricao || "").concat((d.pecas || []).map(z => z.descricao || z.nome || z.produto || "")).filter(Boolean).join(", ");
+    const cartV = cartao(x.forma) ? x.valor : 0;
+    return { dia: x.dia, os: x.o ? x.o.codigo : (x.cod || ""), id: x.id, cliente: x.o ? x.o.cli : "", vendedor: x.o ? x.o.vend || "" : "", tecnico: (x.o && x.o.tec) || (d.tecnico && (d.tecnico.nome || d.tecnico)) || "", servico: serv, forma: x.forma || "", parcelas: /CR[EÉ]DITO|PARCEL/i.test(x.forma || "") ? Math.max(1, +x.parcelas || 1) : 0, origem: x.origem,
+      bruto: r2(x.valor), cartao: r2(cartV), taxa: r2(x.valor - liq), liquido: r2(liq), custo: r2(custo), lucro: r2(liq - custo), comissao: r2(liq * COM_OS) }; });
+  const S = k => r2(itens.reduce((a, x) => a + (+x[k] || 0), 0));
+  return { mes: m, itens, totais: { n: itens.length, os: new Set(itens.map(x => x.os || x.dia + x.bruto)).size, bruto: S("bruto"), cartao: S("cartao"), taxa: S("taxa"), liquido: S("liquido"), custo: S("custo"), lucro: S("lucro"), comissao: S("comissao") } };
+}
 // OS do mês: as que receberam no mês (lucro = recebido líquido - custo) e as da loja sem pagamento (conserto de aparelho próprio = custo)
 async function osMes(q, m) {
   const P = await osPeriodo(q, m + "-01", ultimoDia(m));
@@ -212,4 +235,4 @@ async function lucroMes(q, b, vendasComLucro) {
   const limpo = vend.lucro + os.lucro - os.consertoLoja - despesas - comissao - trocas.prejuizo;
   return { mes: m, vendas: vend, os, trocas, comissoes: comissao, comissaoCalculada: com.total, comissaoPaga: comPaga, despesas, porCategoria: Object.entries(porCat).filter(([c]) => c !== RETIRADA && c !== COM_PAGA).map(([categoria, valor]) => ({ categoria, valor })).sort((a, b) => b.valor - a.valor), aPagar: D.totais.aPagar, retiradas, limpo, sobra: limpo - retiradas };
 }
-module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes, comExtras, osMes, osPeriodo, COM_VOLTA };
+module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes, comExtras, osMes, osPeriodo, osRetorno, COM_VOLTA };
