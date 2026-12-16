@@ -19,6 +19,8 @@ const POS_ITEM = `upper(coalesce(i.tipo,'')) not in ('CAPA','PELICULA','PELICULA
   and (upper(coalesce(i.tipo,'')) in ('IPHONE','CELULAR','IPAD','APPLE WATCH','AIRPODS','MACBOOK','APARELHO')
     or (coalesce(i.produto,'') ~* '(iphone|ipad|apple watch|airpods|macbook)' and coalesce(i.produto,'') !~* '(capa|case|pel[ií]cula|cabo|adaptador|carregador|fonte|pulseira)')
     or (coalesce(i.produto,'') ~* '(cabo|adaptador|carregador|fonte)' and coalesce(i.produto,'') ~* '(apple|original)'))`;
+// 16/12/2026 (curso de vendas, aula 07 — pós-venda ativo): quem comprou aparelho há 11–13 meses vem primeiro, marcado 🎂 1 ano de compra
+const umAno = r => { const m = (Date.now() - new Date(r.data)) / (30.44 * 864e5); return m >= 11 && m <= 13 && /(iphone|ipad|apple watch|macbook)/i.test(r.prods || ""); };
 async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "" } = {}) {
   const R = (await k.query(`with q as (select v.id_mf, v.data, v.cliente_id_mf, v.vendedor, v.cliente_nome, string_agg(distinct i.produto, ' + ') prods
               from public.vendas v join public.venda_itens i on i.venda_id_mf = v.id_mf and i.loja_id = v.loja_id
@@ -34,13 +36,13 @@ async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "
             where ($1 = '' or c.nome ilike '%' || $1 || '%' or c.prods ilike '%' || $1 || '%' or ($2 <> '' and c.dig like '%' || $2 || '%'))
             and ($5 = '' or lower(split_part(trim(coalesce(c.svend,'')), ' ', 1)) = $5 or coalesce(trim(cv.vendedor),'') = '' or lower(trim(cv.vendedor)) = 'miami place'
                  or exists (select 1 from unnest(string_to_array(lower(cv.vendedor), ',')) x where split_part(trim(x), ' ', 1) = $5))
-            order by c.data desc limit $3 offset $4`, [busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0]])).rows;
+            order by (c.data between now() - interval '13 months' and now() - interval '11 months' and c.prods ~* '(iphone|ipad|apple watch|macbook)') desc, c.data desc limit $3 offset $4`, [busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0]])).rows;
   const dt = d => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" });
   return R.map(r => { const tel = r.dig.length >= 12 && r.dig.startsWith("55") ? r.dig : "55" + r.dig, chat = r.chat || tel + "@c.us", quem = r.vendedor || r.svend || "";
     return { id: "w:" + chat, name: r.nome || "+" + tel, contactName: r.nome || "+" + tel, contactId: tel, tel, isGroup: false, grupo: false, diana: true,
       waiting: !!r.chat && !r.de_mim, lastFromClient: r.chat ? !r.de_mim : null, attendants: quem ? String(quem).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "",
-      lastMessageDate: new Date(r.data).toISOString(), lastMessageBody: (r.chat ? "🛍️ " : "🆕 sem conversa · 🛍️ ") + dt(r.data) + " · " + String(r.prods || "").slice(0, 120) + (r.ncompras > 1 ? " · " + r.ncompras + " compras" : ""),
-      compra: { data: r.data, itens: r.prods, vendedor: r.svend, compras: r.ncompras, semConversa: !r.chat }, leadId: null }; });
+      lastMessageDate: new Date(r.data).toISOString(), lastMessageBody: (umAno(r) ? "🎂 1 ANO DE COMPRA — ofereça a condição de aniversário pra renovar · " : "") + (r.chat ? "🛍️ " : "🆕 sem conversa · 🛍️ ") + dt(r.data) + " · " + String(r.prods || "").slice(0, 120) + (r.ncompras > 1 ? " · " + r.ncompras + " compras" : ""),
+      compra: { data: r.data, itens: r.prods, vendedor: r.svend, compras: r.ncompras, semConversa: !r.chat, umAno: umAno(r) }, leadId: null }; });
 }
 // NÃO INICIADO (Paulo, 08/12/2026): status=novo → só conversas que o CLIENTE começou e que ninguém da loja respondeu (nenhuma mensagem nossa).
 // 09/12/2026 (Paulo): "Marcar como lida" (vale para a equipe toda) e "Finalizar" (sai da fila; volta com mensagem nova).
