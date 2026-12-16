@@ -1771,3 +1771,6 @@ html.mpcrm body:not(.chatcheio) #dianaConteudo{overscroll-behavior-y:contain;-we
 .chattopo .wacao:hover{background:rgba(59,130,246,.12)!important}
 .chattopo .wacao .wai{font-size:.9rem;line-height:1}
 @media(max-width:760px){.chattopo .wacao .wat{display:none}.chattopo .wacao{padding:6px 9px!important}.chattopo .wacoes{gap:4px}}
+
+/* (16/12) OS: linha de serviço/peça/pagamento tocável para editar */
+tr[data-osed]{cursor:pointer}tr[data-osed]:hover td{background:rgba(18,60,192,.05)}tr.osedit td{background:rgba(18,60,192,.12)!important;font-weight:600}
