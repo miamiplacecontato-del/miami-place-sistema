@@ -3,19 +3,30 @@
 // Semiautomático: a DIANA acha quem sumiu e deixa a mensagem pronta; o VENDEDOR revisa e aperta "Enviar" (nada sai sozinho).
 // Se o cliente responder, a sequência para (conta só os follow-ups depois da última mensagem do cliente).
 // Envia pelo WhatsApp próprio (WAHA, 99794-8428). Não entra: quem comprou, pós-venda, perdido e "não era venda".
-const PASSOS = [ // [horas depois que o cliente parou de responder, nome]
-  [3, "Mesmo dia"], [24, "1 dia"], [72, "3 dias"], [168, "7 dias"], [360, "15 dias"]];
+// 16/12/2026 (curso de vendas, aula 06 — Paulo: "faça tudo"): cadência D0/D1/D2/D3/D5 + Grupo VIP no 15º dia,
+// cada passo com um TIPO de follow-up e um MOTIVO NOVO. Proibido "conseguiu ver?" / "tem interesse?" / "está aí?".
+const PASSOS = [ // [horas depois que o cliente parou de responder, nome, tipo]
+  [3, "Mesmo dia", "retomada"], [24, "1 dia", "valor"], [48, "2 dias", "autoridade"], [72, "3 dias", "seguranca"], [120, "5 dias", "direto"], [360, "15 dias", "vip"]];
+const TIPO_FU = {
+  retomada: "RETOMADA com contexto: mostre que lembra do que ele queria (modelo, uso, troca) e pergunte qual dúvida ficou (valor, modelo ou forma de pagar)",
+  valor: "VALOR: reforce por que esse aparelho/loja vale a pena (durabilidade, garantia com nota, loja física, transferência de dados, troca abatendo) e pergunte se ainda faz sentido",
+  autoridade: "AUTORIDADE: para quem pode estar comparando preço — mostre o que diferencia a loja (original e revisado, sem peça paralela escondida, garantia, nota) e ofereça explicar a diferença",
+  seguranca: "REDUÇÃO DE RISCO + compromisso: tire o medo (suporte direto comigo, garantia, loja física, cliente satisfeito) e proponha separar no nome dele com sinal no Pix. Urgência SÓ se for real",
+  direto: "DIRETO, encerrando: avise com leveza que vai encerrar o atendimento para não incomodar e deixe a porta aberta com uma resposta fácil (ex.: responder \"quero\")",
+  vip: "GRUPO VIP: convide para o Grupo VIP, onde as ofertas saem primeiro, e pergunte se ainda procura iPhone"
+};
 const FORA = /^(comprou|pos_venda|perdido|nao_era_venda)$/;
 const GRUPO_VIP = "https://chat.whatsapp.com/FiwFyJlQyPU5jsPbg5qDud"; // convite do Grupo VIP (27/11/2026)
 
 function texto(passo, c) {
   const nome = String(c.nome || "").replace(/^[^A-Za-zÀ-ú]+/, "").split(/\s+/).filter(w => !/^(dr|dra|sr|sra|srta|prof)\.?$/i.test(w) && /^[A-Za-zÀ-ú]/.test(w))[0] || "", oi = nome ? nome : "tudo bem", mod = c.modelo || "o iPhone";
   return [
-    `Oi ${oi}! Conseguiu ver ${mod === "o iPhone" ? "as opções" : "o " + mod}? Se ficou alguma dúvida sobre valor ou parcelamento, me fala que eu te ajudo 😊`,
-    `${nome || "Oi"}, separei aqui ${mod === "o iPhone" ? "uma opção" : "o " + mod} pra você. Quer que eu segure até amanhã? Também avalio seu iPhone na troca pra baixar a parcela.`,
-    `Oi ${oi}! Ainda tenho ${mod === "o iPhone" ? "iPhone" : "o " + mod} a pronta entrega, com garantia e loja física no Shopping Serramar. O que falta pra gente fechar? 🙌`,
+    `Oi ${oi}! Fiquei pensando no que você me falou sobre ${mod === "o iPhone" ? "o iPhone" : "o " + mod}. O que ficou de dúvida pra você: o valor, o modelo ou a forma de pagar? Te ajudo agora 😊`,
+    `${nome || "Oi"}, ${mod === "o iPhone" ? "o iPhone que conversamos" : "o " + mod} é daqueles que duram anos sem dor de cabeça, e aqui sai com garantia, nota fiscal e a gente passa tudo do seu celular antigo pro novo. Ainda faz sentido pra você?`,
+    `${nome || "Oi"}, muita gente pesquisa antes de fechar, e tá certo! Só fica de olho: tem muito aparelho com peça paralela por aí. O nosso é original e revisado, com garantia da loja. Quer que eu te explique a diferença rapidinho?`,
+    `${nome || "Oi"}, fica tranquilo: qualquer coisa você tem suporte direto comigo e loja física no Shopping Serramar. Se quiser, separo ${mod === "o iPhone" ? "o aparelho" : "o " + mod} no seu nome com um sinal no Pix. Prefere que eu separe hoje?`,
+    `${nome || "Oi"}, vou encerrar seu atendimento por aqui pra não te incomodar. Se ainda quiser ${mod === "o iPhone" ? "o iPhone" : "o " + mod}, é só me responder "quero" que eu retomo de onde paramos 🙌`,
     `${nome || "Oi"}, chegou novidade aqui na Miami Place 📱 Ainda está procurando iPhone? Me conta o modelo que eu te passo a melhor condição da semana.\n\nE pra não perder as ofertas, entra no nosso *Grupo VIP*: lá a oferta sai primeiro, com preço e bateria na mensagem 👉 ${GRUPO_VIP}`,
-    `Oi ${oi}, tudo bem? Faz um tempinho que conversamos. Se ainda pensa em iPhone, estou por aqui. E se indicar um amigo que comprar, tem presente pra você 🎁\n\nAs ofertas da semana saem primeiro no nosso *Grupo VIP* 👉 ${GRUPO_VIP}`,
   ][passo];
 }
 
@@ -114,6 +125,7 @@ async function analisa(k, chat, passo, db) {
   const conversa = M.map(m => `[${hora(m.criado_em)}] ${m.de_mim ? "LOJA" : "CLIENTE"}${m._foto ? " (FOTO #" + m._foto + ")" : m.tipo && m.tipo !== "texto" ? " (" + m.tipo + ")" : ""}: ${String(m.texto || "").replace(/\s+/g, " ").slice(0, 400)}`).join("\n");
   const parado = Math.round((Date.now() - +new Date((M.filter(m => !m.de_mim).pop() || M[0]).criado_em)) / 36e5);
   const prompt = `Você é a DIANA, gerente comercial da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). A loja também faz MANUTENÇÃO/assistência técnica (troca de tela, bateria, conserto): nunca diga que não faz; peça modelo, defeito e foto, e o técnico passa o valor (não invente preço). Analise A FUNDO esta conversa de WhatsApp de um cliente que parou de responder há ${parado} horas e decida o follow-up. Este é o passo "${(PASSOS[passo] || PASSOS[0])[1]}" da sequência.
+FOLLOW-UP COM MOTIVO NOVO (curso de vendas, 16/12/2026): todo follow-up traz um motivo NOVO para o cliente responder e segue 3 partes: (1) retomada leve com o contexto real (nome + o que ele queria), (2) o gancho novo deste passo, (3) uma pergunta fácil que pede resposta. PROIBIDO: "conseguiu ver?", "tem interesse?", "está aí?", "qualquer coisa me chama". Se o cliente conversa por áudio, prefira áudio de 20–30 s. TIPO DESTE PASSO: ${(TIPO_FU[(PASSOS[passo] || PASSOS[0])[2]] || "")}.
 REGRAS DA LOJA: nunca mandar tabela ou lista de preços; atendimento personalizado com UMA pergunta no fim; fechar pelo WhatsApp com sinal no Pix ("vem pra loja" só em último caso); não inventar preço, estoque, promoção, prazo ou urgência que não estejam na conversa; mensagem curta (até 3 linhas), tom humano e próximo, sem parecer robô; usar o nome do cliente; não repetir a mesma mensagem que a loja já mandou; se o cliente disse que comprou em outro lugar, desistiu ou pediu para parar, NÃO vale mandar.
 Áudio de 20–40 s funciona melhor para retomar cliente parado; foto/vídeo do aparelho quando o cliente quer ver o produto; texto quando é para confirmar valor/condição.
 O que a análise anterior já sabe: ${JSON.stringify({ fase: d.fase, temperatura: d.temperatura, chance: d.chance_fechar, objecao: d.objecao_principal, dor: d.dor_cliente, procurado: d.iphone_procurado || d.produto, troca: d.troca_aparelho || d.troca, valor: d.valor_citado || d.valor_negociado, proxima_acao: d.proxima_acao }).slice(0, 900)}
