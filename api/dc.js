@@ -372,10 +372,12 @@ module.exports = async (req, res) => {
         }
         const chat = String(q.get("chat") || "").replace(/^w:/, ""); if (!/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net|g\.us)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
         if (q.get("op") === "wmsgs") {
-          const R = (await k.query("select id, texto, tipo, de_mim, midia_url, midia_tipo, midia_nome, ack, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit $2", [chat, Math.min(300, +q.get("take") || 120)])).rows;
+          const R = (await k.query("select id, texto, tipo, de_mim, midia_url, midia_tipo, midia_nome, ack, anuncio, criado_em from public.wa_mensagens where chat=$1 order by criado_em desc limit $2", [chat, Math.min(300, +q.get("take") || 120)])).rows;
+          // 16/12 (Paulo): de qual anúncio o cliente veio — se a mensagem do anúncio é mais antiga que as carregadas, busca à parte
+          if (R.length && !R.some(r => r.anuncio)) { const ad = (await k.query("select anuncio from public.wa_mensagens where chat=$1 and anuncio is not null order by criado_em desc limit 1", [chat]).catch(() => ({ rows: [] }))).rows[0]; if (ad) R[R.length - 1].anuncio = ad.anuncio; }
           const tp = t => /audio/.test(t || "") ? "AUDIO" : /image/.test(t || "") ? "IMAGE" : /video/.test(t || "") ? "VIDEO" : "DOCUMENT";
           const ACK = { 1: "SENT", 2: "DELIVERED", 3: "READ", 4: "READ" };
-          return send(res, 200, R.map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: r.texto || "", received: !r.de_mim, status: r.de_mim ? (ACK[r.ack] || "SENT") : "", isInternal: false, deleted: false,
+          return send(res, 200, R.map(r => ({ id: r.id, createdAt: new Date(r.criado_em).toISOString(), body: r.texto || "", received: !r.de_mim, status: r.de_mim ? (ACK[r.ack] || "SENT") : "", isInternal: false, deleted: false, anuncio: r.anuncio || undefined,
             attachments: require("./_mensagens").anexoUrl(r.id, r.tipo) ? [{ type: r.tipo === "imagem" || r.tipo === "figurinha" ? "IMAGE" : r.tipo === "audio" ? "AUDIO" : r.tipo === "video" ? "VIDEO" : tp(r.midia_tipo), mimeType: r.midia_tipo || "", url: require("./_mensagens").anexoUrl(r.id, r.tipo), fileName: r.midia_nome || "" }] : [] })));
         }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
