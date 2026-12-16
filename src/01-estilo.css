@@ -123,7 +123,7 @@ details.help p{margin:.5em 0 0;color:var(--mut);font-size:.9rem}
 .oppct{font-size:1.15rem;color:var(--heroacc)}
 .opbar{position:relative;height:12px;border-radius:999px;background:rgba(255,255,255,.16);margin:14px 0 8px}
 .opbar span{display:block;height:100%;border-radius:999px;background:var(--heroacc)}
-.opbar i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--herofg);opacity:.7}
+.opbar i{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:2px;background:#000!important;opacity:1!important;z-index:2;box-shadow:0 0 0 1px rgba(255,255,255,.75)}
 .opg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .opg div{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px}
 .opg span{display:block;font-size:.7rem;opacity:.7;font-weight:600}
