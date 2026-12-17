@@ -7,7 +7,9 @@
 // cada passo com um TIPO de follow-up e um MOTIVO NOVO. Proibido "conseguiu ver?" / "tem interesse?" / "está aí?".
 const PASSOS = [ // [horas depois que o cliente parou de responder, nome, tipo]
   [3, "Mesmo dia", "retomada"], [24, "1 dia", "valor"], [48, "2 dias", "autoridade"], [72, "3 dias", "seguranca"], [120, "5 dias", "direto"], [360, "15 dias", "vip"]];
+const PASSO_OBJ = 6; // 17/12/2026: "objeção sem resposta" (fora da sequência de sumiço)
 const TIPO_FU = {
+  objecao: "OBJEÇÃO SEM RESPOSTA (apontamento do consultor da Uperformance, 17/12/2026): o cliente disse que vai pensar / achou caro / achou mais barato / vai falar com alguém e a loja não respondeu. No mínimo se colocar à disposição, mas o ideal é CHAMAR O CLIENTE PARA PENSAR JUNTO e entender o que impede ele de comprar com a loja: acolha a objeção sem discutir, mostre que está do lado dele e termine com UMA pergunta aberta sobre o que pesa na decisão (valor, modelo, forma de pagar, confiança, a outra oferta). Nunca pressionar, nunca baixar preço por conta própria",
   retomada: "RETOMADA com contexto: mostre que lembra do que ele queria (modelo, uso, troca) e pergunte qual dúvida ficou (valor, modelo ou forma de pagar)",
   valor: "VALOR: reforce por que esse aparelho/loja vale a pena (durabilidade, garantia com nota, loja física, transferência de dados, troca abatendo) e pergunte se ainda faz sentido",
   autoridade: "AUTORIDADE: para quem pode estar comparando preço — mostre o que diferencia a loja (original e revisado, sem peça paralela escondida, garantia, nota) e ofereça explicar a diferença",
@@ -64,6 +66,42 @@ async function lista(k) {
     c.texto = texto(p, c); out.push(c);
   }
   return out.sort((a, b) => (b.temp === "quente") - (a.temp === "quente") || a.passo - b.passo || a.parado - b.parado);
+}
+
+// OBJEÇÃO SEM RESPOSTA (17/12/2026 — consultor: "cliente diz que vai pensar, traz objeção… e não respondem mais esse lead").
+// Conversa em que a última objeção do cliente (10 dias) não recebeu NENHUMA pergunta da loja depois (sem resposta, ou só "ok/fico à disposição").
+const OBJ_SQL = "(t[aá]|ta|ficou|muito|bem|meio|achei|achei meio) caro|caro demais|salgad|(achei|tem|t[aá]|est[aá]|ficou|sai|saiu|encontrei|vi|acho) (um |uma |bem |at[eé] )?(mais barat|mais em conta)|achei (por|a |um|mais)|na minha cidade|em outr[ao] (loja|lugar)|outra loja|vou pensar|vou ver |vou ver$|vou analisar|deixa eu ver|vou pesquisar|pesquisar mais|(falar|ver|conversar|resolver|decidir) com (o |a )?(meu|minha|minha|meus) |(falar|ver|conversar) com (o |a )?(esposa|marido|m[aã]e|pai|namorad|noiv|fam[ií]lia|s[oó]ci|chefe|patr[aã]o)|n[aã]o compensa|t[aá] puxado|fora do (meu )?or[cç]amento|depois (eu )?(te )?(falo|chamo|vejo|retorno|aviso)|vou esperar|sem condi[cç][aã]o|n[aã]o tenho (o )?dinheiro";
+function tipoObj(x) { x = String(x || "").toLowerCase(); return /caro|salgad|barato|em conta|achei|cidade|outr[ao] (loja|lugar)|compensa|puxado|or[cç]amento|dinheiro|condi[cç]/.test(x) ? "preco" : /falar com|ver com|conversar com/.test(x) ? "alguem" : "pensar"; }
+function textoObj(c) {
+  const nome = String(c.nome || "").replace(/^[^A-Za-zÀ-ú]+/, "").split(/\s+/).filter(w => /^[A-Za-zÀ-ú]/.test(w))[0] || "", n = nome ? ", " + nome : "", mod = c.modelo ? "o " + c.modelo : "o iPhone";
+  if (c.tipoObj === "preco") return `Entendo${n}! Quero que você faça o melhor negócio, mesmo que não seja comigo 😊 Me conta o que você encontrou (modelo, estado, garantia) que eu comparo com você ponto a ponto. O que pesa mais pra você nessa compra?`;
+  if (c.tipoObj === "alguem") return `Claro${n}, faz todo sentido decidir junto! Se quiser, te mando um resumo de ${mod} com tudo certinho pra você mostrar. Tem alguma dúvida que já posso responder pra vocês?`;
+  return `Claro${n}, decisão importante tem que ser bem pensada mesmo! Fico à disposição, e se quiser posso pensar junto com você 😊 Me conta: o que ainda está te deixando em dúvida sobre ${mod}?`;
+}
+async function objecoes(k) {
+  await esquema(k);
+  const R = (await k.query(`with o as (select distinct on (chat) chat, texto, criado_em from public.wa_mensagens where not de_mim and chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$' and criado_em > now() - interval '10 days' and criado_em < now() - interval '30 minutes' and lower(coalesce(texto,'')) ~ $1 order by chat, criado_em desc)
+    select o.chat, o.texto, o.criado_em, v.vendedor,
+      (select contato from public.wa_mensagens n where n.chat = o.chat and not n.de_mim and coalesce(n.contato,'') <> '' order by criado_em desc limit 1) contato,
+      (select telefone from public.wa_mensagens n where n.chat = o.chat and coalesce(n.telefone,'') <> '' order by criado_em desc limit 1) telefone,
+      (select left(texto, 140) from public.wa_mensagens m where m.chat = o.chat and m.de_mim and m.criado_em > o.criado_em order by criado_em desc limit 1) resp,
+      (select count(*) from public.wa_mensagens m where m.chat = o.chat and m.de_mim and m.criado_em > o.criado_em and m.texto like '%?%')::int perguntas,
+      (select count(*) from public.wa_mensagens m where m.chat = o.chat and not m.de_mim and m.criado_em > o.criado_em and lower(coalesce(m.texto,'')) ~ '(fechad|vou querer|pode separar|separa pra mim|comprovante|paguei|fiz o pix|t[oô] indo|estou indo|chego a[ií])')::int fechou,
+      (select count(*) from public.conv_followup f where f.chat = o.chat and f.passo = $2 and f.em > o.criado_em)::int feito
+    from o left join public.conv_vendedor v using (chat) left join public.conv_etapa e using (chat)
+    where coalesce(e.etapa,'') not in ('comprou','perdido','pos_venda')`, [OBJ_SQL, PASSO_OBJ])).rows;
+  const tels = R.map(r => String(r.telefone || "").slice(-8)).filter(Boolean);
+  const A = tels.length ? (await k.query("select distinct on (right(tel,8)) right(tel,8) f, dados->>'fase' fase, coalesce(nullif(dados->>'iphone_procurado',''), nullif(dados->>'produto','')) modelo, dados->>'temperatura' temp, dados->>'resumo' resumo from public.conv_analise where right(tel,8) = any($1) order by right(tel,8), ultima_msg desc", [tels])).rows : [];
+  const out = [];
+  for (const r of R) {
+    if (r.perguntas > 0 || r.fechou > 0 || r.feito > 0) continue;
+    const a = A.find(x => x.f === String(r.telefone || "").slice(-8)) || {};
+    if (FORA.test(a.fase || "")) continue;
+    const c = { id: "w:" + r.chat, nome: r.contato || (r.telefone ? "+" + r.telefone : "Cliente"), tel: r.telefone || "", vendedor: r.vendedor || "", fase: a.fase || "", temp: a.temp || "", modelo: a.modelo || "", resumo: String(a.resumo || "").slice(0, 240),
+      parado: Math.round((Date.now() - +new Date(r.criado_em)) / 36e5), passo: PASSO_OBJ, passoNome: "🛑 Objeção sem resposta", objecao: true, falaCliente: String(r.texto || "").slice(0, 200), respLoja: r.resp || "", tipoObj: tipoObj(r.texto) };
+    c.texto = textoObj(c); out.push(c);
+  }
+  return out.sort((a, b) => a.parado - b.parado);
 }
 
 async function marca(k, chat, passo, acao, por) { await esquema(k); await k.query("insert into public.conv_followup (chat, passo, acao, por) values ($1,$2,$3,$4)", [chat, passo, acao, por || null]); }
@@ -128,8 +166,8 @@ async function analisa(k, chat, passo, db) {
   }
   const conversa = M.map(m => `[${hora(m.criado_em)}] ${m.de_mim ? "LOJA" : "CLIENTE"}${m._foto ? " (FOTO #" + m._foto + ")" : m.tipo && m.tipo !== "texto" ? " (" + m.tipo + ")" : ""}: ${String(m.texto || "").replace(/\s+/g, " ").slice(0, 400)}`).join("\n");
   const parado = Math.round((Date.now() - +new Date((M.filter(m => !m.de_mim).pop() || M[0]).criado_em)) / 36e5);
-  const prompt = `Você é a DIANA, gerente comercial da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). A loja também faz MANUTENÇÃO/assistência técnica (troca de tela, bateria, conserto): nunca diga que não faz; peça modelo, defeito e foto, e o técnico passa o valor (não invente preço). Analise A FUNDO esta conversa de WhatsApp de um cliente que parou de responder há ${parado} horas e decida o follow-up. Este é o passo "${(PASSOS[passo] || PASSOS[0])[1]}" da sequência.
-FOLLOW-UP COM MOTIVO NOVO (curso de vendas, 16/12/2026): todo follow-up traz um motivo NOVO para o cliente responder e segue 3 partes: (1) retomada leve com o contexto real (nome + o que ele queria), (2) o gancho novo deste passo, (3) uma pergunta fácil que pede resposta. PROIBIDO: "conseguiu ver?", "tem interesse?", "está aí?", "qualquer coisa me chama". Se o cliente conversa por áudio, prefira áudio de 20–30 s. TIPO DESTE PASSO: ${(TIPO_FU[(PASSOS[passo] || PASSOS[0])[2]] || "")}.
+  const prompt = `Você é a DIANA, gerente comercial da Miami Place (loja de iPhone lacrado e seminovo no Shopping Serramar, Caraguatatuba). A loja também faz MANUTENÇÃO/assistência técnica (troca de tela, bateria, conserto): nunca diga que não faz; peça modelo, defeito e foto, e o técnico passa o valor (não invente preço). Analise A FUNDO esta conversa de WhatsApp de um cliente que parou de responder há ${parado} horas e decida o follow-up. ${passo === PASSO_OBJ ? "ATENÇÃO: este cliente trouxe uma OBJEÇÃO (vou pensar / tá caro / achei mais barato / vou falar com alguém) e ficou SEM resposta — não é follow-up de sumiço, é resposta à objeção." : `Este é o passo "${(PASSOS[passo] || PASSOS[0])[1]}" da sequência.`}
+FOLLOW-UP COM MOTIVO NOVO (curso de vendas, 16/12/2026): todo follow-up traz um motivo NOVO para o cliente responder e segue 3 partes: (1) retomada leve com o contexto real (nome + o que ele queria), (2) o gancho novo deste passo, (3) uma pergunta fácil que pede resposta. PROIBIDO: "conseguiu ver?", "tem interesse?", "está aí?", "qualquer coisa me chama". Se o cliente conversa por áudio, prefira áudio de 20–30 s. TIPO DESTE PASSO: ${passo === PASSO_OBJ ? TIPO_FU.objecao : (TIPO_FU[(PASSOS[passo] || PASSOS[0])[2]] || "")}.
 REGRAS DA LOJA: nunca mandar tabela ou lista de preços; atendimento personalizado com UMA pergunta no fim; fechar pelo WhatsApp com sinal no Pix ("vem pra loja" só em último caso); não inventar preço, estoque, promoção, prazo ou urgência que não estejam na conversa; mensagem curta (até 3 linhas), tom humano e próximo, sem parecer robô; usar o nome do cliente; não repetir a mesma mensagem que a loja já mandou; se o cliente disse que comprou em outro lugar, desistiu ou pediu para parar, NÃO vale mandar.
 Áudio de 20–40 s funciona melhor para retomar cliente parado; foto/vídeo do aparelho quando o cliente quer ver o produto; texto quando é para confirmar valor/condição.
 O que a análise anterior já sabe: ${JSON.stringify({ fase: d.fase, temperatura: d.temperatura, chance: d.chance_fechar, objecao: d.objecao_principal, dor: d.dor_cliente, procurado: d.iphone_procurado || d.produto, troca: d.troca_aparelho || d.troca, valor: d.valor_citado || d.valor_negociado, proxima_acao: d.proxima_acao }).slice(0, 900)}
@@ -152,4 +190,4 @@ Responda SÓ em JSON.`;
   return r;
 }
 
-module.exports = { analisa, lista, marca, PASSOS, cfgAuto, cfgSalva, tickAuto, hoje };
+module.exports = { objecoes, PASSO_OBJ, analisa, lista, marca, PASSOS, cfgAuto, cfgSalva, tickAuto, hoje };

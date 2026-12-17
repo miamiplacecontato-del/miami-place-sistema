@@ -224,7 +224,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "wfollow" || q.get("op") === "wfollow_envia" || q.get("op") === "wfollow_pula" || q.get("op") === "wfollow_auto" || q.get("op") === "wfollow_ia") {
       const F = require("./_followup"), k = await require("./_mensagens").conecta();
       try {
-        if (q.get("op") === "wfollow") { const dbf = store(); return send(res, 200, { itens: (await F.lista(k)).filter(i => require("./_lib").vendedorVe(i.vendedor, euCrm)), passos: F.PASSOS, auto: await F.cfgAuto(dbf), autoHoje: await F.hoje(dbf) }); }
+        if (q.get("op") === "wfollow") { const dbf = store(); const ob = await F.objecoes(k).catch(() => []), L0 = await F.lista(k), idsOb = new Set(ob.map(x => x.id)); return send(res, 200, { itens: [...ob, ...L0.filter(x => !idsOb.has(x.id))].filter(i => require("./_lib").vendedorVe(i.vendedor, euCrm)), passos: F.PASSOS, auto: await F.cfgAuto(dbf), autoHoje: await F.hoje(dbf) }); }
         if (q.get("op") === "wfollow_auto") { if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } }); const b = await readBody(req).catch(() => ({})); return send(res, 200, { auto: await F.cfgSalva(store(), b) }); }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), chat = String(b.chat || "").replace(/^w:/, ""), passo = Math.max(0, Math.min(9, +b.passo || 0));

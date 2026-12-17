@@ -26,8 +26,11 @@ async function confere(db, R) {
     // 5) pagamento menor que o total (dinheiro faltando) nas últimas 48 h
     const f = (await k.query(`select string_agg(id_mf::text || ' (faltam R$ ' || round(falta)::text || ')', ', ') t from (select v.id_mf, v.total - coalesce(sum(p.valor),0) falta from public.vendas v left join public.venda_pagamentos p on p.venda_id_mf=v.id_mf where v.status='concluido' and v.data > now() - interval '48 hours' and v.data < now() - interval '20 minutes' group by v.id_mf, v.total having v.total - coalesce(sum(p.valor),0) > 5 and exists (select 1 from public.venda_pagamentos p2 where p2.venda_id_mf=v.id_mf)) x`)).rows[0];
     if (f && f.t) P.push({ id: "falta", txt: `Venda com pagamento MENOR que o total: ${String(f.t).slice(0, 120)}. Falta lançar pagamento ou desconto.` });
+    // 6) OBJEÇÃO SEM RESPOSTA (consultor, 17/12): cliente disse "vou pensar / tá caro / achei mais barato" e ninguém chamou para pensar junto (mais de 2 h, últimos 3 dias)
+    if (loja) { const O = (await require("./_followup").objecoes(k).catch(() => [])).filter(x => x.parado >= 2 && x.parado <= 72);
+      if (O.length) P.push({ id: "objecao", txt: `${O.length} cliente(s) com OBJEÇÃO sem resposta: ${O.slice(0, 4).map(x => String(x.nome).slice(0, 18) + " (" + (String(x.vendedor).split(/,/)[0] || "sem vendedor") + ")").join(", ")}. Abra DIANA › Atendimento › Follow-up › 🛑 Objeção: a mensagem pronta já chama o cliente para pensar junto.` }); }
   } catch (_) {} finally { if (k) await k.end().catch(() => {}); }
-  // 6) rotinas do relógio com erro
+  // 7) rotinas do relógio com erro
   const errs = Object.entries(R || {}).filter(([, x]) => x && x.erro).map(([n, x]) => n + ": " + String(x.erro).slice(0, 60));
   if (errs.length) { const c = +(await db.hget("vigiad:cont", "erros").catch(() => 0)) || 0; await db.hset("vigiad:cont", "erros", String(c + 1)).catch(() => {}); if (c + 1 >= 6) P.push({ id: "relogio", txt: "Rotina automática falhando seguido: " + errs.join(" · ") }); }
   else await db.hset("vigiad:cont", "erros", "0").catch(() => {});
