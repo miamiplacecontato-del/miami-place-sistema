@@ -90,8 +90,12 @@ async function qualidade(db, p, temMeta, o = {}) {
     const velho = !s || (!s.inicios && !s.semConversa) || Date.now() - s.em > (Date.parse(s.ultima || 0) > Date.now() - 3 * 864e5 ? 3 * 36e5 : 48 * 36e5);
     if (!velho || espera429 || Date.now() > ate || feitos >= (o.max || 15)) { if (s) stats[tel] = s; if (velho) pend++; continue; }
     try {
-      const fim8 = tel.slice(-8), L = (await dcm.conversas({ status: "all", take: 10, search: fim8 })).data || [], cv = L.find(x => String(x.contactId || "").replace(/\D/g, "").endsWith(fim8) && !x.isGroup);
-      const MM = cv ? await dcm.mensagens(cv.id, 200) : null; if (MM) await histSalva(tel, MM).catch(() => {});
+      // 17/12/2026: primeiro o WhatsApp próprio da loja (wa_mensagens); o DataCrazy (desligado em 03/12) só para conversas antigas
+      const fim8 = tel.slice(-8); let cv = null, MM = null;
+      try { const W = ((await require("./_mensagens").ler({ tel, limite: 200 })) || {}).mensagens || [];
+        if (W.length) { MM = W.map(m => ({ id: m.id, createdAt: new Date(m.criado_em).toISOString(), received: !m.de_mim, isInternal: false, body: m.texto || "", attachments: m.tipo && m.tipo !== "texto" && m.tipo !== "chat" ? [{ type: /audio|ptt|voice/i.test(m.tipo) ? "AUDIO" : String(m.tipo) }] : [] })); cv = { contactName: (W.find(m => m.contato) || {}).contato || "" }; } } catch (_) {}
+      if (!MM && process.env.DATACRAZY_API_TOKEN) { const L = (await dcm.conversas({ status: "all", take: 10, search: fim8 })).data || []; cv = L.find(x => String(x.contactId || "").replace(/\D/g, "").endsWith(fim8) && !x.isGroup) || null;
+        MM = cv ? await dcm.mensagens(cv.id, 200) : null; if (MM) await histSalva(tel, MM).catch(() => {}); }
       const ns = cv ? { ...analisaConversa(MM), nome: String(cv.contactName || cv.name || "").slice(0, 60), em: Date.now() } : { semConversa: true, cli: 0, cats: [], em: Date.now() };
       if (db) await db.hset("qual:tel", tel, JSON.stringify(ns)).catch(() => {}); stats[tel] = ns; feitos++;
     } catch (e) { if (s) stats[tel] = s; pend++; if (e.status === 429) espera429 = true; }
@@ -736,6 +740,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("mya", 600000)) R.mya = await require("./_mya").tick(db); } catch (e) { R.mya = { erro: e.message }; } })(),
           (async () => { try { if (await vez("qualidade", 110000)) { const r = await qualidade(db, "mes", temMeta, { max: 10, maxMs: 40000 }); R.qualidade = { lidas: r.feitosAgora, faltam: r.pendentes }; } } catch (e) { R.qualidade = { erro: e.message }; } })()
         ]);
+        try { R.vigiadados = await require("./_vigiadados").tick(db, R); } catch (e) { R.vigiadados = { erro: e.message }; } // 17/12: aviso quando algo parar de gravar
         await db.hset("relogio", "ultimo", JSON.stringify({ em: Date.now(), R })).catch(() => {});
         return send(res, 200, R);
       }

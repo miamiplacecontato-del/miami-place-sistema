@@ -25,17 +25,22 @@
 #login .lgrodape{background:#050b2c;color:#d8e2ff;display:flex;align-items:center;justify-content:center;gap:14px;padding:13px 16px calc(13px + env(safe-area-inset-bottom));font-size:.72rem;letter-spacing:.34em;text-transform:uppercase;white-space:nowrap}#login .lgrodape i{height:1px;width:60px;background:linear-gradient(90deg,transparent,#2f6bf0)}#login .lgrodape i:last-child{transform:scaleX(-1)}
 </style><div class="lgcanto"></div><div class="lgmeio"><div class="lgloja">MIAMI PLACE</div><div class="lgfio"><i></i><b></b><i></i></div><div class="lgpilula">${nomeApp}</div>
 <div class="lgtit">Entrar</div><div class="lgsub">no sistema</div>
-<form><label for="lgPw">Senha</label><input id="lgPw" type="password" autocomplete="current-password" required><div class="err lgerr" id="lgErr">${msg || ""}</div><button class="pri" type="submit">Entrar</button></form></div>
+<form><label for="lgPw">Senha</label><input id="lgPw" type="password" autocomplete="current-password" required><div id="lgCodBox" style="display:none;margin-top:14px"><label for="lgCod">Código do WhatsApp</label><input id="lgCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 números"></div><div class="err lgerr" id="lgErr">${msg || ""}</div><button class="pri" type="submit">Entrar</button></form></div>
 <div class="lgrodape"><i></i><span>Acesso restrito</span><i></i></div>`;
       document.body.appendChild(el);
       const f = el.querySelector("form");
       setTimeout(() => el.querySelector("#lgPw").focus(), 50);
+      let nonce = null; // 17/12/2026: verificação em 2 etapas (código no WhatsApp do gerente)
       f.onsubmit = async e => {
         e.preventDefault();
         const b = f.querySelector("button"); b.disabled = true;
         try {
-          const r = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha: el.querySelector("#lgPw").value }) });
+          const corpo = { senha: el.querySelector("#lgPw").value }; if (nonce) { corpo.nonce = nonce; corpo.codigo = el.querySelector("#lgCod").value; }
+          const r = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
           const j = await r.json().catch(() => ({}));
+          if (r.ok && j.precisaCodigo) { nonce = j.nonce; el.querySelector("#lgCodBox").style.display = "block"; const er = el.querySelector("#lgErr"); er.style.color = "#1540c4"; er.textContent = j.mensagem || "Digite o código"; b.textContent = "Confirmar código"; b.disabled = false; setTimeout(() => el.querySelector("#lgCod").focus(), 50); return; }
+          if (!r.ok && j.error && j.error.code === "codigo" && /venceu|Muitos/.test(j.error.message || "")) { nonce = null; el.querySelector("#lgCodBox").style.display = "none"; f.querySelector("button").textContent = "Entrar"; }
+          el.querySelector("#lgErr").style.color = "";
           if (r.ok) { try { window.GS_PAPEL = j.papel || "gerente"; } catch (_) {} el.remove(); loginP = null; resolve(); return; }
           el.querySelector("#lgErr").textContent = (j.error && j.error.message) || "Não entrou";
         } catch (_) { el.querySelector("#lgErr").textContent = "Sem internet?"; }

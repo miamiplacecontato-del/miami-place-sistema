@@ -105,6 +105,34 @@ const LIMITE = 10, JANELA = 15 * 60 * 1000;
 const ipDe = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "?").split(",")[0].trim();
 async function tentativas(db, ip) { try { const j = JSON.parse((await db.hget("auth:erros", ip)) || "null"); return j && Date.now() - j.t < JANELA ? j : { n: 0, t: Date.now() }; } catch { return { n: 0, t: Date.now() }; } }
 
+// VERIFICAÇÃO EM 2 ETAPAS (17/12/2026, auditoria): a senha de GERENTE num aparelho novo pede também um código de 6 números
+// que chega no WhatsApp pessoal do Paulo (mandado pelo número da loja). Aparelho confirmado fica lembrado por 180 dias.
+// Se o WhatsApp da loja estiver fora do ar, entra só com a senha (para o Paulo nunca ficar trancado fora) e o fato fica registrado.
+const PAULO_WA = "5512988459158@c.us", CONF_MS = 180 * 864e5;
+const sha = x => crypto.createHash("sha256").update(String(x)).digest("hex");
+const cookieDe = (req, n) => { const m = String(req.headers.cookie || "").match(new RegExp("(?:^|;\\s*)" + n + "=([^;]+)")); return m ? m[1] : ""; };
+async function aparelhoConfiavel(db, req) { const tk = cookieDe(req, "gs_conf"); if (!tk) return false; try { const j = JSON.parse((await db.hget("auth:conf", sha(tk))) || "null"); return !!(j && Date.now() - j.em < CONF_MS); } catch { return false; } }
+async function duasEtapas(db, req, b) {
+  if (process.env.VERCEL_ENV !== "production" || !db) return { ok: true };
+  if (await aparelhoConfiavel(db, req)) return { ok: true };
+  const ua = String(req.headers["user-agent"] || "").slice(0, 120);
+  if (b.codigo && b.nonce) {
+    const k = "n:" + sha(b.nonce), j = JSON.parse((await db.hget("auth:2fa", k).catch(() => null)) || "null");
+    if (!j || Date.now() - j.em > 10 * 60000) return { erro: "O código venceu. Entre de novo para receber outro." };
+    if (j.n >= 5) return { erro: "Muitos códigos errados. Entre de novo para receber outro." };
+    if (!safeEq(String(b.codigo).replace(/\D/g, ""), j.cod)) { j.n++; await db.hset("auth:2fa", k, JSON.stringify(j)).catch(() => {}); return { erro: "Código errado." }; }
+    await db.hdel("auth:2fa", k).catch(() => {});
+    const tk = crypto.randomBytes(24).toString("hex"); await db.hset("auth:conf", sha(tk), JSON.stringify({ em: Date.now(), ua })).catch(() => {});
+    return { ok: true, cookie: `gs_conf=${tk}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${CONF_MS / 1000}; Secure` };
+  }
+  const cod = String(crypto.randomInt(0, 1e6)).padStart(6, "0"), nonce = crypto.randomBytes(16).toString("hex");
+  await db.hset("auth:2fa", "n:" + sha(nonce), JSON.stringify({ cod, em: Date.now(), n: 0 })).catch(() => {});
+  let foi = false;
+  try { const c = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {}; const r = await require("./_dianamotor").waTexto(c, PAULO_WA, `🔐 Código para entrar no sistema Miami Phone: *${cod}*\n\nVale 10 minutos. Se não foi você tentando entrar, troque a senha de gerente.\nAparelho: ${ua.slice(0, 80)}`); foi = !!(r && r.ok); } catch (_) {}
+  if (!foi) { await db.hset("auth:2fa", "semwhats:" + Date.now(), JSON.stringify({ ua, ip: ipDe(req) })).catch(() => {}); return { ok: true }; }
+  return { pede: true, nonce };
+}
+
 module.exports = async (req, res) => {
   if (!process.env.APP_PASSWORD) return send(res, 500, { error: { code: "not_configured", message: "APP_PASSWORD não configurada no servidor." } });
 
@@ -142,8 +170,15 @@ module.exports = async (req, res) => {
       await new Promise(r => setTimeout(r, 800)); // freia tentativas de adivinhar a senha
       return send(res, 401, { error: { code: "bad_password", message: "Senha errada." } });
     }
+    let conf = null;
+    if (cookie === "gerente") {
+      const d = await duasEtapas(db, req, b);
+      if (d.pede) return send(res, 200, { ok: false, precisaCodigo: true, nonce: d.nonce, mensagem: "Mandei um código de 6 números no seu WhatsApp." });
+      if (d.erro) { if (db) await db.hset("auth:erros", ip, JSON.stringify({ n: t.n + 1, t: t.t })).catch(() => {}); return send(res, 401, { error: { code: "codigo", message: d.erro } }); }
+      conf = d.cookie || null;
+    }
     if (db && t.n) await db.hset("auth:erros", ip, JSON.stringify({ n: 0, t: Date.now() })).catch(() => {});
-    return send(res, 200, resp, { "Set-Cookie": sessionCookie(cookie) });
+    return send(res, 200, resp, { "Set-Cookie": conf ? [sessionCookie(cookie), conf] : sessionCookie(cookie) });
   }
 
   send(res, 405, { error: { code: "method", message: "Método não permitido" } });

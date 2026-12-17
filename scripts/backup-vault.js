@@ -16,5 +16,7 @@ const D = path.join(process.env.VAULT || "C:/Users/cpaul/Downloads/SEGUNDO CEREB
   const d = await B.exporta(); fs.writeFileSync(path.join(D, "banco-de-dados-completo.json.gz"), zlib.gzipSync(JSON.stringify(d)));
   fs.writeFileSync(path.join(D, "banco-tabelas.txt"), Object.entries(d.tabelas).map(([t, x]) => t + ": " + x.linhas.length).join("\n"));
   fs.writeFileSync(path.join(D, `LEIA-ME - Backup ${ver}.md`), `# 💾 Backup completo — ${ver} (${dia})\n\n${oque ? oque + "\n\n" : ""}- \`codigo-gerencia-app.zip\` — código (sem senhas)\n- \`banco-de-dados-completo.json.gz\` — Supabase (${Object.keys(d.tabelas).length} tabelas)\n- \`dados-do-app-redis.json\` — Redis (${Object.keys((r && r.dados) || {}).length} chaves)\n\nRestaurar o Redis: \`node scripts/restaurar-redis.js "<arquivo>"\` com as chaves UPSTASH_REDIS_REST_* do .env.segredos.\n`);
+  // 17/12/2026: avisa o servidor que o backup rodou (o Vigia de dados alerta se passar 2 dias sem backup)
+  try { await require(path.join(APP, "api/_lib")).store().hset("backup:meta", "ultimo", JSON.stringify({ ok: true, em: new Date().toISOString(), origem: "computador", tabelas: Object.keys(d.tabelas).length, pasta: path.basename(D) })); } catch (_) {}
   console.log(`backup ok: ${D} (${Object.keys(d.tabelas).length} tabelas, ${Object.keys((r && r.dados) || {}).length} chaves do Redis)`);
 })().catch(e => { console.error("BACKUP FALHOU:", e.message); process.exit(1); });
