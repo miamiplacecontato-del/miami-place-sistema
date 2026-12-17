@@ -504,7 +504,7 @@ async function mpMetasCarrega(forca){if(S.mtCarregando||(S.mtOk&&!forca))return;
   S.vendas=normVendas({itens:a.itens||[]});S.cxPag=a.pag||{};S.cxHist=b.meses||{};S.cfg=(c&&c.data)||{};if(!S.mesSel)S.mesSel=TODAY.slice(0,7);S.mtOk=1}catch(e){S.mtErro=e.message}S.mtCarregando=0;if(S.mp&&S.mp.sub==="metas")mpVai(false)}
 // Calculadora de venda e troca do app, dentro do site (pedido do Paulo 07/11): mesma tela e mesmas contas
 /* ===== Oferta do Grupo VIP: monta a mensagem pronta de cada iPhone do estoque (à vista + parcelado com a taxa da Calculadora) ===== */
-function gvS(){if(!S.gv){let o={};try{o=JSON.parse(localStorage.getItem("gvOpc")||"{}")}catch(_){}if(o&&o.gar==="6 meses")o.gar="9 meses";S.gv=Object.assign({parc:"21",prazo:"até 22h",gar:"9 meses",busca:"",preco:{}},o,{preco:{},busca:""})}return S.gv}
+function gvS(){if(!S.gvOf){let o={};try{o=JSON.parse(localStorage.getItem("gvOpc")||"{}")}catch(_){}if(o&&o.gar==="6 meses")o.gar="9 meses";S.gvOf=Object.assign({parc:"21",prazo:"até 22h",gar:"9 meses",busca:"",preco:{}},o,{preco:{},busca:""})}return S.gvOf} // 17/12: era S.gv, a mesma gaveta da análise do Grupo VIP da DIANA (sem "busca") → a Oferta do Grupo quebrava
 function gvSalva(){const g=gvS();try{localStorage.setItem("gvOpc",JSON.stringify({parc:g.parc,prazo:g.prazo,gar:g.gar}))}catch(_){}}
 function gvCap(t){return String(t||"").toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase())}
 function gvConta(x){const g=gvS(),T=taxas(),n=+g.parc||1,v=+(g.preco[x.id]??x.valorVenda)||0,t=(T[n]||0)/100,cart=v/(1-t),custo=+x.valorCusto||0;return{v,n,parc:cart/n,lucro:v-custo,piso:custo?piso(custo,x.estadoProdutoDescricao):0,custo}}

@@ -1,7 +1,7 @@
 const { Client } = require('pg');
 require('dotenv').config({ path: '.env.segredos' });
 
-const url = `postgresql://postgres:${process.env.SUPABASE_DB_PASSWORD}@xansyjwvtigmwanmnncf.supabase.co:6543/postgres?pgbouncer=true`;
+const url = process.env.SUPABASE_DB_URL;
 const client = new Client({ connectionString: url });
 
 client.connect()

@@ -58,7 +58,9 @@
       "src": "/(.*)",
       "headers": {
         "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "same-origin"
+        "Referrer-Policy": "same-origin",
+        "Content-Security-Policy": "frame-ancestors 'self' https://*.miamiplace.com.br https://gerencia-sucesso.vercel.app https://diana-crm.vercel.app https://claude.ai https://*.claude.ai https://*.claudeusercontent.com",
+        "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()"
       },
       "continue": true
     },
