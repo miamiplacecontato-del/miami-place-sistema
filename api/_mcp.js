@@ -151,7 +151,9 @@ async function responde(m, despacha) {
 }
 
 module.exports = async (req, res, despacha) => {
-  const db = store(), k = new URL(req.url || "/", "http://x").searchParams.get("k") || "", certa = await chave(db);
+  // 18/12/2026: a chave também vale no cabeçalho (Authorization: Bearer <chave> ou X-API-Key), para conectores como o da Meta (endereço /mcp + campo "Chave da API")
+  const hk = String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "").trim() || String(req.headers["x-api-key"] || "").trim();
+  const db = store(), k = new URL(req.url || "/", "http://x").searchParams.get("k") || hk || "", certa = await chave(db);
   if (!certa || !k || !safeEq(k, certa)) return send(res, 404, { error: { code: "nao_achado", message: "Endereço inválido" } });
   if (req.method === "GET" || req.method === "DELETE") { res.statusCode = 405; res.setHeader("Allow", "POST"); return res.end(); }
   if (req.method !== "POST") return send(res, 405, { error: { code: "method", message: "Use POST" } });

@@ -69,6 +69,15 @@
       "dest": "/api/tool?mcp=1&k=$1"
     },
     {
+      "src": "/mcp/?",
+      "dest": "/api/tool?mcp=1"
+    },
+    {
+      "src": "/",
+      "methods": ["POST"],
+      "dest": "/api/tool?mcp=1"
+    },
+    {
       "src": "/",
       "has": [
         {
