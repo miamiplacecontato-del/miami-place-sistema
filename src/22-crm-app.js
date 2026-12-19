@@ -437,7 +437,7 @@ function siteLeHash(){const h=decodeURIComponent(location.hash||"");
     if(!p.length){S.dianaSub="dashboard";S.dianaAutoId=null}
     else if(p[0]==="fluxos"){S.dianaSub="fluxos";S.dianaAutoId=p[1]?decodeURIComponent(p[1]):null}
     else if(p[0]==="contatos"){S.dianaSub="contatos";S.dianaAutoId=null;if(p[1])S.dianaContab=p[1]}
-    else{S.dianaSub=p[0]==="integracoes"?"conexoes":p[0];S.dianaAutoId=null}
+    else{S.dianaSub=p[0]==="integracoes"?"conexoes":p[0];S.dianaAutoId=null;if(p[0]==="recupera"&&p[1]&&S.rc){S.rc.busca=decodeURIComponent(p[1]);S.rc.dias=Math.max(S.rc.dias||30,90);S.rc.d=null}}
     return"mp"}
   const p=h.replace(/^#\/?/,"").split("/").filter(Boolean),m=mpS();
   if(p.length>=2&&/^[a-z_]+$/.test(p[0])){const id=/^\d+$/.test(p[1])?+p[1]:p[1];if(!(m.pilha.length&&m.pilha[m.pilha.length-1].t===p[0]&&String(m.pilha[m.pilha.length-1].id)===String(id)))m.pilha=[{t:p[0],id,y:0}]}

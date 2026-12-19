@@ -184,3 +184,4 @@ module.exports = async (req, res) => {
 };
 
 module.exports.alerta = alerta;
+module.exports.mandar = mandar;
