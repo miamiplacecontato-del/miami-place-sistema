@@ -5,7 +5,9 @@ const { Client } = require("pg");
 const ESQ = `create table if not exists public.npa_kv (k text primary key, v jsonb not null, em timestamptz default now())`;
 const LOJA = 1;
 // metas individuais do mês (o Paulo pode trocar na tela)
-const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 25, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA"] };
+const CFG_PADRAO = { fat: 200000, margem: 20, iphone: 170000, iphones: 25, semi: 70, assist: 20000, acess: 10000, dias: 24, so: ["LUIZ GUILHERME", "GABRIEL", "LIVIA", "PAULO"] };
+// 18/12/2026 (Paulo): o gerente entra no NPA com metade das metas de valor/quantidade dos vendedores (margem, % seminovo e dias iguais)
+const metaGerente = c => ({ ...c, fat: c.fat / 2, iphone: c.iphone / 2, iphones: Math.max(1, Math.round(c.iphones / 2)), assist: c.assist / 2, acess: c.acess / 2 });
 // ESTÍMULO: o que o vendedor faz para atrair o lead (quadro branco). O Paulo marca no dia.
 // 3º campo = grupo (título na tela). 4º = o sistema marca sozinho. Chaves antigas mantidas para não perder o histórico.
 const ESTIMULOS = [
@@ -63,21 +65,22 @@ async function numeros(q, dia, cfg) {
   const SO = (cfg.so && cfg.so.length ? cfg.so : CFG_PADRAO.so).map(semAc); SO.forEach(n => { if (!Object.keys(por).some(k => primeiro(k) === primeiro(n))) de0(n); });
   const diasTrab = Math.max(1, cfg.dias * pr);
   const linhas = Object.values(por).filter(x => SO.some(n => primeiro(n) === primeiro(x.vendedor))).map(x => {
+    const cf = primeiro(x.vendedor) === "PAULO" ? metaGerente(cfg) : cfg;
     const DT = diasDe(x.vendedor, m, dia, cfg), pr = DT.pr, diasTrab = Math.max(1, DT.ate);
     const fatTotal = x.fat + x.assist, margem = x.fat ? x.lucro / x.fat * 100 : null;
     // déficit de lucro até agora (o que faltou para as vendas darem a margem da meta) e a margem que o PRÓXIMO iPhone
     // (ticket médio da meta: R$ 170 mil ÷ 24 = R$ 7.084) precisa ter para cobrir o déficit e voltar para 20%
     // LUCRO NAS PRÓXIMAS VENDAS (Paulo 08/12): para o MÊS fechar com 20% sobre a meta de vendas (iPhone + acessório),
     // quanto lucro ainda falta, com que margem o resto das vendas tem que sair e quanto dá por iPhone que falta vender
-    const lucroTot = x.lucro + (x.lucroOs || 0), metaLucroMes = cfg.margem / 100 * cfg.fat, lucroFalta = metaLucroMes - lucroTot, vendaFalta = Math.max(0, cfg.fat - fatTotal), iphFalta = Math.max(1, cfg.iphones - x.iphones);
+    const lucroTot = x.lucro + (x.lucroOs || 0), metaLucroMes = cf.margem / 100 * cf.fat, lucroFalta = metaLucroMes - lucroTot, vendaFalta = Math.max(0, cf.fat - fatTotal), iphFalta = Math.max(1, cf.iphones - x.iphones);
     const prox = { lucroTot: r2(lucroTot), lucroOs: r2(x.lucroOs || 0), lucroFalta: r2(Math.max(0, lucroFalta)), vendaFalta: r2(vendaFalta), margem: vendaFalta > 0 ? r2(lucroFalta / vendaFalta * 100) : null, porIphone: r2(Math.max(0, lucroFalta) / iphFalta), iphFalta, metaLucroMes: r2(metaLucroMes), pctLucro: metaLucroMes ? lucroTot / (metaLucroMes * pr) : null };
-    const deficit = cfg.margem / 100 * x.fat - x.lucro, ticket = cfg.iphone / cfg.iphones, precisa = deficit > 0.5 ? (cfg.margem / 100 * ticket + deficit) / ticket * 100 : null;
+    const deficit = cf.margem / 100 * x.fat - x.lucro, ticket = cf.iphone / cf.iphones, precisa = deficit > 0.5 ? (cf.margem / 100 * ticket + deficit) / ticket * 100 : null;
     const semiPct = x.iphones ? x.semi / x.iphones * 100 : null;
     const it = (real, meta) => ({ real: r2(real), metaMes: meta, metaHoje: r2(meta * pr), pct: meta ? real / (meta * pr) : null, falta: r2(Math.max(0, meta - real)), porDia: r2(Math.max(0, meta - real) / DT.rest) });
     return { vendedor: x.vendedor, dias: DT, vendas: x.vendas, semPag: x.semPag, os: x.os,
-      fat: { ...it(fatTotal, cfg.fat), mediaDia: r2(fatTotal / diasTrab), metaDia: r2(cfg.fat / DT.total) }, iphone: it(x.apar, cfg.iphone), acess: it(x.acc, cfg.acess), assist: it(x.assist, cfg.assist),
-      aparelhos: { ...it(x.iphones, cfg.iphones), semi: x.semi, lacr: x.lacr, semiPct: semiPct == null ? null : r2(semiPct), pctMix: semiPct == null ? null : semiPct / cfg.semi },
-      prox, margem: { real: margem == null ? null : r2(margem), meta: cfg.margem, pct: margem == null ? null : margem / cfg.margem, lucro: r2(x.lucro), metaLucro: r2(cfg.margem / 100 * x.fat), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
+      fat: { ...it(fatTotal, cf.fat), mediaDia: r2(fatTotal / diasTrab), metaDia: r2(cf.fat / DT.total) }, iphone: it(x.apar, cf.iphone), acess: it(x.acc, cf.acess), assist: it(x.assist, cf.assist),
+      aparelhos: { ...it(x.iphones, cf.iphones), semi: x.semi, lacr: x.lacr, semiPct: semiPct == null ? null : r2(semiPct), pctMix: semiPct == null ? null : semiPct / cf.semi },
+      prox, margem: { real: margem == null ? null : r2(margem), meta: cf.margem, pct: margem == null ? null : margem / cf.margem, lucro: r2(x.lucro), metaLucro: r2(cf.margem / 100 * x.fat), deficit: r2(deficit), ticket: r2(ticket), precisa: precisa == null ? null : r2(precisa) } };
   }).sort((a, b) => b.fat.real - a.fat.real);
   return { mes: m, dia, d, diasMes, pr, linhas };
 }

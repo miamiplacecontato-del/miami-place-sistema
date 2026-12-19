@@ -17,8 +17,8 @@ const npaNome=v=>{const s=String(v||"").toLowerCase().split(/\s+/)[0]||"";return
 function npaLinhas(d){const c=d.cfg,dd=d.dia.slice(8,10)+"/"+d.dia.slice(5,7),ate=v=>"meta dele até "+dd+": "+npaRs(v);return[
  ["Faturamento",v=>({p:v.fat.pct,a:npaRs(v.fat.real),b:ate(v.fat.metaHoje),x:"precisa "+npaRs(v.fat.porDia)+"/dia"})],
  ["iPhone (R$)",v=>({p:v.iphone.pct,a:npaRs(v.iphone.real),b:ate(v.iphone.metaHoje),x:v.iphone.falta>0?"precisa "+npaRs(v.iphone.porDia)+"/dia":"meta do mês batida ✓"})],
- ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"meta dele até "+dd+": "+Math.max(1,Math.round(v.aparelhos.metaHoje))+" un.",x:"média "+npaUn(v.aparelhos.real/Math.max(1,v.dias.ate))+"/dia de "+npaUn(c.iphones/v.dias.total)+" · precisa "+npaUn(v.aparelhos.porDia)+"/dia"})],
- ["Seminovo × lacrado",v=>{const ap=v.aparelhos,mS=Math.round(c.iphones*c.semi/100),mL=c.iphones-mS,fS=Math.max(0,mS-ap.semi),fL=Math.max(0,mL-ap.lacr);
+ ["Aparelhos (un.)",v=>({p:v.aparelhos.pct,a:v.aparelhos.real+" un.",b:"meta dele até "+dd+": "+Math.max(1,Math.round(v.aparelhos.metaHoje))+" un.",x:"média "+npaUn(v.aparelhos.real/Math.max(1,v.dias.ate))+"/dia de "+npaUn((v.aparelhos.metaMes||c.iphones)/v.dias.total)+" · precisa "+npaUn(v.aparelhos.porDia)+"/dia"})],
+ ["Seminovo × lacrado",v=>{const ap=v.aparelhos,nI=ap.metaMes||c.iphones,mS=Math.round(nI*c.semi/100),mL=nI-mS,fS=Math.max(0,mS-ap.semi),fL=Math.max(0,mL-ap.lacr);
   return{p:ap.pctMix==null?null:Math.min(ap.pctMix,1.0001),pt:ap.semiPct==null?"—":Math.round(ap.semiPct)+"%",a:ap.semiPct==null?"sem venda":"semi / "+(100-Math.round(ap.semiPct))+"% lacrado",b:"vendeu "+ap.semi+" semi + "+ap.lacr+" lacrado",x:fS+fL?"faltam "+fS+" semi + "+fL+" lacrado (meta "+mS+" + "+mL+")":"meta "+mS+" semi + "+mL+" lacrado batida ✓"}}],
  ["Margem",v=>({p:v.margem.pct,pt:v.margem.real==null?"—":(Math.round(v.margem.real*10)/10+"").replace(".",",")+"%",a:"de "+c.margem+"%",b:"lucro limpo das vendas: "+npaRs(v.margem.lucro)})],
  ["Lucro (limpo)",v=>({p:v.prox.pctLucro,a:npaRs(v.prox.lucroTot),b:ate(v.prox.metaLucroMes*v.dias.pr)})],
