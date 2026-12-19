@@ -253,6 +253,8 @@ function M(rows){const ok=rows.filter(r=>r.st==="concluido"),can=rows.filter(r=>
   return{fat,lucro,marg:fat?lucro/fat:NaN,vendas,ticket:vendas?fat/vendas:0,iph,fatIph,lucIph,margIph:fatIph?lucIph/fatIph:NaN,accQ,accFat,accLuc,brQ,brC,desc,descPct:fat?desc/fat:NaN,taxa,pago,prod,ppv:vendas?prod/vendas:0,vendasIph,soAcc,canV,canFat,lucVenda:vendas?lucro/vendas:0}}
 function rowsBetween(a,b,f){return (S.vendas||[]).filter(r=>r.dia>=a&&r.dia<=b&&(!f||f(r)))}
 const META_IND_INI="2026-11",META_IND_PADRAO=200000,META_ACC_PADRAO=7000,META_PESSOAS=["LUIZ GUILHERME","LIVIA","GABRIEL"];
+// 18/12/2026 (Paulo): meta própria do gerente = metade da meta dos vendedores (dez/2026: 100 mil). Só aparece na tela; fora da comissão e da folha.
+const META_GERENTE="PAULO",META_GER_FATOR=.5,META_GER_INI="2026-12",metaPessoasTela=m=>m>=META_GER_INI?[...META_PESSOAS,META_GERENTE]:META_PESSOAS;
 const metaIndiv=m=>(typeof mpEhVendApp==="function"&&mpEhVendApp()&&S.vmeta)?S.vmeta:+(((S.cfg||{}).metas||{})[m]||{}).ind||META_IND_PADRAO;
 const metaAcess=m=>{const a=((S.cfg||{}).metas||{})[m]||{};return a.acc===undefined?META_ACC_PADRAO:+a.acc||0};
 function metaMes(m){if(m>=META_IND_INI)return{fat:0,iph:0,vend:{}};const c=S.cfg||{};const mm=(c.metas||{})[m]||{};return{fat:+mm.fat||0,iph:+mm.iph||0,vend:mm.vend||{}}}
