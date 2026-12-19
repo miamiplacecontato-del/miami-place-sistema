@@ -5,7 +5,8 @@
 // Números = contas aqui (nada inventado). Texto (diagnóstico, melhores/piores, plano Corrigir/Aproveitar/Treinar) = Gemini,
 // escrito só a partir desses números e das evidências. Guardado no Redis em mya:rel (por período) para abrir na hora.
 const A = require("./_analise");
-const GERENTES = ["Paulo"];
+// 18/12/2026 (Paulo: "faltou a minha análise também"): o gerente voltou para a avaliação MyA (antes ficava de fora, pedido de 01/12)
+const GERENTES = [];
 const PESOS = { apresentacao: 10, agilidade: 10, sondagem: 15, qualidade: 10, valor: 15, objecoes: 15, followup: 10, fechamento: 15 };
 const NOME = { apresentacao: "Apresentação", agilidade: "Agilidade", sondagem: "Sondagem", qualidade: "Qualidade", valor: "Geração de valor", objecoes: "Objeções", followup: "Follow-up", fechamento: "Fechamento" };
 const PERDA = { demora: "Demora no atendimento", falta_sondagem: "Falta de sondagem", falta_valor: "Falta de geração de valor", objecao_mal_trabalhada: "Objeção mal trabalhada", preco: "Preço", sem_estoque: "Sem estoque", falta_followup: "Falta de follow-up", falta_fechamento: "Não tentou fechar", cliente_desistiu: "Cliente desistiu", comprou_outro_lugar: "Comprou em outro lugar", falta_informacao: "Falta de informação", desconhecido: "Motivo desconhecido" };
