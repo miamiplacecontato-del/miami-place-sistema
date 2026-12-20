@@ -42,3 +42,27 @@ function osPainel(){const P=S.osPn,m=P.mes||TODAY.slice(0,7),c=P.d[m];if((!c||Da
  </div>`}
 document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-ospnabre]");if(!t)return;e.preventDefault();tique();S.osPn.aberto=!S.osPn.aberto;mpVai(false)},true);
 document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||t.dataset.ospnmes==null)return;S.osPn.mes=t.value||"";mpVai(false)});
+
+// ---------- 💲 CUSTOS DAS OS (Paulo, 20/12/2026: "custo de serviço no Miami Phone, pra eu atualizar, depois vou montar uma planilha") ----------
+// Uma linha por serviço de cada OS. Digitou o custo e saiu do campo = salvo (sem confirmação), com "Desfazer". Baixa em CSV para a planilha.
+// Servidor: POST /api/tool {op:"osCustoLista"} e {op:"osCustoSalva", id, i, custo}. Só muda o custo guardado no Miami Phone (o Mercado Fone não é mexido).
+S.osCu=S.osCu||{aberto:false,itens:null,carr:false,erro:"",so0:true};
+async function osCuPost(b){const r=await fetch("/api/tool",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||"HTTP "+r.status);return j}
+function osCuCarrega(){const C=S.osCu;C.carr=true;C.erro="";osCuPost({op:"osCustoLista"}).then(j=>{C.itens=j.itens||[]}).catch(e=>{C.erro=e.message}).finally(()=>{C.carr=false;if(S.osCu.aberto)mpVai(false)})}
+function osCustos(){const C=S.osCu;if(!C.itens&&!C.carr&&!C.erro)osCuCarrega();
+ const topo=`<div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">💲 Custos das OS</h3><div class="row" style="gap:6px"><label class="small" style="display:flex;gap:4px;align-items:center;white-space:nowrap"><input type="checkbox" data-oscuso0 ${C.so0?"checked":""}> só sem custo</label><button type="button" class="ghost sm" data-oscucsv>⬇️ Baixar planilha</button></div></div>`;
+ if(C.erro)return`<div class="card">${topo}<div class="small c-bad">Não carregou: ${esc(C.erro)}</div></div>`;
+ if(!C.itens)return`<div class="card">${topo}<div class="small"><i class="fa-solid fa-spinner fa-spin"></i> Buscando os serviços das OS…</div></div>`;
+ const L=C.so0?C.itens.filter(x=>!(x.custo>0)):C.itens,falta=C.itens.filter(x=>!(x.custo>0)).length;
+ return`<div class="card">${topo}<div class="small muted" style="margin-bottom:8px">${falta?falta+" serviço"+(falta===1?"":"s")+" sem custo. Digite o custo e toque fora do campo: salva na hora.":"Todos os serviços têm custo. 👏"}</div>
+  ${L.length?`<div class="tw"><table><thead><tr><th>OS</th><th>Data</th><th>Cliente</th><th>Serviço</th><th class="n">Cobrança</th><th class="n">Custo (R$)</th><th class="n">Lucro</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${x.dia?esc(x.dia.split("-").reverse().join("/")):""}</td><td>${esc(x.cliente)}</td><td>${esc(x.servico)}</td><td class="n">${brl(x.cobranca-x.desconto)}</td><td class="n"><input data-oscu="${esc(x.id)}|${x.i}" inputmode="decimal" value="${x.custo>0?String(x.custo).replace(".",","):""}" placeholder="0,00" style="width:90px;text-align:right"></td><td class="n">${x.custo>0?brl(x.cobranca-x.desconto-x.custo-x.taxa):"—"}</td></tr>`).join("")}</tbody></table></div>`:'<div class="small">Nada para mostrar.</div>'}</div>`}
+async function osCuSalva(id,i,v,quieto){const C=S.osCu,x=(C.itens||[]).find(z=>z.id===id&&z.i===i);if(!x)return;const ant=x.custo;x.custo=v;try{await osCuPost({op:"osCustoSalva",id,i,custo:v});if(typeof osLimpaCache==="function"&&S.mp)osLimpaCache(S.mp);if(!quieto){toast("✓ Custo da OS "+x.codigo+" salvo");if(typeof rcBarraDesfaz==="function")rcBarraDesfaz("Custo da OS "+x.codigo+": "+brl(v),()=>osCuSalva(id,i,ant,true).then(()=>{mpVai(false);toast("✓ Voltou")}))}}catch(e){x.custo=ant;toast("Não salvou: "+e.message);mpVai(false)}}
+document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-oscuabre],[data-oscucsv]");if(!t)return;e.preventDefault();tique();
+ if(t.dataset.oscuabre!==undefined){S.osCu.aberto=!S.osCu.aberto;if(S.osCu.aberto){S.osCu.itens=null;S.osCu.erro=""}mpVai(false);return}
+ const L=S.osCu.itens||[],cel=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',num=v=>String(Math.round((+v||0)*100)/100).replace(".",",");
+ const csv="\ufeff"+["OS;Data;Cliente;Técnico;Situação;Serviço;Cobrança;Desconto;Custo;Taxa;Lucro"].concat(L.map(x=>[cel(x.codigo),cel(x.dia),cel(x.cliente),cel(x.tecnico),cel(x.situacao),cel(x.servico),num(x.cobranca),num(x.desconto),num(x.custo),num(x.taxa),num(x.cobranca-x.desconto-x.custo-x.taxa)].join(";"))).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="custos-das-os-"+TODAY+".csv";document.body.appendChild(a);a.click();a.remove()},true);
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.matches)return;
+ if(t.matches("[data-oscuso0]")){S.osCu.so0=t.checked;mpVai(false);return}
+ if(!t.matches("[data-oscu]"))return;const[id,i]=t.dataset.oscu.split("|"),tv=String(t.value||"0").trim(),v=Math.round(+(tv.includes(",")?tv.replace(/\./g,"").replace(",","."):tv)*100)/100;
+ if(!isFinite(v)||v<0){toast("Custo inválido");return}osCuSalva(id,+i,v)});

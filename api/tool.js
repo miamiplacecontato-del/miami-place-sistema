@@ -992,7 +992,7 @@ module.exports = async (req, res) => {
   // chaves API e endereço do conector do Claude abrem o sistema inteiro: só o dono (nem equipe, nem vendedor)
   if (/^(apiChave|mcpChave)/.test(String(b.op || "")) && await require("./_lib").soDono(req, res)) return;
   // vendedor (acesso APP): só as telas dele (venda, PDV, clientes, estoque, calculadora, meu relatório)
-  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
+  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
     return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } });
   if (/^apiChave/.test(b.op)) {
     // chaves só são criadas e apagadas por quem entrou com a senha (nunca por outra chave)
@@ -1126,6 +1126,31 @@ async function despacha(res, b, vendNome) {
   if (b.op === "pecaSalvar" || b.op === "pecaApagar") { try { const P = require("./_pecas"); return send(res, 200, b.op === "pecaSalvar" ? await P.salvar(b) : await P.apagar(b.id)); } catch (e) { return send(res, e.code === "valor" ? 400 : 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 200) } }); } }
   if (b.op === "rastreioCompleta") { try { return send(res, 200, await require("./_rastreio").completa(b.id, b)); } catch (e) { return send(res, e.code === "valor" ? 400 : 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 200) } }); } }
   if (b.op === "rastreioConserto") { try { return send(res, 200, await require("./_sitevenda").consertoSalva(b.id, b.valor)); } catch (e) { return send(res, e.code === "valor" ? 400 : 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 200) } }); } }
+  // 20/12/2026 (Paulo): CUSTOS DAS OS — lista os serviços de cada OS para preencher o custo de uma vez (depois vira planilha)
+  if (b.op === "osCustoLista" || b.op === "osCustoSalva") {
+    try {
+      const k = await require("./_mensagens").conecta();
+      try {
+        if (b.op === "osCustoSalva") {
+          const id = +b.id, i = +b.i, c = Math.round(+String(b.custo).replace(",", ".") * 100) / 100;
+          if (!id || !(i >= 0) || !isFinite(c) || c < 0 || c > 100000) return send(res, 400, { error: { code: "valor", message: "Custo inválido" } });
+          const d = ((await k.query("select dados from public.os_extra where id_mf=$1", [id])).rows[0] || {}).dados;
+          if (!d || !Array.isArray(d.servicos) || !d.servicos[i]) return send(res, 404, { error: { code: "nao_achado", message: "Serviço não encontrado nessa OS" } });
+          const antes = +d.servicos[i].custo || 0; d.servicos[i].custo = c;
+          await k.query("update public.os_extra set dados=$2, atualizado=now() where id_mf=$1", [id, JSON.stringify(d)]);
+          return send(res, 200, { ok: true, antes, custo: c });
+        }
+        const R = (await k.query(`select e.id_mf::text id, o.codigo::text codigo, coalesce(o.cliente_nome, e.dados->'cli'->>'nome') cliente, o.dados->>'situacaoDescricao' situacao,
+            left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao', e.dados->>'dataCriacao'), 10) dia, o.dados->>'tecnicoNome' tecnico, e.dados->'servicos' servicos
+          from public.os_extra e left join public.ordens_servico o on o.id_mf = e.id_mf
+          where jsonb_typeof(e.dados->'servicos') = 'array' and jsonb_array_length(e.dados->'servicos') > 0 and coalesce((e.dados->>'excluida')::boolean, false) = false
+          order by e.id_mf desc`)).rows;
+        const itens = []; R.forEach(r => (r.servicos || []).forEach((s, i) => itens.push({ id: r.id, i, codigo: r.codigo || r.id, cliente: r.cliente || "", situacao: r.situacao || "", dia: r.dia || "", tecnico: r.tecnico || "",
+          servico: s.servico || "", cobranca: +s.cobranca || 0, desconto: +s.desconto || 0, custo: +s.custo || 0, taxa: +s.taxa || 0 })));
+        return send(res, 200, { itens });
+      } finally { await k.end().catch(() => {}); }
+    } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
+  }
   if (b.op === "osSalvar") return comEspelho(res, c => osSalvar(c, b), "espelhaOs");
   if (b.op === "vendaCriar") return vendaCriar(res, b);
   if (b.op === "spVendaSalvar" || b.op === "spVendaCancelar" || b.op === "spVendaCarrega") return spVenda(res, b);
