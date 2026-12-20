@@ -270,13 +270,28 @@ const lista = p => (p && p.data && p.data.itens) || (p && p.itens) || [];
 const APARELHO = /^(IPHONE|CELULAR|IPAD|APPLE WATCH|MACBOOK|NOTEBOOK|SMARTWATCH)/i;
 // todos os modelos do Mercado Fone (estoque inteiro + vendas dos últimos 6 meses, em períodos de 15 dias porque cada consulta traz no máximo 100 itens),
 // com o tipo de cada um, as cores/memórias e o último preço. Guardado 3 dias (são ~13 execuções do n8n para montar).
+// 20/12/2026 (Paulo: "por que não aparece a cor do Mac?"): a lista de cores só tinha as cores já usadas em estoque/vendas recentes
+// (faltava STARLIGHT, ESTELAR…). Agora junta TODAS as cores do Mercado Fone (API direta, se tiver a chave) e as cores gravadas nos produtos do banco.
+let _coresMf = null;
+async function coresTodas() {
+  if (_coresMf && Date.now() - _coresMf.em < 6 * 36e5) return _coresMf.L;
+  const L = {};
+  const tk = process.env.MERCADO_FONE_API_TOKEN;
+  if (tk) { try { for (let p = 1; p <= 10; p++) { const r = await fetch("https://app.mercadophone.tech/api.php?class=CorApiController&method=index", { method: "POST", signal: AbortSignal.timeout(15000), headers: { Authorization: tk, "Content-Type": "application/json" }, body: JSON.stringify({ page: p, limit: 50 }) });
+    const j = await r.json().catch(() => ({})), it = (j.data && j.data.itens) || []; it.forEach(c => { if (c.id && c.descricao) L[c.id] = String(c.descricao).trim(); }); if (it.length < 50) break; } } catch (_) {} }
+  try { const k = await require("./_mensagens").conecta(); try { (await k.query("select distinct (dados->>'corId')::bigint id, dados->>'corDescricao' nome from public.produtos where coalesce(dados->>'corId','') ~ '^[0-9]+$' and coalesce(dados->>'corDescricao','') <> ''")).rows.forEach(r => { if (!L[r.id]) L[r.id] = String(r.nome).trim(); }); } finally { await k.end().catch(() => {}); } } catch (_) {}
+  const out = Object.entries(L).map(([id, nome]) => ({ id: +id, nome }));
+  if (out.length) _coresMf = { em: Date.now(), L: out };
+  return out;
+}
+const juntaCores = async c => { const T = await coresTodas().catch(() => []), tem = new Set((c.cores || []).map(x => +x.id)); const cores = (c.cores || []).concat(T.filter(x => !tem.has(+x.id))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt", { numeric: true })); return { ...c, cores }; };
 async function estCatalogo(res, b) {
   try {
     const db = store(), raw = db && !b.fresco ? await db.hget("est:catalogo2", "v").catch(() => null) : null, c = raw ? JSON.parse(raw) : null;
-    if (c && Date.now() - c.em < 3 * 864e5) return send(res, 200, { ...c, upc: db ? await db.hgetall("est:upc").catch(() => ({})) : {} });
+    if (c && Date.now() - c.em < 3 * 864e5) return send(res, 200, { ...(await juntaCores(c)), upc: db ? await db.hgetall("est:upc").catch(() => ({})) : {} });
     const out = await montaCatalogo();
     if (db) await db.hset("est:catalogo2", "v", JSON.stringify(out)).catch(() => {});
-    send(res, 200, { ...out, upc: db ? await db.hgetall("est:upc").catch(() => ({})) : {} });
+    send(res, 200, { ...(await juntaCores(out)), upc: db ? await db.hgetall("est:upc").catch(() => ({})) : {} });
   } catch (e) { send(res, 502, { error: { code: e.code || "erro", message: String(e.message || e).slice(0, 300) } }); }
 }
 async function montaCatalogo() {
@@ -1197,3 +1212,4 @@ module.exports.clienteNovo = clienteNovo;
 module.exports.comEspelho = comEspelho;
 module.exports.filaMf = filaMf;
 module.exports.session = session;
+module.exports.coresTodas = coresTodas;
