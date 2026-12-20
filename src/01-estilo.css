@@ -1817,3 +1817,8 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 /* 20/12: OS › Aparelhos › Puxar do estoque ocupa a linha toda */
 .osg .f.osestf{grid-column:1/-1!important}
 .osg .f.osestf input{width:100%}
+
+/* 20/12: manutenção feita no aparelho (editar produto) */
+.estmanut{border:1px dashed var(--line,#2a2833);border-radius:10px;padding:8px 10px;margin:8px 0 10px;font-size:.84rem}
+.estmanut>div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.estmanut>div:nth-child(3){border-top:1px solid var(--line,#2a2833);margin-top:4px;padding-top:6px}

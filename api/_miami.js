@@ -271,10 +271,21 @@ const consultas = {
   async upgrade(q, b) { return require("./_mfextra").upgrade(q, b); },
   async conciliacao(q, b) { return require("./_mfextra").conciliacao(q, b); },
   async planocontas(q, b) { return require("./_mfextra").planoContas(q, b); },
+  // 20/12/2026 (Paulo): no cadastro do iPhone do estoque aparece a manutenção feita nele (OS ligada pelo "Puxar do estoque" / IMEI / serial):
+  // serviço, custo do serviço do técnico e custo das peças. Só mostra e soma — o custo do Mercado Fone não muda (o conserto já sai no Lucro limpo como "conserto da loja").
   async produtoficha(q, b) {
-    const r = (await q("select dados, quantidade from public.produtos where loja_id=$1 and id_mf=$2", [LOJA, String(+b.id)]))[0];
-    if (!r) return {};
-    const os = (await q(`select e.id_mf id, coalesce((select sum(coalesce((x->>'custo')::numeric,0)+coalesce((x->>'taxa')::numeric,0)) from jsonb_array_elements(coalesce(e.dados->'servicos','[]'::jsonb)) x),0)::float8 + coalesce((select sum(coalesce((x->>'custo')::numeric,0)*coalesce((x->>'q')::numeric,1)+coalesce((x->>'taxa')::numeric,0)) from jsonb_array_elements(coalesce(e.dados->'pecas','[]'::jsonb)) x),0)::float8 custo from public.os_extra e where coalesce(e.dados->>'situacaoId','1')<>'2' and exists (select 1 from jsonb_array_elements(coalesce(e.dados->'aparelhos','[]'::jsonb)) ap where ap->>'produtoId'=$1)`, [String(+b.id)]));
+    const r = (await q("select dados, quantidade from public.produtos where loja_id=$1 and id_mf=$2", [LOJA, String(+b.id)]))[0] || {};
+    const L = await q(`select e.id_mf::text id, coalesce(o.codigo::text, e.id_mf::text) codigo, coalesce(o.dados->>'situacaoDescricao','') situacao,
+        left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao', e.dados->>'dataCriacao'), 10) dia,
+        (select string_agg(x->>'servico', ' + ') from jsonb_array_elements(coalesce(e.dados->'servicos','[]'::jsonb)) x) servicos,
+        (select string_agg(coalesce(x->>'nome', x->>'descricao', x->>'produto', ''), ' + ') from jsonb_array_elements(coalesce(e.dados->'pecas','[]'::jsonb)) x) pecas_nomes,
+        coalesce((select sum(coalesce((x->>'custo')::numeric,0)+coalesce((x->>'taxa')::numeric,0)) from jsonb_array_elements(coalesce(e.dados->'servicos','[]'::jsonb)) x),0)::float8 custo_servico,
+        coalesce((select sum(coalesce((x->>'custo')::numeric,0)*coalesce((x->>'q')::numeric,1)+coalesce((x->>'taxa')::numeric,0)) from jsonb_array_elements(coalesce(e.dados->'pecas','[]'::jsonb)) x),0)::float8 custo_pecas
+      from public.os_extra e left join public.ordens_servico o on o.id_mf = e.id_mf
+      where coalesce(e.dados->>'situacaoId','1')<>'2' and coalesce((e.dados->>'excluida')::boolean,false)=false
+        and exists (select 1 from jsonb_array_elements(coalesce(e.dados->'aparelhos','[]'::jsonb)) ap where ap->>'produtoId'=$1)
+      order by e.id_mf`, [String(+b.id)]);
+    const os = L.map(o => ({ ...o, custo: Math.round((o.custo_servico + o.custo_pecas) * 100) / 100 }));
     return { ...r, os_vinculadas: os, conserto_os: os.reduce((a, o) => a + o.custo, 0) };
   },
   async osedita(q, b) {
