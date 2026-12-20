@@ -106,6 +106,14 @@ async function copiaMidia(p, chat, db) {
   return { url: b.url, tipo: mt, nome: String(p.media.filename || "").slice(0, 120) };
 }
 
+// nome do vendedor pela assinatura no começo da mensagem ("*Gabriel Silva*:" ou "*Lia:*") → "Gabriel", "Lia", "Paulo Cesar"
+function vendAssinatura(texto) {
+  const m = String(texto || "").match(/^\*([^*\n:]{2,40})(?:\*:|:\*)/); if (!m) return "";
+  const nome = m[1].trim(); if (/miami|pix|vigia|sistema/i.test(nome)) return "";
+  const p = nome.split(/\s+/)[0]; if (/^paulo$/i.test(p)) return "Paulo Cesar"; if (/^l[ií]via$/i.test(p)) return "Lia";
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+}
+
 // guarda 1 evento do WAHA. Ignora status, canais e mensagens de sistema sem conteúdo.
 async function salvar(b, et) {
   const ev = String(b.event || ""); if (ev !== "message" && ev !== "message.any") return { ok: true, ignorado: "evento" };
@@ -127,6 +135,8 @@ async function salvar(b, et) {
       on conflict (id) do update set segundos = coalesce(public.wa_mensagens.segundos, excluded.segundos), midia_url = coalesce(public.wa_mensagens.midia_url, excluded.midia_url), ack = greatest(coalesce(public.wa_mensagens.ack,0), coalesce(excluded.ack,0)), telefone = coalesce(public.wa_mensagens.telefone, excluded.telefone), anuncio = coalesce(public.wa_mensagens.anuncio, excluded.anuncio)`,
       [String(p.id).slice(0, 200), String(b.session || "default"), chat.slice(0, 120), /@g\.us$/.test(chat) ? null : telDe(p), contato || null, deMim, tipo, texto.slice(0, 20000) || null,
         midia ? midia.url : null, midia ? midia.tipo : (p.media && p.media.mimetype) || null, midia ? midia.nome || null : null, et ? JSON.stringify(et) : null, Number.isFinite(+p.ack) ? +p.ack : null, quando, segundos]);
+    // 20/12 (Paulo): resposta mandada pelo celular com assinatura "*Gabriel Silva*:" também dá dono à conversa (antes só a enviada pela DIANA)
+    const vs = deMim && !/@g\.us$/.test(chat) ? vendAssinatura(texto) : ""; if (vs) await k.query("insert into public.conv_vendedor (chat, vendedor, origem) values ($1,$2,'assinatura') on conflict (chat) do nothing", [chat.slice(0, 120), vs]).catch(() => {});
   } finally { await k.end().catch(() => {}); }
   return { ok: true, salva: true, tipo, midia: !!midia };
 }
@@ -142,4 +152,4 @@ async function ler(o) {
   } finally { await k.end().catch(() => {}); }
 }
 
-module.exports = { salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };
+module.exports = { vendAssinatura, salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };
