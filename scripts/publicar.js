@@ -25,12 +25,13 @@ const nova = "v" + (atual + 1);
   const corpo = `${nova}: ${msg}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`;
   spawnSync("git", ["commit", "-q", "-m", corpo], { cwd: APP, stdio: "inherit" }); run(`git tag ${nova}`);
   // 4) deploy
-  const dep = spawnSync("npx -y vercel@latest deploy --prod --yes --scope miami-phone", { cwd: APP, shell: true, encoding: "utf8" });
+  // desde 19/12/2026 roda no Render: o push na main do GitHub publica sozinho (leva ~2-4 min)
+  const dep = spawnSync("git push -q origin main --tags", { cwd: APP, shell: true, encoding: "utf8" });
   if (dep.status !== 0) { console.error("DEPLOY FALHOU:\n" + String(dep.stderr || dep.stdout).slice(-1500)); process.exit(1); }
-  // 5) confere os 3 sites (até ~1 min cada)
+  // 5) confere os sites (até ~5 min cada)
   let tudo = true;
-  for (const h of ["miami-place-sistema.vercel.app", "miamiphone.miamiplace.com.br", "diana.miamiplace.com.br", "diana-crm.vercel.app"]) {
-    let v = ""; for (let i = 0; i < 8; i++) { try { v = ((await (await fetch(`https://${h}/sw.js?t=${Date.now()}`, { cache: "no-store" })).text()).match(/gs-shell-v\d+/) || [""])[0]; } catch (_) {} if (v === "gs-shell-" + nova) break; await new Promise(r => setTimeout(r, 8000)); }
+  for (const h of ["miami-place-sistema.onrender.com", "miamiphone.miamiplace.com.br", "diana.miamiplace.com.br"]) {
+    let v = ""; for (let i = 0; i < 40; i++) { try { v = ((await (await fetch(`https://${h}/sw.js?t=${Date.now()}`, { cache: "no-store" })).text()).match(/gs-shell-v\d+/) || [""])[0]; } catch (_) {} if (v === "gs-shell-" + nova) break; await new Promise(r => setTimeout(r, 8000)); }
     console.log(`${h}: ${v}${v === "gs-shell-" + nova ? " ✓" : " ✗"}`); if (v !== "gs-shell-" + nova) tudo = false;
   }
   if (!tudo) { console.error("ATENÇÃO: algum site ainda não está na " + nova); process.exit(2); }
