@@ -35,6 +35,9 @@ function prTexto(C,msgs){
   if(!msgs[msgs.length-1].received)return"";
   const tudo=rec.map(m=>String(m.body||"")).join("\n");
   const anterior=env.some(m=>!PR_AUTO.test(String(m.body||""))&&Date.parse(m.createdAt)<Date.parse(primRec.createdAt));
+  // 20/12/2026 (Paulo, conversa do Emerson — manutenção): a loja já falou com o cliente nos últimos 7 dias = conversa em andamento
+  // (pós-venda, manutenção, retorno). Não entra apresentação de vendas ("lacrado ou seminovo?"); fica a resposta da IA, que lê a conversa.
+  if(env.some(m=>!PR_AUTO.test(String(m.body||""))&&Date.now()-Date.parse(m.createdAt)<7*864e5))return"";
   // eu (o vendedor logado) já falei com esse cliente — mensagem assinada "*Paulo…:*" ou "meu nome é/sou o Paulo" — → não me apresento de novo
   const euP=prSemAc(prPrimeiro(S.nome)||"Paulo");
   if(env.some(m=>{const b=prSemAc(m.body);return !PR_AUTO.test(String(m.body||""))&&(b.startsWith("*"+euP)||new RegExp("(meu nome e|me chamo|sou|aqui e)\\s+(o\\s+|a\\s+)?"+euP).test(b))}))return"";

@@ -652,7 +652,7 @@ function c3Etapas(C){const s=(S.iaSug||{})[C.id]||{},f=s.fase||((S.iaFases||{})[
  const i=C3_ETAPAS.findIndex(e=>e[1].includes(f)),perd=f==="perdido";
  return`<div id="c3Etapas" class="c3etapas">${C3_ETAPAS.map((e,k)=>{const feito=i>=0&&k<i,atual=k===i;return`<div class="c3et${feito?" ok":""}${atual?" on":""}"><span class="c3bol">${feito?"✓":atual?"●":""}</span><small>${e[0]}</small></div>`}).join('<span class="c3lin"></span>')}${perd?'<span class="c3perd">✕ Perdido</span>':""}</div>`}
 // barra em cima do campo: janela de 24 h do WhatsApp + Template (respostas prontas da IA e exemplos da loja)
-function c3Barra(C){const M=((S.dc.chat||{}).msgs||[]).filter(m=>m.received),u=M.length?Date.parse(M[M.length-1].createdAt):null,rest=u?u+864e5-Date.now():-1;
+function c3Barra(C){const M=((S.dc.chat||{}).msgs||[]).filter(m=>m.received),u=M.length?Math.max(...M.map(m=>Date.parse(m.createdAt)||0)):null,rest=u?u+864e5-Date.now():-1;
  const t=rest>0?`<span style="color:#22C55E">⏱ Janela de conversa aberta · ${Math.floor(rest/36e5)}h ${Math.floor(rest%36e5/6e4)}min restante</span>`:`<span style="color:#F59E0B">⏱ Mais de 24 h sem mensagem do cliente</span>`;
  return`<div class="c3barra">${t}<button type="button" class="ghost sm" data-c3tpl>📋 Template</button></div>`}
 document.addEventListener("click",e=>{if(!e.target.closest)return;const t=e.target.closest("[data-c3tpl],[data-c3usa]");if(!t)return;e.preventDefault();
