@@ -1815,6 +1815,22 @@ html #main .lseg.lseg.lseg.lseg.lseg.lseg.lseg.lseg button[aria-pressed="true"]{
 html #main .convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca input,html #main .convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca input:focus{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important}
 html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important}
 
+/* 20/12/2026: editar produto no jeito do Mercado Fone */
+.estgrade{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.estdir{position:sticky;top:0}
+.estpm{border:1px solid var(--line,#2a2833);border-radius:12px;padding:12px;background:rgba(255,255,255,.02)}
+.estpm>b{display:block;margin-bottom:8px}
+.estbl{border:1px solid var(--line,#2a2833);border-radius:12px;padding:0 12px 10px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+.estbl>summary{cursor:pointer;padding:10px 0;font-weight:700;font-size:.9rem;list-style:none}
+.estbl>summary::before{content:"▾ ";color:var(--mut)}
+.estbl:not([open])>summary::before{content:"▸ "}
+.estlin3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.estlin3 .f.inteiro{grid-column:1/-1}
+.estbar{height:6px;border-radius:6px;background:#3a3a44;overflow:hidden}
+.estbar i{display:block;height:100%;background:#22c55e;border-radius:6px}
+.estpm .estcalc{grid-template-columns:repeat(3,1fr)}
+@media (max-width:820px){.estgrade{grid-template-columns:1fr}.estdir{position:static;order:-1}.estlin3{grid-template-columns:1fr 1fr!important}}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
@@ -2903,27 +2919,31 @@ async function estEditar(id,x0){const x=x0||(S.estoque||[]).find(z=>z.id==id);if
   const brn=v=>v==null||v===""?"":String(v).replace(".",","),n=s=>{const t=String(s==null?"":s).trim();if(!t)return null;return +t.replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")},tem=v=>v==null?"":String(v);
   const apar=!!x.imei||!!x.imei2||!!x.gbId||/IPHONE|IPAD|CELULAR|APPLE WATCH|MACBOOK/i.test(x.tipoProdutoDescricao||"");
   const cl=(rot,k,val,attr="",cls="")=>`<label class="f ${cls}">${rot}<input data-e="${k}" value="${esc(tem(val))}" ${attr}></label>`,so=(rot,val,cls="")=>`<label class="f ${cls}">${rot}<input value="${esc(tem(val)||"—")}" readonly></label>`;
-  o.innerHTML=`<div class="vdmbox"><div class="esttopo"><button type="button" class="ghost sm" data-fecha>‹ Voltar</button><b>${esc(nomeProd(x))} ${esc(x.gbDescricao||"")}</b></div>
-   <div class="estcorpo">
-    <h4>Dados gerais</h4><div class="estlin">${so("Código",x.id)}${apar?so("Tipo",x.tipoProdutoDescricao)+so("Modelo",x.aparelhoDescricao,"inteiro"):`<label class="f">Tipo<select data-e="tipo"><option>${esc(x.tipoProdutoDescricao||"")}</option></select></label><label class="f inteiro">Modelo (o nome define a categoria)<input data-e="modeloNome" list="estModelos" autocapitalize="characters" autocomplete="off" value="${esc(x.aparelhoDescricao||"")}"><datalist id="estModelos"></datalist></label><div class="small muted inteiro">Para mudar de categoria, escreva o novo nome. Ex.: CAPA SILICONE COLORIDA 16 PRO MAX. Se o nome não existir, ele é criado.</div>`}
-     <label class="f inteiro">Disponibilidade<select data-e="situacao"><option value="1"${x.produtoDisponibilidadeId==1?" selected":""}>Disponível para venda</option><option value="2"${x.produtoDisponibilidadeId==2?" selected":""}>Laboratório</option></select></label>
-     ${cl("SKU","sku",x.sku)}${cl("Código de barras","codEan",x.codEan,'inputmode="numeric"')}</div>
-    ${apar?`<h4>Aparelho</h4><div class="estlin">${cl("IMEI","imei",x.imei,'inputmode="numeric" maxlength="15"')}${cl("IMEI 2","imei2",x.imei2,'inputmode="numeric" maxlength="15"')}${cl("Serial","serialNumber",x.serialNumber,'autocapitalize="characters"',"inteiro")}
-     <label class="f">Memória<select data-e="gbId"><option value="${x.gbId||""}">${esc(x.gbDescricao||"—")}</option></select></label><label class="f">Cor<select data-e="corId"><option value="${x.corId||""}">${esc(x.corDescricao||"—")}</option></select></label>
-     <label class="f">Estado<select data-e="estadoProdutoId"><option value="24286"${x.estadoProdutoId==24286?" selected":""}>NOVO</option><option value="24287"${x.estadoProdutoId==24287?" selected":""}>SEMINOVO</option></select></label>${cl("Saúde da bateria %","saudeBateria",x.saudeBateria,'inputmode="numeric"')}${cl("Memória RAM (GB)","ram",x.ram,'inputmode="numeric"')}</div>`:""}
-    <h4>Quantidade</h4><div class="estlin">${cl("Quantidade","quantidade",+x.quantidade||0,'inputmode="numeric"')}${cl("Quantidade mínima","quantidadeMinima",x.quantidadeMinima,'inputmode="numeric"')}</div>
-    <h4>Valores</h4><div class="estlin">${cl("Custo (R$)","valorCusto",brn(x.valorCusto),'inputmode="decimal"')}${cl("Venda à vista (R$)","valorVenda",brn(x.valorVenda),'inputmode="decimal"')}${cl("Venda 2 (R$)","valorVenda2",brn(x.valorVenda2),'inputmode="decimal"')}${cl("Venda 3 (R$)","valorVenda3",brn(x.valorVenda3),'inputmode="decimal"')}</div>
-     <div class="estcalc" data-calc></div>
-    <h4>Outras informações</h4><div class="estlin">${cl("Data de entrada","dataEntrada",String(x.dataEntrada||"").slice(0,10),'type="date"',"inteiro")}<label class="f inteiro">Observação<textarea data-e="obs" rows="3">${esc(x.obs||"")}</textarea></label></div>
-    <h4>Fornecedor</h4><div class="estlin">${so("Tipo",x.tipoFornecedorDescricao)}${so("Fornecedor",x.fornecedorNome)}${so("Última venda",x.dataUltimaVenda?fdate(String(x.dataUltimaVenda).slice(0,10)):"")}${so("Última alteração",x.dataModificacao?fdate(String(x.dataModificacao).slice(0,10)):"")}</div>
-    <div class="small muted">Marca, categoria, garantia, tags, despesas, anexos e checklist só podem ser mudados no Mercado Fone.</div>
+  const bloco=(tit,corpo)=>`<details class="estbl" open><summary>${tit}</summary><div class="estlin estlin3">${corpo}</div></details>`;
+  o.innerHTML=`<div class="vdmbox"><div class="esttopo"><button type="button" class="ghost sm" data-fecha>‹ Voltar</button><b>${esc(nomeProd(x))} ${esc(x.gbDescricao||"")}</b><span class="small muted" style="margin-left:auto">Código ${esc(tem(x.id))}</span></div>
+   <div class="estcorpo"><div class="estgrade"><div class="estesq">
+    ${bloco("Identificação",(apar?cl("IMEI","imei",x.imei,'inputmode="numeric" maxlength="15"')+cl("IMEI 2","imei2",x.imei2,'inputmode="numeric" maxlength="15"'):"")
+      +(apar?so("Modelo do aparelho",x.aparelhoDescricao)+so("Tipo de produto",x.tipoProdutoDescricao):`<label class="f">Modelo (o nome define a categoria)<input data-e="modeloNome" list="estModelos" autocapitalize="characters" autocomplete="off" value="${esc(tem(x.aparelhoDescricao))}"><datalist id="estModelos"></datalist></label><label class="f">Tipo de produto<select data-e="tipo"><option>${esc(x.tipoProdutoDescricao||"")}</option></select></label>`)
+      +cl("Código de barras","codEan",x.codEan,'inputmode="numeric"')+cl("SKU","sku",x.sku)+(apar?cl("Serial number","serialNumber",x.serialNumber,'autocapitalize="characters"'):""))}
+    ${apar?bloco("Dados do aparelho",`<label class="f">Armazenamento<select data-e="gbId"><option value="${x.gbId||""}">${esc(x.gbDescricao||"—")}</option></select></label>`+cl("Memória RAM (GB)","ram",x.ram,'inputmode="numeric"')
+      +`<label class="f">Estado do aparelho<select data-e="estadoProdutoId"><option value="24286"${x.estadoProdutoId==24286?" selected":""}>NOVO</option><option value="24287"${x.estadoProdutoId==24287?" selected":""}>SEMINOVO</option></select></label>`+cl("Saúde da bateria %","saudeBateria",x.saudeBateria,'inputmode="numeric"')):""}
+    ${bloco("Classificação",[["Categoria",x.categoriaDescricao],["Subcategoria",x.subCategoriaDescricao],["Marca",x.marcaDescricao]].filter(([r,v])=>v).map(([r,v])=>so(r,v)).join("")+(apar?`<label class="f">Cor<select data-e="corId"><option value="${x.corId||""}">${esc(x.corDescricao||"—")}</option></select></label>`:""))}
+    ${bloco("Estoque",`<label class="f">Disponibilidade<select data-e="situacao"><option value="1"${x.produtoDisponibilidadeId==1?" selected":""}>Disponível para venda</option><option value="2"${x.produtoDisponibilidadeId==2?" selected":""}>Laboratório</option></select></label>`+cl("Quantidade","quantidade",+x.quantidade||0,'inputmode="numeric"')+cl("Quantidade mínima","quantidadeMinima",x.quantidadeMinima,'inputmode="numeric"'))}
+    ${bloco("Outras informações",cl("Data de entrada","dataEntrada",String(x.dataEntrada||"").slice(0,10),'type="date"')+so("Fornecedor",x.fornecedorNome)+so("Última venda",x.dataUltimaVenda?fdate(String(x.dataUltimaVenda).slice(0,10)):"")+`<label class="f inteiro">Observação<textarea data-e="obs" rows="3">${esc(x.obs||"")}</textarea></label>`)}
+    <div class="small muted" style="margin:6px 2px">Categoria, marca, garantia, tags, despesas, anexos e checklist só mudam no Mercado Fone.</div>
+   </div><div class="estdir"><div class="estpm"><b>Preço e margem</b>
+     <div class="estlin">${cl("Valor de custo","valorCusto",brn(x.valorCusto),'inputmode="decimal"')}${cl("Valor de venda","valorVenda",brn(x.valorVenda),'inputmode="decimal"')}</div>
+     <label class="f">Mark-up (%)<input data-mk inputmode="decimal" value=""></label><div class="small muted" style="margin:2px 0 8px">Ao mudar o mark-up, o valor de venda é recalculado.</div>
+     <div class="estcalc" data-calc></div><div class="estbar"><i data-bar></i></div><div class="row sp small muted" style="margin:2px 0 10px"><span>Custo</span><span>Lucro</span></div>
+     <div class="small muted" style="margin-bottom:4px">Outros preços</div><div class="estlin">${cl("Venda 2","valorVenda2",brn(x.valorVenda2),'inputmode="decimal"')}${cl("Venda 3","valorVenda3",brn(x.valorVenda3),'inputmode="decimal"')}</div>
+   </div></div></div>
    </div><div class="estpe"><button type="button" class="pri" data-salva style="width:100%">Salvar</button></div></div>`;
   document.body.appendChild(o);const $e=k=>o.querySelector('[data-e="'+k+'"]');
   // gesto de voltar do iPhone fecha só esta tela
   history.pushState({gsEstEd:1},"",location.href);let fechada=false;const aoVoltar=()=>{if(fechada)return;fechada=true;window.removeEventListener("popstate",aoVoltar);o.remove()};window.addEventListener("popstate",aoVoltar);
   const fecha=()=>{if(fechada)return;const volta=(history.state||{}).gsEstEd;aoVoltar();if(volta)history.back()};
   o.querySelector("[data-fecha]").onclick=fecha;
-  const calc=()=>{const c=n($e("valorCusto").value)||0,v=n($e("valorVenda").value)||0;o.querySelector("[data-calc]").innerHTML=`<div><span>Lucro</span><b class="${v-c>=0?"c-good":"c-bad"}">${brl(v-c)}</b></div><div><span>Mark-up</span><b>${c?Math.round((v/c-1)*100)+"%":"—"}</b></div><div><span>Margem</span><b>${v?Math.round((v-c)/v*100)+"%":"—"}</b></div>`};calc();$e("valorCusto").oninput=$e("valorVenda").oninput=calc;
+  const calc=()=>{const c=n($e("valorCusto").value)||0,v=n($e("valorVenda").value)||0,mk=o.querySelector("[data-mk]"),br=o.querySelector("[data-bar]");if(mk&&document.activeElement!==mk)mk.value=c?String(Math.round((v/c-1)*1000)/10).replace(".",","):"";if(br)br.style.width=(v>0?Math.max(0,Math.min(100,Math.round((v-c)/v*100))):0)+"%";o.querySelector("[data-calc]").innerHTML=`<div><span>Lucro</span><b class="${v-c>=0?"c-good":"c-bad"}">${brl(v-c)}</b></div><div><span>Mark-up</span><b>${c?Math.round((v/c-1)*100)+"%":"—"}</b></div><div><span>Margem</span><b>${v?Math.round((v-c)/v*100)+"%":"—"}</b></div>`};{const mk=o.querySelector("[data-mk]");if(mk)mk.oninput=()=>{const c=n($e("valorCusto").value)||0,p=n(mk.value);if(c&&p!=null&&isFinite(p)){$e("valorVenda").value=String(Math.round(c*(1+p/100)*100)/100).replace(".",",");calc()}}}calc();$e("valorCusto").oninput=$e("valorVenda").oninput=calc;
   let cat=null;{try{const r=await fetch("/api/tool",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"estCatalogo"})}),j=await r.json();if(r.ok&&!fechada&&!apar){cat=j;const A=(j.modelos||[]).filter(m=>!m.aparelho),T=[...new Set(A.filter(m=>m.tipoId).map(m=>m.tipo).concat(String(x.tipoProdutoDescricao||"")))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt"));$e("tipo").innerHTML=T.map(t=>`<option${t===x.tipoProdutoDescricao?" selected":""}>${esc(t)}</option>`).join("");o.querySelector("#estModelos").innerHTML=A.map(m=>`<option value="${esc(m.nome)}"></option>`).join("")}if(r.ok&&!fechada&&apar){cat=j;const sel=(k,L,at)=>{$e(k).innerHTML='<option value="">—</option>'+L.map(i=>`<option value="${i.id}"${i.id==at?" selected":""}>${esc(i.nome)}</option>`).join("")};sel("gbId",j.gbs||[],x.gbId);sel("corId",(j.cores||[]).concat(x.corId&&!(j.cores||[]).some(c=>+c.id===+x.corId)?[{id:+x.corId,nome:x.corDescricao||"Cor "+x.corId}]:[]),x.corId)}}catch(_){}}
   const ROT={aparelhoId:"Modelo",tipoProdutoId:"Tipo",quantidade:"Quantidade",quantidadeMinima:"Quantidade mínima",valorCusto:"Custo",valorVenda:"Venda à vista",valorVenda2:"Venda 2",valorVenda3:"Venda 3",situacao:"Disponibilidade",sku:"SKU",codEan:"Código de barras",imei:"IMEI",imei2:"IMEI 2",serialNumber:"Serial",gbId:"Memória",corId:"Cor",estadoProdutoId:"Estado",saudeBateria:"Saúde da bateria",ram:"Memória RAM",dataEntrada:"Data de entrada",obs:"Observação"};
   o.querySelector("[data-salva]").onclick=async()=>{const mud={},ver=[];const nome=(k,L)=>{const i=(L||[]).find(z=>z.id==$e(k).value);return i?i.nome:$e(k).selectedOptions[0].textContent};
