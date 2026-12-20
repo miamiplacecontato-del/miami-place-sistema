@@ -114,6 +114,22 @@ function vendAssinatura(texto) {
   return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
 }
 
+// 20/12 (Paulo): "dá uma melhorada" no que o vendedor digitou — só maiúscula, acento, pontuação e erro de digitação.
+// Não muda o sentido nem acrescenta nada. Se a IA demorar (6 s), falhar ou mudar demais o tamanho, vai o texto original.
+async function melhoraTexto(t) {
+  const orig = String(t || ""); if (orig.trim().length < 4 || /https?:\/\//i.test(orig)) return orig;
+  try {
+    const G = require("./_gemkeys"); if (!G.tem()) return orig;
+    const pr = "Corrija SOMENTE ortografia, acentos, letras maiúsculas (início de frase e nomes de pessoas) e pontuação desta mensagem de WhatsApp de um vendedor de loja de iPhone para um cliente. " +
+      "NÃO troque palavras, NÃO acrescente nem remova informação, NÃO mude o tom (pode manter 'vc', 'tbm', gírias), mantenha emojis, números, valores e quebras de linha. Responda só com a mensagem corrigida, sem aspas.\n\nMensagem:\n" + orig;
+    const { r, j } = await G.chama("gemini-3.5-flash-lite", { contents: [{ role: "user", parts: [{ text: pr }] }], generationConfig: { temperature: 0 } }, 6000);
+    if (!r.ok) return orig;
+    const out = String((((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(p => p.text || "").join("") : "").trim().replace(/^["“]|["”]$/g, "");
+    if (!out || out.length > orig.length * 1.4 + 10 || out.length < orig.length * 0.7) return orig;
+    return out;
+  } catch (_) { return orig; }
+}
+
 // guarda 1 evento do WAHA. Ignora status, canais e mensagens de sistema sem conteúdo.
 async function salvar(b, et) {
   const ev = String(b.event || ""); if (ev !== "message" && ev !== "message.any") return { ok: true, ignorado: "evento" };
@@ -152,4 +168,4 @@ async function ler(o) {
   } finally { await k.end().catch(() => {}); }
 }
 
-module.exports = { vendAssinatura, salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };
+module.exports = { vendAssinatura, melhoraTexto, salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };

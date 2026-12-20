@@ -401,6 +401,7 @@ module.exports = async (req, res) => {
         }
         if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
         const b = await readBody(req).catch(() => ({})), L = require("./_lib"); let texto = String(b.texto || "").trim(); if (!texto) return send(res, 400, { error: { code: "texto", message: "Mensagem vazia" } });
+        if (b.cru !== true) texto = await require("./_mensagens").melhoraTexto(texto); // 20/12 (Paulo): arruma maiúscula, acento e pontuação antes de enviar
         const quem = await L.nomeAssinatura(req).catch(() => null); texto = L.assina(quem, texto);
         const db = store(), c = JSON.parse((db && await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
         const r = await require("./_dianamotor").waTexto(c, chat, texto);
