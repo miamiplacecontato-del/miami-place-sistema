@@ -1782,3 +1782,18 @@ html.mpsite #main .mpatalhos .mpat.c3.mpatw{background:#fff8e6!important;border-
 html.mpsite #main .mpatalhos .mpat.c3.mpatw i{color:#d99a00!important}
 html.mpsite #main .mpatalhos .mpat.c3.mpat1{background:#eef2ff!important;border-color:#5c7cfa!important;color:#2b3fa0!important;-webkit-text-fill-color:#2b3fa0!important}
 html.mpsite #main .mpatalhos .mpat.c3:hover{filter:brightness(.97)}
+
+/* ===== 20/12/2026 (Paulo): ACABAMENTO DAS BORDAS — uma borda só, fina, cantos que acompanham a caixa de fora (sem "rebarba") ===== */
+#main .lseg{border:1px solid #2a2833!important;border-radius:12px!important;background:#15141b!important;background-image:none!important;box-shadow:none!important;padding:2px!important;overflow:hidden!important;outline:0!important}
+#main .lseg button{border:0!important;border-radius:9px!important;box-shadow:none!important;outline:0!important;background:transparent!important;background-image:none!important}
+#main .lseg button[aria-pressed="true"]{background:#24232c!important;box-shadow:inset 0 0 0 1px #34323e!important}
+#main .lseg .lsegb{border:0!important;border-radius:9px!important;box-shadow:none!important}
+#main .convbusca{border:1px solid #2a2833!important;border-radius:12px!important;background:#15141b!important;background-image:none!important;box-shadow:none!important;outline:0!important}
+#main .convbusca input,#main .convbusca input:focus{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important}
+#main .convbusca:focus-within{border-color:#4a4658!important}
+#main .wchips button{box-shadow:none!important;background-image:none!important}
+/* o tema escuro da DIANA (html.dds .dshell button / input) é muito específico: a classe repetida só serve para ganhar dele */
+html #main .lseg.lseg.lseg.lseg.lseg.lseg.lseg.lseg button{border:0!important;border-radius:9px!important;box-shadow:none!important;background:transparent!important;background-image:none!important}
+html #main .lseg.lseg.lseg.lseg.lseg.lseg.lseg.lseg button[aria-pressed="true"]{background:#24232c!important;box-shadow:inset 0 0 0 1px #34323e!important}
+html #main .convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca input,html #main .convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca.convbusca input:focus{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important}
+html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important}
