@@ -21,7 +21,9 @@ const POS_ITEM = `upper(coalesce(i.tipo,'')) not in ('CAPA','PELICULA','PELICULA
     or (coalesce(i.produto,'') ~* '(cabo|adaptador|carregador|fonte)' and coalesce(i.produto,'') ~* '(apple|original)'))`;
 // 16/12/2026 (curso de vendas, aula 07 — pós-venda ativo): quem comprou aparelho há 11–13 meses vem primeiro, marcado 🎂 1 ano de compra
 const umAno = r => { const m = (Date.now() - new Date(r.data)) / (30.44 * 864e5); return m >= 11 && m <= 13 && /(iphone|ipad|apple watch|macbook)/i.test(r.prods || ""); };
-async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "" } = {}) {
+// 20/12 (Paulo): filtro por DATA DE COMPRA (de/ate = AAAA-MM-DD, dia de São Paulo)
+async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "", de = "", ate = "" } = {}) {
+  const okD = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? String(d) : ""; de = okD(de); ate = okD(ate);
   const R = (await k.query(`with q as (select v.id_mf, v.data, v.cliente_id_mf, v.vendedor, v.cliente_nome, string_agg(distinct i.produto, ' + ') prods
               from public.vendas v join public.venda_itens i on i.venda_id_mf = v.id_mf and i.loja_id = v.loja_id
               where v.status = 'concluido' and ${POS_ITEM} group by 1,2,3,4,5),
@@ -36,7 +38,8 @@ async function wPosCompra(k, { busca = "", dig = "", take = 50, skip = 0, eu = "
             where ($1 = '' or c.nome ilike '%' || $1 || '%' or c.prods ilike '%' || $1 || '%' or ($2 <> '' and c.dig like '%' || $2 || '%'))
             and ($5 = '' or lower(split_part(trim(coalesce(c.svend,'')), ' ', 1)) = $5 or coalesce(trim(cv.vendedor),'') = '' or lower(trim(cv.vendedor)) = 'miami place'
                  or exists (select 1 from unnest(string_to_array(lower(cv.vendedor), ',')) x where split_part(trim(x), ' ', 1) = $5))
-            order by (c.data between now() - interval '13 months' and now() - interval '11 months' and c.prods ~* '(iphone|ipad|apple watch|macbook)') desc, c.data desc limit $3 offset $4`, [busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0]])).rows;
+            and ($6 = '' or (c.data at time zone 'America/Sao_Paulo')::date >= $6::date) and ($7 = '' or (c.data at time zone 'America/Sao_Paulo')::date <= $7::date)
+            order by ($6 = '' and $7 = '' and c.data between now() - interval '13 months' and now() - interval '11 months' and c.prods ~* '(iphone|ipad|apple watch|macbook)') desc, c.data desc limit $3 offset $4`, [busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], de, ate])).rows;
   const dt = d => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" });
   return R.map(r => { const tel = r.dig.length >= 12 && r.dig.startsWith("55") ? r.dig : "55" + r.dig, chat = r.chat || tel + "@c.us", quem = r.vendedor || r.svend || "";
     return { id: "w:" + chat, name: r.nome || "+" + tel, contactName: r.nome || "+" + tel, contactId: tel, tel, isGroup: false, grupo: false, diana: true,
@@ -54,8 +57,8 @@ async function garanteTabsConv(k) {
     global._convTabsOk = true;
   } catch (_) {}
 }
-async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false, novo = false } = {}) {
-  if (pos) return wPosCompra(k, { busca, dig, take, skip, eu });
+async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false, novo = false, de = "", ate = "" } = {}) {
+  if (pos) return wPosCompra(k, { busca, dig, take, skip, eu, de, ate });
   await garanteTabsConv(k);
   const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
@@ -385,7 +388,7 @@ module.exports = async (req, res) => {
         if (q.get("op") === "wconvs") {
           const espera = q.get("status") === "waiting", busca = String(q.get("q") || "").trim(), dig = busca.replace(/\D/g, "");
           const take = Math.min(100, +q.get("take") || 50), skip = Math.max(0, +q.get("skip") || 0);
-          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm, pos: q.get("status") === "pos", novo: q.get("status") === "novo" });
+          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm, pos: q.get("status") === "pos", novo: q.get("status") === "novo", de: q.get("de") || "", ate: q.get("ate") || "" });
           const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
           return send(res, 200, { data, count: tot });
         }
