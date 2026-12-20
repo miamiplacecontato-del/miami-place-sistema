@@ -462,7 +462,7 @@ async function miami(b) {
     return r;
   } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
 }
-module.exports = { miami, vendasComLucro };
+module.exports = { miami, vendasComLucro, osMfDetalhe };
 
 // ---- OS do Mercado Fone pela API direta (OrdemServicoApiController.get) ----
 async function osMfDetalhe(id) {

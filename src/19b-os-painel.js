@@ -66,3 +66,38 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.matches)return
  if(t.matches("[data-oscuso0]")){S.osCu.so0=t.checked;mpVai(false);return}
  if(!t.matches("[data-oscu]"))return;const[id,i]=t.dataset.oscu.split("|"),tv=String(t.value||"0").trim(),v=Math.round(+(tv.includes(",")?tv.replace(/\./g,"").replace(",","."):tv)*100)/100;
  if(!isFinite(v)||v<0){toast("Custo inválido");return}osCuSalva(id,+i,v)});
+
+// ---------- 🔧 Controle de manutenção (Paulo, 20/12/2026) ----------
+// iPhones da loja que foram para reparo, como a planilha de Retorno. Situação escolhida à mão (sem confirmação; "Desfazer" no aviso).
+const MC_ST=[["disponivel","✅ Disponível pra venda","#1f8a4c"],["tecnico","🔧 Técnico","#c27c0e"],["indisponivel","⛔ Indisponível","#b42318"]];
+S.mc=S.mc||{itens:null,carr:false,erro:"",f:"todos",q:""};
+function mcCarrega(){const C=S.mc;if(C.carr)return;C.carr=true;C.erro="";osCuPost({op:"osManutLista"}).then(j=>{C.itens=j.itens||[]}).catch(e=>{C.erro=e.message}).finally(()=>{C.carr=false;if(S.tab==="mp"&&mpS().sub==="manutctl")mpVai(false)})}
+function mpManutCtl(){const C=S.mc;if(!C.itens&&!C.carr&&!C.erro)mcCarrega();
+ if(C.erro)return`<div class="card"><b>Não carregou:</b> ${esc(C.erro)} <button type="button" class="ghost sm" data-mcrec>Tentar de novo</button></div>`;
+ if(!C.itens)return`<div class="card"><div class="small muted">Carregando os iPhones que foram para reparo…</div></div>`;
+ const cnt=k=>C.itens.filter(x=>k==="todos"||(k==="sem"?!x.status:x.status===k)).length,qq=prSemAc0(C.q);
+ const L=C.itens.filter(x=>(C.f==="todos"||(C.f==="sem"?!x.status:x.status===C.f))&&(!qq||prSemAc0([x.codigo,x.aparelho,x.imei,x.servico,x.obs,x.tecnico].join(" ")).includes(qq)));
+ const chip=(k,n,cor)=>`<button type="button" data-mcf="${k}" style="border-radius:999px;padding:5px 12px;border:1px solid ${C.f===k?(cor||"#123cc0"):"var(--line,#d6dbe6)"};background:${C.f===k?(cor||"#123cc0"):"transparent"}!important;color:${C.f===k?"#fff":"inherit"}!important;font-weight:600">${n} (${cnt(k)})</button>`;
+ const tot=L.reduce((a,x)=>a+(+x.custo||0),0);
+ return`<div class="card mcctl"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">🔧 Controle de manutenção</h3><div style="display:flex;gap:6px"><button type="button" class="ghost sm" data-mccsv>⬇️ Baixar planilha</button><button type="button" class="ghost sm" data-mcrec>↻ Atualizar</button></div></div>
+ <div class="small muted" style="margin:4px 0 10px">iPhones da loja que foram para reparo (OS do cliente "REPARO LOJA" ou ligadas a um aparelho do estoque). Escolha a situação de cada um.</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${chip("todos","Todos")}${MC_ST.map(([k,n,c])=>chip(k,n,c)).join("")}${chip("sem","Sem situação","#6b7280")}</div>
+ <input data-mcq placeholder="Buscar por OS, modelo, IMEI, serviço…" value="${esc(C.q)}" style="width:100%;margin-bottom:8px">
+ <div class="tw"><table class="mptab"><thead><tr><th>OS</th><th>Entrada</th><th>Aparelho</th><th>Serviço</th><th>Técnico</th><th class="num">Custo</th><th>Situação</th><th>Observação</th></tr></thead><tbody>
+ ${L.map(x=>{const st=MC_ST.find(z=>z[0]===x.status);return`<tr><td><a href="#" data-oseditar="${esc(x.id)}"><b>${esc(x.codigo)}</b></a><div class="small muted">${esc(x.situacao)}</div></td><td>${x.entrada?esc(x.entrada.split("-").reverse().join("/")):""}${x.saida?`<div class="small muted">saiu ${esc(x.saida.split("-").reverse().join("/"))}</div>`:""}</td>
+  <td>${esc(x.aparelho||"—")}${x.imei?`<div class="small muted">${esc(x.imei)}</div>`:""}</td><td>${esc(x.servico||"—")}</td><td>${esc(x.tecnico||"")}</td><td class="num">${brl(x.custo)}</td>
+  <td><select data-mcst="${esc(x.id)}" style="font-weight:600;color:${st?st[2]:"inherit"};border-color:${st?st[2]:"var(--line,#d6dbe6)"}"><option value="">Escolher…</option>${MC_ST.map(([k,n])=>`<option value="${k}"${x.status===k?" selected":""}>${n}</option>`).join("")}</select>${x.auto?`<div class="small muted">OS em aberto</div>`:x.por?`<div class="small muted">${esc(x.por)} · ${esc(x.em)}</div>`:""}</td>
+  <td><input data-mcobs="${esc(x.id)}" value="${esc(x.obs)}" placeholder="anotação" style="min-width:140px"></td></tr>`}).join("")||`<tr><td colspan="8" class="muted">Nenhum aparelho aqui.</td></tr>`}
+ </tbody><tfoot><tr><td colspan="5"><b>${L.length} aparelho(s)</b></td><td class="num"><b>${brl(tot)}</b></td><td colspan="2"></td></tr></tfoot></table></div></div>`}
+function prSemAc0(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
+function mcSalva(id,campo,valor){const C=S.mc,x=(C.itens||[]).find(z=>String(z.id)===String(id));if(!x)return;const ant=x[campo],antAuto=x.auto;x[campo]=valor;if(campo==="status")x.auto=false;mpVai(false);
+ osCuPost({op:"osManutSalva",id,[campo]:valor}).then(()=>{if(campo!=="status")return toast("✓ Anotação salva");const n=(MC_ST.find(z=>z[0]===valor)||[0,"sem situação"])[1];
+  toast("✓ OS "+x.codigo+": "+n);if(typeof rcBarraDesfaz==="function")rcBarraDesfaz("OS "+x.codigo+" → "+n,()=>{x.status=ant;x.auto=antAuto;mpVai(false);osCuPost({op:"osManutSalva",id,status:ant||""}).catch(()=>{})})})
+  .catch(e=>{x[campo]=ant;x.auto=antAuto;mpVai(false);alert("Não salvou: "+e.message)})}
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.mcst)mcSalva(t.dataset.mcst,"status",t.value);else if(t.dataset.mcobs)mcSalva(t.dataset.mcobs,"obs",t.value)});
+document.addEventListener("input",e=>{const t=e.target;if(!t||!t.matches||!t.matches("[data-mcq]"))return;S.mc.q=t.value;clearTimeout(S.mc._t);S.mc._t=setTimeout(()=>{const p=t.selectionStart;mpVai(false);const i=document.querySelector("[data-mcq]");if(i){i.focus();try{i.setSelectionRange(p,p)}catch(_){}}},250)});
+document.addEventListener("click",e=>{if(!e.target.closest)return;const f=e.target.closest("[data-mcf]");if(f){e.preventDefault();S.mc.f=f.dataset.mcf;return mpVai(false)}
+ if(e.target.closest("[data-mcrec]")){e.preventDefault();S.mc.itens=null;S.mc.erro="";return mcCarrega()}
+ if(e.target.closest("[data-mccsv]")){e.preventDefault();const L=S.mc.itens||[],c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const csv="\ufeff"+[["OS","Situação da OS","Entrada","Saída","Aparelho","IMEI/Serial","Serviço","Técnico","Custo","Situação do aparelho","Observação"].join(";")].concat(L.map(x=>[x.codigo,x.situacao,x.entrada,x.saida,x.aparelho,x.imei,x.servico,x.tecnico,String(x.custo).replace(".",","),(MC_ST.find(z=>z[0]===x.status)||[0,""])[1].replace(/^\S+ /,""),x.obs].map(c).join(";"))).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="controle-manutencao.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});

@@ -1007,7 +1007,7 @@ module.exports = async (req, res) => {
   // chaves API e endereço do conector do Claude abrem o sistema inteiro: só o dono (nem equipe, nem vendedor)
   if (/^(apiChave|mcpChave)/.test(String(b.op || "")) && await require("./_lib").soDono(req, res)) return;
   // vendedor (acesso APP): só as telas dele (venda, PDV, clientes, estoque, calculadora, meu relatório)
-  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
+  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|osManut|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
     return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } });
   if (/^apiChave/.test(b.op)) {
     // chaves só são criadas e apagadas por quem entrou com a senha (nunca por outra chave)
@@ -1162,6 +1162,46 @@ async function despacha(res, b, vendNome) {
           order by e.id_mf desc`)).rows;
         const itens = []; R.forEach(r => (r.servicos || []).forEach((s, i) => itens.push({ id: r.id, i, codigo: r.codigo || r.id, cliente: r.cliente || "", situacao: r.situacao || "", dia: r.dia || "", tecnico: r.tecnico || "",
           servico: s.servico || "", cobranca: +s.cobranca || 0, desconto: +s.desconto || 0, custo: +s.custo || 0, taxa: +s.taxa || 0 })));
+        return send(res, 200, { itens });
+      } finally { await k.end().catch(() => {}); }
+    } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
+  }
+  // 20/12/2026 (Paulo): CONTROLE DE MANUTENÇÃO — iPhones da loja que foram para reparo (OS do cliente "REPARO LOJA" ou ligada a um produto do estoque),
+  // como a planilha de Retorno. Situação do aparelho escolhida à mão: disponível pra venda / técnico / indisponível (fica só no banco próprio).
+  if (b.op === "osManutLista" || b.op === "osManutSalva") {
+    try {
+      const k = await require("./_mensagens").conecta();
+      try {
+        await k.query("create table if not exists public.manut_controle (id_mf text primary key, status text, obs text, por text, em timestamptz default now())");
+        if (b.op === "osManutSalva") {
+          const id = String(+b.id), st = b.status == null ? undefined : String(b.status), obs = b.obs == null ? undefined : String(b.obs).slice(0, 500);
+          if (!(+id > 0) || (st !== undefined && !["", "disponivel", "tecnico", "indisponivel"].includes(st))) return send(res, 400, { error: { code: "valor", message: "Situação inválida" } });
+          const por = b._assina || vendNome || null;
+          const antes = (await k.query("select status, obs from public.manut_controle where id_mf=$1", [id])).rows[0] || {};
+          await k.query("insert into public.manut_controle (id_mf,status,obs,por,em) values ($1,$2,$3,$4,now()) on conflict (id_mf) do update set status=coalesce($2,manut_controle.status), obs=coalesce($3,manut_controle.obs), por=$4, em=now()", [id, st === undefined ? null : st, obs === undefined ? null : obs, por]);
+          return send(res, 200, { ok: true, antes });
+        }
+        const R = (await k.query(`select o.id_mf::text id, o.codigo::text codigo, o.cliente_nome cliente, coalesce(o.dados->>'situacaoDescricao', o.situacao) situacao, o.dados->>'tecnicoNome' tecnico,
+            left(o.dados->>'dataCriacao',10) entrada, left(nullif(o.dados->>'dataFinalizacao',''),10) saida, o.dados->>'defeito' defeito, o.dados->>'diagnostico' diagnostico,
+            e.dados ex, c.status, c.obs, c.por, to_char(c.em at time zone 'America/Sao_Paulo','DD/MM HH24:MI') em
+          from public.ordens_servico o left join public.os_extra e on e.id_mf = o.id_mf left join public.manut_controle c on c.id_mf = o.id_mf::text
+          where o.loja_id=$1 and coalesce(o.dados->>'situacaoId','1') <> '2' and coalesce(o.situacao,'') not ilike 'cancel%' and coalesce((e.dados->>'excluida')::boolean,false) = false
+            and (o.cliente_nome ilike '%reparo loja%' or exists (select 1 from jsonb_array_elements(coalesce(e.dados->'aparelhos','[]'::jsonb)) ap where coalesce(ap->>'produtoId','') <> ''))
+          order by o.codigo::int desc nulls last limit 300`, [require("./_lib").LOJA || 1])).rows;
+        const { osMfDetalhe } = require("./_miami"); global._manutMf = global._manutMf || {};
+        const falta = R.filter(r => !((r.ex || {}).aparelhos || []).length && !global._manutMf[r.id]).slice(0, 40);
+        for (let i = 0; i < falta.length; i += 6) await Promise.all(falta.slice(i, i + 6).map(r => osMfDetalhe(r.id).then(d => { global._manutMf[r.id] = d || {}; }).catch(() => {})));
+        const itens = R.map(r => {
+          const ex = r.ex || {}, mf = global._manutMf[r.id] || {}, ap = (ex.aparelhos || []).length ? ex.aparelhos : (mf.aparelhos || []).map(a => ({ descricao: a.descricao, imei: a.imei }));
+          const sv = (ex.servicos || []).length ? ex.servicos : (mf.servicos || []).map(s => ({ servico: s.servicoDescricao, custo: +s.valorCusto || 0 }));
+          const custo = sv.reduce((a, s) => a + (+s.custo || 0) + (+s.taxa || 0), 0) + (ex.pecas || []).reduce((a, p) => a + (+p.custo || 0) * (+p.q || 1) + (+p.taxa || 0), 0);
+          const fin = /finaliz|entreg/i.test(r.situacao || "");
+          return { id: r.id, codigo: r.codigo, situacao: r.situacao || "", tecnico: r.tecnico || "", entrada: r.entrada || "", saida: r.saida || "",
+            aparelho: ap.map(a => { const d = a.descricao || a.modelo || "", U = d.toUpperCase(); return [d, ...[a.gb, a.cor].filter(v => v && !U.includes(String(v).toUpperCase()))].filter(Boolean).join(" "); }).filter(Boolean).join(", ") || "",
+            imei: ap.map(a => a.imei || a.serial).filter(Boolean).join(", "), produtoId: (ap.find(a => a.produtoId) || {}).produtoId || null,
+            servico: sv.map(s => s.servico).filter(Boolean).join(" + ") || r.defeito || "", custo: Math.round(custo * 100) / 100,
+            status: r.status != null ? r.status : (fin ? "" : "tecnico"), auto: r.status == null && !fin, obs: r.obs || "", por: r.por || "", em: r.em || "" };
+        });
         return send(res, 200, { itens });
       } finally { await k.end().catch(() => {}); }
     } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }

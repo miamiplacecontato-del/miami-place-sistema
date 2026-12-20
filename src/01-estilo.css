@@ -1826,3 +1826,10 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 /* 20/12: linha do aparelho na OS é clicável para editar */
 #main tr.osapedit{cursor:pointer}
 #main tr.osapedit:hover td{background:rgba(37,99,235,.07)}
+
+/* 20/12: Controle de manutenção — colunas de texto quebram linha para a Situação caber */
+#main .mcctl table td{white-space:normal!important;vertical-align:top}
+#main .mcctl table td:nth-child(3){min-width:170px;max-width:240px}
+#main .mcctl table td:nth-child(4){min-width:160px;max-width:260px;font-size:.88em}
+#main .mcctl select{min-width:170px}
+#main .mcctl table td:nth-child(6){white-space:nowrap!important}
