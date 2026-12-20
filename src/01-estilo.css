@@ -1813,3 +1813,7 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 .estbar i{display:block;height:100%;background:#22c55e;border-radius:6px}
 .estpm .estcalc{grid-template-columns:repeat(3,1fr)}
 @media (max-width:820px){.estgrade{grid-template-columns:1fr}.estdir{position:static;order:-1}.estlin3{grid-template-columns:1fr 1fr!important}}
+
+/* 20/12: OS › Aparelhos › Puxar do estoque ocupa a linha toda */
+.osg .f.osestf{grid-column:1/-1!important}
+.osg .f.osestf input{width:100%}
