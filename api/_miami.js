@@ -295,7 +295,11 @@ const consultas = {
     const x = (await q("select dados from public.os_extra where id_mf=$1", [id]))[0], d = o.dados || {}, e = require("./_rastreio").extrai([d.observacaoInterna, d.observacao, d.defeito, d.diagnostico].filter(Boolean).join(" "));
     let aparelho_obs = null;
     if (e.serial || e.imei) { const p = (await q("select id_mf id, modelo, descricao, memoria, cor, imei, serial, quantidade::int quantidade, disponibilidade from public.produtos where loja_id=$1 and ((serial is not null and upper(serial)=$2) or (imei is not null and replace(imei,' ','')=$3) or (imei2 is not null and replace(imei2,' ','')=$3)) order by quantidade desc limit 1", [LOJA, e.serial || "~", e.imei || "~"]))[0]; if (p) aparelho_obs = { produtoId: +p.id, descricao: p.modelo || p.descricao, modelo: p.modelo, gb: p.memoria, cor: p.cor, imei: p.imei, serial: p.serial, quantidade: p.quantidade, disponibilidade: p.disponibilidade }; else if (e.imei) aparelho_obs = { imei: e.imei, serial: e.serial, descricao: "Aparelho da observação" }; }
-    return { ...o, extra: (x && x.dados) || {}, aparelho_obs };
+    // 20/12/2026 (Paulo, OS 68 sem IMEI): completa com o que está no Mercado Fone (API direta, só leitura): aparelhos (descrição, IMEI, senha),
+    // serviços (nome, custo, cobrança) e produtos/peças. Só PREENCHE o que está vazio; o que foi digitado no Miami Phone continua valendo.
+    const ex = JSON.parse(JSON.stringify((x && x.dados) || {}));
+    try { const mf = await osMfDetalhe(id); if (mf) osJunta(ex, mf); } catch (_) {}
+    return { ...o, extra: ex, aparelho_obs };
   },
   // Listas das OS: tudo que já foi digitado volta como opção
   async osopcoes(q) {
@@ -459,3 +463,32 @@ async function miami(b) {
   } catch (e) { await k.query("rollback").catch(() => {}); throw e; } finally { await k.end().catch(() => {}); }
 }
 module.exports = { miami, vendasComLucro };
+
+// ---- OS do Mercado Fone pela API direta (OrdemServicoApiController.get) ----
+async function osMfDetalhe(id) {
+  const tk = process.env.MERCADO_FONE_API_TOKEN; if (!tk) return null;
+  const r = await fetch("https://app.mercadophone.tech/api.php?class=OrdemServicoApiController&method=get", { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: tk, "Content-Type": "application/json" }, body: JSON.stringify({ filters: { id: +id } }) });
+  const j = await r.json().catch(() => ({})); return j && j.data && +j.data.id === +id ? j.data : null;
+}
+function osJunta(ex, mf) {
+  const so = v => String(v || "").replace(/\D/g, ""), nm = v => String(v || "").toUpperCase().replace(/\s+/g, " ").trim();
+  const A = ex.aparelhos || (ex.aparelhos = []);
+  for (const m of mf.aparelhos || []) {
+    let a = A.find(z => m.imei && so(z.imei) === so(m.imei)) || A.find(z => !z.imei && nm(z.descricao || z.modelo) === nm(m.descricao)) || (A.length === 1 && !A[0].imei ? A[0] : null);
+    if (!a) { a = { descricao: m.descricao || "", marca: /iphone|ipad|apple|mac/i.test(m.descricao || "") ? "Apple" : "" }; A.push(a); }
+    if (!a.imei && m.imei) a.imei = String(m.imei); if (!a.senha && m.senha) a.senha = String(m.senha); if (!a.descricao && m.descricao) a.descricao = m.descricao;
+    if (!a.produtoId && m.produtoId) a.produtoId = m.produtoId;
+  }
+  const S = ex.servicos || (ex.servicos = []);
+  for (const m of mf.servicos || []) {
+    const s = S.find(z => nm(z.servico) === nm(m.servicoDescricao));
+    if (!s) S.push({ servico: m.servicoDescricao || "", custo: +m.valorCusto || 0, cobranca: +m.valorCobranca || 0, desconto: +m.desconto || 0, taxa: 0 });
+    else if (!(+s.custo > 0) && +m.valorCusto > 0) s.custo = +m.valorCusto;
+  }
+  const P = ex.pecas || (ex.pecas = []);
+  for (const m of mf.produtos || []) {
+    const nome = m.produtoDescricao || m.descricao || m.produtoNome || "";
+    if (!P.some(z => (m.produtoId && +z.produtoId === +m.produtoId) || nm(z.nome || z.descricao) === nm(nome)))
+      P.push({ nome, descricao: nome, produtoId: m.produtoId || null, q: +m.quantidade || 1, venda: +m.valorUnitario || +m.valorCobranca || 0, custo: +m.valorCusto || 0, origem: "mf" });
+  }
+}
