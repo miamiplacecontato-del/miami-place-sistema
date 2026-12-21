@@ -29,6 +29,16 @@ async function atende(req, res) {
   req.url = u.pathname + u.search;
   for (const [k, v] of Object.entries(req._hdr)) res.setHeader(k, v);
   if (u.pathname.startsWith("/api/")) {
+    // 21/12/2026: no Render tudo divide 512 MB. O relógio (POST /api/ads {op:"relogio"}, a cada 2 min) roda ~20 tarefas;
+    // se a rodada anterior ainda não acabou, esta é pulada (antes empilhavam e estouravam a memória → 502).
+    if (req.method === "POST" && u.pathname === "/api/ads") {
+      const ch = []; for await (const c of req) ch.push(c); const raw = Buffer.concat(ch).toString("utf8");
+      try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = raw; }
+      if (req.body && req.body.op === "relogio") {
+        if (global.__relogio && Date.now() - global.__relogio < 600000) { res.writeHead(200, { "Content-Type": "application/json" }); return res.end('{"pulou":"rodada anterior ainda rodando"}'); }
+        global.__relogio = Date.now(); res.on("close", () => { global.__relogio = 0; });
+      }
+    }
     const f = path.join(ROOT, "api", path.basename(u.pathname).replace(/\.js$/, "") + ".js");
     if (!fs.existsSync(f) || path.basename(f).startsWith("_")) { res.writeHead(404); return res.end(); }
     try { return await require(f)(req, res); } catch (e) { console.error(u.pathname, e); if (!res.headersSent) res.writeHead(500); return res.end("erro"); }
@@ -71,6 +81,9 @@ setInterval(() => {
   fetch("http://127.0.0.1:" + PORT + "/api/crm?op=cron&sync=1&se=540", { headers: tok ? { authorization: "Bearer " + tok } : {} })
     .then(r => r.json().catch(() => ({}))).then(j => console.log("sync MF", j && (j.ok ? "ok" : j.pulou || "falhou"))).catch(e => console.error("sync MF", e.message));
 }, 10 * 60 * 1000);
+
+// registro de memória a cada minuto (aparece no Logs do Render) para achar o que pesa
+setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), global.__relogio ? "(relogio rodando)" : ""); }, 60000);
 
 // mantém acordado no plano grátis do Render (dorme após 15 min sem acesso de fora)
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => fetch(process.env.RENDER_EXTERNAL_URL + "/saude").catch(() => {}), 10 * 60 * 1000);
