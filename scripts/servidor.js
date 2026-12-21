@@ -64,5 +64,13 @@ setInterval(() => {
   if (feitas.size > 500) feitas.clear();
 }, 20000);
 
+// 21/12/2026: puxa o Mercado Fone a cada 10 min sozinho (das 8h à meia-noite de Brasília), sem depender do site aberto
+setInterval(() => {
+  const h = (new Date().getUTCHours() + 21) % 24; if (h < 8) return;
+  const tok = process.env.CRON_SECRET || process.env.API_TOKEN;
+  fetch("http://127.0.0.1:" + PORT + "/api/crm?op=cron&sync=1&se=540", { headers: tok ? { authorization: "Bearer " + tok } : {} })
+    .then(r => r.json().catch(() => ({}))).then(j => console.log("sync MF", j && (j.ok ? "ok" : j.pulou || "falhou"))).catch(e => console.error("sync MF", e.message));
+}, 10 * 60 * 1000);
+
 // mantém acordado no plano grátis do Render (dorme após 15 min sem acesso de fora)
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => fetch(process.env.RENDER_EXTERNAL_URL + "/saude").catch(() => {}), 10 * 60 * 1000);

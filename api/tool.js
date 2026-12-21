@@ -92,7 +92,46 @@ async function readRpc(r, id) {
   return m.result;
 }
 
+// 21/12/2026: Mercado Fone DIRETO pela API (sem n8n) — mapa tirado do fluxo "CONTROLE MERCADO FONE" do n8n.
+// No Render o n8n travava e estourava a memória (Ran out of memory 512MB → 502 ao abrir/salvar venda).
+// Cada ferramenta abaixo vai direto em app.mercadophone.tech; as que não estão no mapa continuam pelo n8n.
+const MF_URL = "https://app.mercadophone.tech/api.php?class=";
+const mfJson = (x, re) => { if (x && typeof x === "object") return x; let t = String(x == null ? "" : x); if (re) t = t.replace(re, ""); return JSON.parse(t); };
+const MF_DIRETO = {
+  "Consultar_Venda_Completa": a => ["VendaApiController", "get", { id: String(a.vendaId != null ? a.vendaId : a.id) }],
+  "Consultar_Vendas_Todas": a => ["VendaApiController", "index", { page: +a.page || 1, limit: +a.limit || 100, dataInicio: a.dataInicio || "", dataFim: a.dataFim || "" }],
+  "Consultar_Caixa_Todos": a => ["FluxoCaixaApiController", "index", { page: +a.page || 1, limit: +a.limit || 100 }],
+  "Consultar_Cliente": a => ["ClienteApiController", "index", { page: 1, limit: 20, filters: { id: a.clienteId != null ? String(a.clienteId) : "", nome: a.nome || "" } }],
+  "Consultar_clientes_Todos": a => ["ClienteApiController", "index", { page: +a.page || 1, limit: +a.limit || 100 }],
+  "Consultar_Ordem_de_Servico": () => ["OrdemServicoApiController", "index", { page: 1, limit: 100 }],
+  "Editar_Venda_": a => ["VendaApiController", "store", mfJson(a.vendaTexto, /^\s*JSON:/)],
+  "CRIAR_VENDA": a => ["VendaApiController", "store", mfJson(a.vendaTexto, /^\s*JSON:/)],
+  "Editar_Cliente": a => ["ClienteApiController", "store", mfJson(a.clienteTexto, /^\s*JSON:/)],
+  "MERCADO_FONE_-_Criar_Cliente": a => ["ClienteApiController", "store", { nome: a.nome, telefone: a.telefone, cpfCnpj: a.cpfCnpj, email: a.email, dataNascimento: a.dataNascimento, observacao: a.observacao }],
+  "MERCADO_FONE_-_Ajustar_Quantidade": a => ["EstoqueApiController", "store", mfJson(a.produtoJson)],
+  "MERCADO_FONE_-_Cadastrar_iPhone": a => ["EstoqueApiController", "store", mfJson(a.produtoJson)],
+  "MERCADO_FONE_-_Remover_Aparelho": a => ["EstoqueApiController", "store", { produtoId: a.produtoId, imei: a.imei, observacao: a.observacao }],
+  "MERCADO_FONE_-_Criar_Modelo": a => ["AparelhoApiController", "store", { id: null, descricao: a.descricao, quantidadeMinima: null }],
+  "MERCADO_FONE_-_Editar_Modelo": a => ["AparelhoApiController", "store", { id: a.id, descricao: a.descricao, tipo_produto_id: a.tipoProdutoId, tipoProdutoId: a.tipoProdutoId }],
+  "MERCADO_FONE_-_Excluir_Modelo": a => ["AparelhoApiController", "delete&id=" + encodeURIComponent(a.id), null, "DELETE"],
+  "MERCADO_FONE_-_Salvar_Ordem_de_Servico": a => ["OrdemServicoApiController", "store", mfJson(a.osJson)],
+  "CRIAR_ORDEM_DE_SERVI_O": a => ["OrdemServicoApiController", "store", mfJson(a.osJson)],
+  "Tipo_de_venda": a => ["TipoVendaApiController", "store", { id: a.id || "", descricao: a.descricao }]
+};
+async function mfDireto(tool, args) {
+  const tk = (process.env.MERCADO_FONE_API_TOKEN || "").trim(), m = MF_DIRETO[tool]; if (!tk || !m || process.env.MF_SO_N8N === "1") return null;
+  const [cls, met, body, verbo] = m(args || {}), ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 60000);
+  let r; try { r = await fetch(MF_URL + cls + "&method=" + met, { method: verbo || "POST", headers: { Authorization: tk, "Content-Type": "application/json", Accept: "application/json" }, body: body == null ? undefined : JSON.stringify(body), signal: ctrl.signal }); }
+  catch (e) { throw new McpError("server_unavailable", e.name === "AbortError" ? "O Mercado Fone demorou demais para responder" : e.message); } finally { clearTimeout(to); }
+  const txt = await r.text(); if (!r.ok) throw new McpError("tool_error", ("Mercado Fone " + r.status + ": " + txt).slice(0, 300));
+  return txt;
+}
 async function session(c) {
+  // a conversa com o n8n só abre se precisar (ferramenta fora do mapa direto)
+  let aberta = null; const s0 = { async call(tool, args) { const d = await mfDireto(tool, args); if (d != null) return d; if (!c) throw new McpError("server_not_connected", "Servidor n8n não ligado"); aberta = aberta || session0(c); return (await aberta).call(tool, args); }, async list() { if (!c) return []; aberta = aberta || session0(c); return (await aberta).list(); } };
+  return s0;
+}
+async function session0(c) {
   let sid = null, n = 0;
   const post = async (body, expectId) => {
     const h = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
