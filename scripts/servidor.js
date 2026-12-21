@@ -40,6 +40,10 @@ async function atende(req, res) {
   fs.createReadStream(p).pipe(res);
 }
 
+// um erro solto não derruba mais o servidor inteiro (antes: 502 até o Render religar)
+process.on("uncaughtException", e => console.error("erro solto:", e));
+process.on("unhandledRejection", e => console.error("promessa sem tratamento:", e));
+
 const srv = http.createServer((req, res) => atende(req, res).catch(e => { console.error(e); try { res.writeHead(500); res.end("erro"); } catch {} }));
 srv.requestTimeout = 300000; srv.headersTimeout = 305000;
 srv.listen(PORT, () => console.log("Sistema rodando na porta " + PORT));
