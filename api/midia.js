@@ -24,7 +24,8 @@ function ffmpeg() {
   }
   return (ffmpegPronto = require("@ffmpeg-installer/ffmpeg").path);
 }
-function roda(args, limite) { return new Promise((ok, erro) => execFile(ffmpeg(), args, { timeout: limite || 40000, maxBuffer: 4 * 1024 * 1024 }, (e, out, err) => e ? erro(new Error((err || e.message || "").toString().slice(-300))) : ok(out))); }
+// 21/12/2026 (Render 512 MB): ffmpeg com 1 linha de trabalho só — com o padrão (uma por processador da máquina) a conversão de vídeo passava de 512 MB e derrubava o servidor
+function roda(args, limite) { if (args.includes("-y") && args.length > 2) { const i = args.indexOf("-i"); if (i > 0) args = [...args.slice(0, i), "-threads", "1", ...args.slice(i, -1), "-threads", "1", "-filter_threads", "1", args[args.length - 1]]; } return new Promise((ok, erro) => execFile(ffmpeg(), args, { timeout: limite || 40000, maxBuffer: 4 * 1024 * 1024 }, (e, out, err) => e ? erro(new Error((err || e.message || "").toString().slice(-300))) : ok(out))); }
 async function paraOgg(buf) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aud-")), ent = path.join(dir, "entrada"), sai = path.join(dir, "voz.ogg");
   try {
