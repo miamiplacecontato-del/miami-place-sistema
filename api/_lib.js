@@ -111,7 +111,7 @@ async function authed(req) {
 }
 // o que o acesso "crm" pode chamar (conversas, mídia das conversas, apoio da IA no atendimento). Todo o resto → 403.
 const CRM_DC = new Set(["pulso", "convs", "msgs", "wconvs", "wfotos", "wmsgs", "wsend", "gmsgs", "gsend", "grupos", "ficha", "origens", "pipes", "local", "wamidia", "wfollow", "precad", "wfollow_envia", "wfollow_pula", "quadro", "funis", "wfunil", "wfunil_move", "nativo", "contato", "contato_salva"]);
-const CRM_ADS = new Set(["analise_conversa", "ana_fav", "minha_op", "avaliacao_at", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos", "precos_estoque"]);
+const CRM_ADS = new Set(["analise_conversa", "procura_lista", "ana_fav", "minha_op", "avaliacao_at", "analise_refaz", "ia_auto", "ia_fases", "ia_sugestao", "midia_lib", "midia_lib_add", "midia_lib_nome", "midia_lib_tira", "precos", "precos_estoque"]);
 function crmPode(pathname, op, b) {
   if (/^\/api\/(auth|conversas|midia|push)$/.test(pathname)) return true;
   // 12/12 (Paulo): calculadora do CRM lê o estoque (sem custo: tool.js tira) e o vendedor reconecta o WhatsApp / puxa histórico

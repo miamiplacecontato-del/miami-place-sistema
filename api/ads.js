@@ -880,6 +880,7 @@ module.exports = async (req, res) => {
     if (q.get("op") === "mya") { const o = { tipo: q.get("tipo"), dia: q.get("dia") }; if (q.get("gerar") === "1") { if (await require("./_lib").soDono(req, res)) return; return send(res, 200, await require("./_mya").gerar(db, o)); } return send(res, 200, await require("./_mya").ler(db, o)); }
     if (q.get("op") === "tend_semana") return send(res, 200, await require("./_tendencias").semanaLer(db));
     if (q.get("op") === "tend") return send(res, 200, await require("./_tendencias").lista(db, { ord: q.get("ord"), q: q.get("q"), tag: q.get("tag"), salvos: q.get("salvos"), pais: q.get("pais"), pessoa: q.get("pessoa") }));
+    if (q.get("op") === "procura_lista") { const j = await require("./_analise").listaProcura({ dias: q.get("dias") }); const vv = require("./_lib").vendedorVe; if (typeof vv === "function" && typeof euCrm !== "undefined") j.itens = j.itens.filter(i => vv(i.vendedor, euCrm)); return send(res, 200, j); }
     if (q.get("op") === "procurados") return send(res, 200, await require("./_analise").procurados(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));
     if (q.get("op") === "qualidade") return send(res, 200, await qualidade(db, q.get("p"), temMeta, { max: Math.min(25, +q.get("max") || 15) }));

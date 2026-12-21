@@ -692,6 +692,13 @@ async function relatorio(db, o = {}) {
     tResp: med(validas.map(c => c.tResp)), lentas: validas.filter(c => c.tResp != null && c.tResp > 30).length, erros: conta(validas), objecoes, comObjecao: comObj.length, resultados, atendentes, conversas: conv, NOMES: { ERROS, RESULTADOS, OBJECOES: { ...OBJECOES, ...OBJ_SIT }, FASES: FASE_NOME } };
 }
 
+// ---------- 21/12/2026 lista automática: cada cliente entra sozinho no modelo que pediu (análise da IA de cada conversa) ----------
+async function listaProcura(o = {}) {
+  const dias = Math.min(180, Math.max(1, +o.dias || 60)), k = await pg(); let rows;
+  try { rows = (await k.query(`select conv_id, nome, tel, atendente, ultima_msg, dados->>'iphone_procurado' modelo, dados->>'condicao_procurada' cond, dados->>'fase' fase, dados->>'temperatura' temp, dados->>'resultado' resultado, dados->>'nome_cliente' nc, dados->>'troca' troca, dados->>'troca_aparelho' troca_ap, dados->>'resumo' resumo from public.conv_analise where coalesce(dados->>'iphone_procurado','') <> '' and coalesce(dados->>'resultado','') <> 'nao_era_venda' and ultima_msg > now() - ($1 || ' days')::interval order by ultima_msg desc limit 3000`, [String(dias)])).rows; } finally { await k.end().catch(() => {}); }
+  return { dias, itens: rows.map(r => ({ id: r.conv_id, nome: r.nc || r.nome || "", tel: r.tel || "", vendedor: r.atendente || "", ultima: r.ultima_msg, modelo: r.modelo, cond: r.cond || "", fase: r.fase || "", temp: r.temp || "", comprou: r.resultado === "comprou" || r.fase === "comprou" || r.fase === "pos_venda", troca: r.troca === "vai_dar" ? (r.troca_ap || "sim") : "", resumo: String(r.resumo || "").slice(0, 200) })) };
+}
+
 // ---------- o que o pessoal está procurando: iPhone (lacrado/seminovo), troca, fases do funil — período atual × anterior ----------
 async function procurados(db, o = {}) {
   const hj = hojeBR(), menos = (d, n) => new Date(Date.parse(d + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10), ehDia = s => /^\d{4}-\d\d-\d\d$/.test(String(s || ""));
@@ -746,4 +753,4 @@ async function ligaVendas(dias) {
     return { ligadas: r.rowCount };
   } finally { await k.end().catch(() => {}); }
 }
-module.exports = { estoqueTabela, ligaVendas, transcreveChegada, fases, sugestao, alertaQuente, procurados, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
+module.exports = { estoqueTabela, ligaVendas, transcreveChegada, fases, sugestao, alertaQuente, procurados, listaProcura, FASE_NOME, VERSAO, minutosLoja, _int: { listaConvs, analisaUma, funis, vendasDe, pg, arruma, estoqueTexto, gemini, gemTexto, semAdd, GEM_ANALISE, listaW, msgsW }, OBJECOES, aquece, relatorio, detalhe, refaz, testaTranscricao, ehAudio, ERROS, RESULTADOS };
