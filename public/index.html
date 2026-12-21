@@ -1859,6 +1859,8 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 #main .otcard.on{border-color:#123cc0;box-shadow:0 0 0 2px rgba(18,60,192,.18)}
 #main .otctl table td{white-space:normal;vertical-align:top}
 #main .otctl table td:nth-child(6){white-space:nowrap}
+#main .otctl tr.otpg td{background:rgba(31,138,76,.06)}
+#main .otctl input[type=date]{width:auto;padding:4px 8px}
 
 </style>
 <style id="mpsitetema">
@@ -9190,28 +9192,32 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const f=e.targ
 
 // ---------- 💰 Pagamento do técnico (Paulo, 20/12/2026) ----------
 // OS finalizadas no mês, por técnico. Valor do técnico = a mesma conta da OS (osTot): custo do serviço digitado, ou 40% do lucro se estiver vazio.
-S.ot=S.ot||{mes:new Date(Date.now()-3*3600e3).toISOString().slice(0,7),itens:null,carr:false,erro:"",tec:"",f:"todos"};
+S.ot=S.ot||{mes:new Date(Date.now()-3*3600e3).toISOString().slice(0,7),de:"",ate:"",at:"mes",itens:null,carr:false,erro:"",tec:"",f:"todos"};
+function otPer(k){const h=new Date(Date.now()-3*3600e3),iso=d=>d.toISOString().slice(0,10),C=S.ot;C.at=k;if(k==="mes"){C.de=iso(new Date(Date.UTC(h.getUTCFullYear(),h.getUTCMonth(),1)));C.ate=iso(h)}else if(k==="passado"){C.de=iso(new Date(Date.UTC(h.getUTCFullYear(),h.getUTCMonth()-1,1)));C.ate=iso(new Date(Date.UTC(h.getUTCFullYear(),h.getUTCMonth(),0)))}else if(k==="15"){C.de=iso(new Date(h-14*864e5));C.ate=iso(h)}else if(k==="7"){C.de=iso(new Date(h-6*864e5));C.ate=iso(h)}C.itens=null;C.erro=""}
+if(!S.ot.de)otPer("mes");
 function otNorm(x){const n=v=>+String(v==null?0:v).replace(",",".")||0;return{servicos:(x.servicos||[]).map(s=>({...s,custo:n(s.custo),cobranca:n(s.cobranca),desconto:n(s.desconto),taxa:n(s.taxa)})),pecas:(x.pecas||[]).map(p=>({...p,custo:n(p.custo),q:n(p.q)||1,venda:n(p.venda),desconto:n(p.desconto),taxa:n(p.taxa)})),pagamentos:(x.pagamentos||[]).map(p=>({...p,valor:n(p.valor),parc:n(p.parc)||1,mov:p.mov||"Receita",sit:p.sit||"Pago"}))}}
 function otValor(x){if(x.pago&&x.pagoValor!=null)return x.pagoValor;try{const t=osTot(otNorm(x));return Math.max(0,t.tec||0)}catch(_){return 0}}
-function otCarrega(){const C=S.ot;if(C.carr)return;C.carr=true;C.erro="";osCuPost({op:"osTecLista",mes:C.mes}).then(j=>{C.itens=j.itens||[];C.itens.forEach(x=>{x.valor=otValor(x);try{x.auto=!x.pago&&osTot(otNorm(x)).tecAuto}catch(_){}})}).catch(e=>{C.erro=e.message}).finally(()=>{C.carr=false;if(S.tab==="mp"&&mpS().sub==="ostec")mpVai(false)})}
+function otCarrega(){const C=S.ot;if(C.carr)return;C.carr=true;C.erro="";osCuPost({op:"osTecLista",de:C.de,ate:C.ate}).then(j=>{C.itens=j.itens||[];C.itens.forEach(x=>{x.valor=otValor(x);try{x.auto=!x.pago&&osTot(otNorm(x)).tecAuto}catch(_){}})}).catch(e=>{C.erro=e.message}).finally(()=>{C.carr=false;if(S.tab==="mp"&&mpS().sub==="ostec")mpVai(false)})}
 function mpOsTec(){const C=S.ot;if(!C.itens&&!C.carr&&!C.erro)otCarrega();
- const [a,mm]=C.mes.split("-").map(Number),nomeMes=new Date(a,mm-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
- const topo=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">💰 Pagamento do técnico</h3><div style="display:flex;gap:6px;align-items:center"><button type="button" class="ghost sm" data-otmes="-1">‹</button><b style="text-transform:capitalize;min-width:140px;text-align:center">${esc(nomeMes)}</b><button type="button" class="ghost sm" data-otmes="1">›</button><button type="button" class="ghost sm" data-otcsv>⬇️ Baixar planilha</button></div></div>
- <div class="small muted" style="margin:4px 0 10px">OS que entraram no mês e já foram finalizadas. Valor do técnico = custo do serviço da OS; quando está vazio, 40% do lucro (cobrado − peças − taxa da maquininha).</div>`;
+ const br=d=>d?d.split("-").reverse().join("/"):"",pc=(k,n)=>`<button type="button" data-otper="${k}" style="border-radius:999px;padding:5px 12px;border:1px solid ${C.at===k?"#123cc0":"var(--line,#d6dbe6)"};background:${C.at===k?"#123cc0":"transparent"}!important;color:${C.at===k?"#fff":"inherit"}!important;font-weight:600">${n}</button>`;
+ const topo=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">💰 Pagamento do técnico</h3><button type="button" class="ghost sm" data-otcsv>⬇️ Baixar planilha</button></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 4px">${pc("7","Últimos 7 dias")}${pc("15","Últimos 15 dias")}${pc("mes","Este mês")}${pc("passado","Mês passado")}<span class="small muted" style="margin-left:6px">De</span><input type="date" data-otde value="${esc(C.de)}"><span class="small muted">até</span><input type="date" data-otate value="${esc(C.ate)}"></div>
+ <div class="small muted" style="margin:4px 0 10px">OS que entraram de ${br(C.de)} a ${br(C.ate)} e já foram finalizadas. Valor do técnico = custo do serviço da OS; quando está vazio, 40% do lucro (cobrado − peças − taxa da maquininha).</div>`;
  if(C.erro)return`<div class="card">${topo}<b>Não carregou:</b> ${esc(C.erro)}</div>`;
  if(!C.itens)return`<div class="card">${topo}<div class="small muted">Carregando as OS do mês…</div></div>`;
  const T={};C.itens.forEach(x=>{const t=T[x.tecnico]||(T[x.tecnico]={n:0,total:0,pago:0});t.n++;t.total+=x.valor;if(x.pago)t.pago+=x.valor});
  const tecs=Object.keys(T).sort();if(C.tec&&!T[C.tec])C.tec="";
  const cards=tecs.map(k=>{const t=T[k],pend=t.total-t.pago;return`<button type="button" data-ottec="${esc(k)}" class="otcard${C.tec===k?" on":""}"><span>🔧 ${esc(k)}</span><b>${brl(pend)}</b><small>a pagar · ${t.n} OS · já pago ${brl(t.pago)}</small></button>`}).join("");
  const L=C.itens.filter(x=>(!C.tec||x.tecnico===C.tec)&&(C.f==="todos"||(C.f==="pend"?!x.pago:x.pago)));
- const pend=L.filter(x=>!x.pago),totPend=pend.reduce((a,x)=>a+x.valor,0);
+ const pend=L.filter(x=>!x.pago&&x.valor>0),totPend=pend.reduce((a,x)=>a+x.valor,0);
  const chip=(k,n)=>`<button type="button" data-otf="${k}" style="border-radius:999px;padding:5px 12px;border:1px solid ${C.f===k?"#123cc0":"var(--line,#d6dbe6)"};background:${C.f===k?"#123cc0":"transparent"}!important;color:${C.f===k?"#fff":"inherit"}!important;font-weight:600">${n}</button>`;
  return`<div class="card otctl">${topo}<div class="otcards">${cards||`<div class="small muted">Nenhuma OS finalizada neste mês.</div>`}</div>
  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0">${chip("todos","Todas")}${chip("pend","A pagar")}${chip("pago","Pagas")}<span style="flex:1"></span>${pend.length?`<button type="button" class="pri sm" data-otpagatudo>✓ Marcar ${pend.length} como pagas (${brl(totPend)})</button>`:""}</div>
- <div class="tw"><table class="mptab"><thead><tr><th>OS</th><th>Data</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th class="num">Valor do técnico</th><th>Pago?</th></tr></thead><tbody>
- ${L.map(x=>`<tr><td><a href="#" data-oseditar="${esc(x.id)}"><b>${esc(x.codigo)}</b></a></td><td>${x.dia?esc(x.dia.split("-").reverse().join("/")):""}</td><td>${esc(x.cliente)}</td><td>${esc((x.servicos||[]).map(s=>s.servico).filter(Boolean).join(" + ")||"—")}</td><td>${esc(x.tecnico)}</td>
+ <div class="tw"><table class="mptab"><thead><tr><th>OS</th><th>Datas</th><th>Cliente</th><th>Manutenção</th><th>Técnico</th><th class="num">Valor do técnico</th><th>Pagamento</th></tr></thead><tbody>
+ ${L.map(x=>`<tr class="${x.pago?"otpg":""}"><td><a href="#" data-oseditar="${esc(x.id)}"><b>${esc(x.codigo)}</b></a></td><td class="small"><div>Entrou ${esc(br(x.entrada||x.dia))}</div>${x.saida?`<div class="muted">Pronto ${esc(br(x.saida))}</div>`:""}</td><td>${esc(x.cliente)}</td>
+  <td><b>${esc((x.servicos||[]).map(s=>s.servico).filter(Boolean).join(" + ")||"—")}</b>${x.aparelho?`<div class="small">📱 ${esc(x.aparelho)}</div>`:""}${x.defeito?`<div class="small muted">${esc(x.defeito)}</div>`:""}</td><td>${esc(x.tecnico)}</td>
   <td class="num"><b>${brl(x.valor)}</b>${x.auto?`<div class="small muted">40% do lucro</div>`:""}</td>
-  <td><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" data-otpago="${esc(x.id)}"${x.pago?" checked":""}> ${x.pago?`<span class="small c-good">pago ${esc(x.pagoEm)}</span>`:`<span class="small muted">a pagar</span>`}</label></td></tr>`).join("")||`<tr><td colspan="7" class="muted">Nada aqui.</td></tr>`}
+  <td>${x.pago?`<div class="c-good" style="font-weight:700;white-space:nowrap">✓ Pago ${esc(x.pagoEm)}</div>${x.pagoPor?`<div class="small muted">${esc(x.pagoPor)}</div>`:""}<button type="button" class="ghost sm" data-otdes="${esc(x.id)}" style="margin-top:4px">Desfazer</button>`:x.valor>0?`<button type="button" class="pri sm" data-otpg="${esc(x.id)}" style="white-space:nowrap">💵 Pagar ${brl(x.valor)}</button>`:`<span class="small muted">sem valor<br>(preencha o custo na OS)</span>`}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">Nada aqui.</td></tr>`}
  </tbody><tfoot><tr><td colspan="5"><b>${L.length} OS</b></td><td class="num"><b>${brl(L.reduce((a,x)=>a+x.valor,0))}</b></td><td></td></tr></tfoot></table></div></div>`}
 function otMarca(L,pago){if(!L.length)return;const ant=L.map(x=>[x,x.pago,x.pagoEm,x.pagoValor]),hoje=new Date().toLocaleDateString("pt-BR");
  L.forEach(x=>{x.pago=pago;x.pagoEm=pago?hoje:"";x.pagoValor=pago?x.valor:null;if(pago)x.auto=false});mpVai(false);
@@ -9219,15 +9225,16 @@ function otMarca(L,pago){if(!L.length)return;const ant=L.map(x=>[x,x.pago,x.pago
  osCuPost(corpo(pago)).then(()=>{const tot=L.reduce((a,x)=>a+x.valor,0),msg=(pago?"✓ Pago: ":"Desmarcado: ")+L.length+" OS ("+brl(tot)+")";toast(msg);
   if(typeof rcBarraDesfaz==="function")rcBarraDesfaz(msg,()=>{ant.forEach(([x,p,e,v])=>{x.pago=p;x.pagoEm=e;x.pagoValor=v});mpVai(false);osCuPost(corpo(!pago)).catch(()=>{})})})
   .catch(e=>{ant.forEach(([x,p,e2,v])=>{x.pago=p;x.pagoEm=e2;x.pagoValor=v});mpVai(false);alert("Não salvou: "+e.message)})}
-document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.otpago)return;const x=(S.ot.itens||[]).find(z=>String(z.id)===t.dataset.otpago);if(x)otMarca([x],t.checked)});
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset)return;if("otde" in t.dataset||"otate" in t.dataset){const C=S.ot;if("otde" in t.dataset)C.de=t.value;else C.ate=t.value;if(C.de&&C.ate&&C.de>C.ate){const z=C.de;C.de=C.ate;C.ate=z}C.at="";C.itens=null;C.erro="";otCarrega()}});
 document.addEventListener("click",e=>{if(!e.target.closest)return;const C=S.ot;let b;
- if(b=e.target.closest("[data-otmes]")){e.preventDefault();const [a,m]=C.mes.split("-").map(Number),d=new Date(a,m-1+(+b.dataset.otmes),1);C.mes=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");C.itens=null;C.erro="";return otCarrega()}
+ if(b=e.target.closest("[data-otper]")){e.preventDefault();otPer(b.dataset.otper);return otCarrega()}
+ if(b=e.target.closest("[data-otpg],[data-otdes]")){e.preventDefault();const id=b.dataset.otpg||b.dataset.otdes,x=(C.itens||[]).find(z=>String(z.id)===id);if(x)otMarca([x],!!b.dataset.otpg);return}
  if(b=e.target.closest("[data-ottec]")){e.preventDefault();C.tec=C.tec===b.dataset.ottec?"":b.dataset.ottec;return mpVai(false)}
  if(b=e.target.closest("[data-otf]")){e.preventDefault();C.f=b.dataset.otf;return mpVai(false)}
- if(e.target.closest("[data-otpagatudo]")){e.preventDefault();return otMarca((C.itens||[]).filter(x=>(!C.tec||x.tecnico===C.tec)&&!x.pago),true)}
+ if(e.target.closest("[data-otpagatudo]")){e.preventDefault();return otMarca((C.itens||[]).filter(x=>(!C.tec||x.tecnico===C.tec)&&!x.pago&&x.valor>0),true)}
  if(e.target.closest("[data-otcsv]")){e.preventDefault();const L=(C.itens||[]).filter(x=>!C.tec||x.tecnico===C.tec),c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const csv="\ufeff"+[["OS","Data","Cliente","Serviço","Técnico","Valor do técnico","Pago","Pago em"].join(";")].concat(L.map(x=>[x.codigo,x.dia,x.cliente,(x.servicos||[]).map(s=>s.servico).join(" + "),x.tecnico,String(x.valor.toFixed(2)).replace(".",","),x.pago?"sim":"não",x.pagoEm].map(c).join(";"))).join("\n");
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="pagamento-tecnico-"+C.mes+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});
+  const csv="\ufeff"+[["OS","Entrada","Pronto","Cliente","Manutenção","Aparelho","Técnico","Valor do técnico","Pago","Pago em"].join(";")].concat(L.map(x=>[x.codigo,x.entrada||x.dia,x.saida,x.cliente,(x.servicos||[]).map(s=>s.servico).join(" + "),x.aparelho,x.tecnico,String(x.valor.toFixed(2)).replace(".",","),x.pago?"sim":"não",x.pagoEm].map(c).join(";"))).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="pagamento-tecnico-"+C.de+"_a_"+C.ate+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});
 
 // ---------- Miami 12: plano anual de películas (fidelidade, pedido do Paulo 09/11) ----------
 // Um documento por plano em /api/db coleção "fidelidade". 12 aplicações: 1 na compra + 1 por mês nos 11 meses seguintes (mês não usado não acumula).

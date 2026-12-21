@@ -1842,3 +1842,5 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 #main .otcard.on{border-color:#123cc0;box-shadow:0 0 0 2px rgba(18,60,192,.18)}
 #main .otctl table td{white-space:normal;vertical-align:top}
 #main .otctl table td:nth-child(6){white-space:nowrap}
+#main .otctl tr.otpg td{background:rgba(31,138,76,.06)}
+#main .otctl input[type=date]{width:auto;padding:4px 8px}

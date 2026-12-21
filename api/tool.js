@@ -1182,15 +1182,16 @@ async function despacha(res, b, vendNome) {
           else await k.query("delete from public.tecnico_pago where id_mf = any($1::text[])", [L.map(x => String(+x.id))]);
           return send(res, 200, { ok: true, n: L.length });
         }
-        const mes = /^\d{4}-\d{2}$/.test(String(b.mes || "")) ? b.mes : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
+        const mes = /^\d{4}-\d{2}$/.test(String(b.mes || "")) ? b.mes : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7), dt = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? v : "";
+        const de = dt(b.de) || mes + "-01", ate = dt(b.ate) || mes + "-31";
         const R = (await k.query(`select o.id_mf::text id, o.codigo::text codigo, o.cliente_nome cliente, coalesce(o.dados->>'situacaoDescricao', o.situacao) situacao,
-            coalesce(nullif(o.dados->>'tecnicoNome',''), 'Técnico não informado') tecnico, left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao'),10) dia,
+            coalesce(nullif(o.dados->>'tecnicoNome',''), 'Técnico não informado') tecnico, left(o.dados->>'dataCriacao',10) entrada, left(nullif(o.dados->>'dataFinalizacao',''),10) saida, o.dados->>'defeito' defeito, left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao'),10) dia,
             e.dados ex, p.valor pago_valor, to_char(p.pago_em at time zone 'America/Sao_Paulo','DD/MM/YYYY') pago_em, p.por pago_por
           from public.ordens_servico o left join public.os_extra e on e.id_mf = o.id_mf left join public.tecnico_pago p on p.id_mf = o.id_mf::text
           where o.loja_id = 1 and coalesce(o.dados->>'situacaoId','1') <> '2' and coalesce(o.situacao,'') not ilike 'cancel%' and coalesce((e.dados->>'excluida')::boolean,false) = false
             and (o.situacao ilike 'finaliz%' or o.situacao ilike 'entreg%' or o.dados->>'situacaoDescricao' ilike 'finaliz%')
-            and left(coalesce(o.dados->>'dataCriacao', e.dados->>'dataCriacao'),7) = $1
-          order by o.codigo::int desc nulls last`, [mes])).rows;
+            and left(coalesce(o.dados->>'dataCriacao', e.dados->>'dataCriacao'),10) between $1 and $2
+          order by o.codigo::int desc nulls last`, [de, ate])).rows;
         const { osMfDetalhe } = require("./_miami"); global._tecMf = global._tecMf || {};
         const falta = R.filter(r => !((r.ex || {}).servicos || []).length && !global._tecMf[r.id]).slice(0, 60);
         for (let i = 0; i < falta.length; i += 6) await Promise.all(falta.slice(i, i + 6).map(r => osMfDetalhe(r.id).then(d => { global._tecMf[r.id] = d || {}; }).catch(() => {})));
@@ -1199,10 +1200,12 @@ async function despacha(res, b, vendNome) {
           if (!(ex.servicos || []).length && mf) ex = { servicos: (mf.servicos || []).map(s => ({ servico: s.servicoDescricao, custo: +s.valorCusto || 0, cobranca: +s.valorCobranca || 0, desconto: +s.desconto || 0, taxa: 0 })),
             pecas: (mf.produtos || []).map(p => ({ nome: p.produtoDescricao || p.descricao || "", custo: +p.valorCusto || 0, q: +p.quantidade || 1, venda: +p.valorUnitario || 0, desconto: 0, taxa: 0 })),
             pagamentos: (mf.financeiros || []).flatMap(f => (f.pagamentos || []).map(p => ({ nome: p.formaPagamentoDescricao || "", valor: +p.valorPagamento || 0, parc: +p.numeroParcela || 1, mov: "Receita", sit: "Pago" }))) };
-          return { id: r.id, codigo: r.codigo, cliente: r.cliente || "", tecnico: r.tecnico, dia: r.dia || "", servicos: ex.servicos || [], pecas: ex.pecas || [], pagamentos: ex.pagamentos || [],
+          const ap = (ex.aparelhos || []).length ? ex.aparelhos : ((mf && mf.aparelhos) || []);
+          return { id: r.id, codigo: r.codigo, cliente: r.cliente || "", tecnico: r.tecnico, dia: r.dia || "", entrada: r.entrada || "", saida: r.saida || "", defeito: r.defeito || "",
+            aparelho: ap.map(a => a.descricao || a.modelo).filter(Boolean).join(", "), servicos: ex.servicos || [], pecas: ex.pecas || [], pagamentos: ex.pagamentos || [],
             pago: r.pago_valor != null, pagoValor: r.pago_valor != null ? +r.pago_valor : null, pagoEm: r.pago_em || "", pagoPor: r.pago_por || "" };
         });
-        return send(res, 200, { mes, itens });
+        return send(res, 200, { mes, de, ate, itens });
       } finally { await k.end().catch(() => {}); }
     } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
   }
