@@ -21,8 +21,10 @@ function rota(req, u) {
   return u;
 }
 
+const ABERTAS = new Map(); let abertaN = 0;
 async function atende(req, res) {
   req._hdr = {};
+  if (String(req.url).startsWith("/api/")) { const id = ++abertaN; ABERTAS.set(id, { u: req.method + " " + String(req.url).replace(/([?&](k|token|key)=)[^&]+/g, "$1*").slice(0, 90), t: Date.now() }); res.on("close", () => ABERTAS.delete(id)); }
   let u = new URL(req.url, "http://x");
   if (u.pathname === "/saude") { res.writeHead(200); return res.end("ok"); }
   u = rota(req, u);
@@ -83,7 +85,11 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 // registro de memória a cada minuto (aparece no Logs do Render) para achar o que pesa
-setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), global.__relogio ? "(relogio rodando)" : ""); }, 60000);
+setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), "buffers", Math.round(m.arrayBuffers / 1e6), global.__relogio ? "(relogio rodando)" : ""); }, 60000);
+// dedo-duro: memória passou de 300 MB → anota quais chamadas estão abertas (para achar o arquivo grande que estoura os 512 MB)
+let picoAvisado = 0;
+setInterval(() => { const m = process.memoryUsage(), mb = Math.round(m.rss / 1e6); if (mb < 300 || Date.now() - picoAvisado < 3000) return; picoAvisado = Date.now();
+  console.log("PICO memoria MB", mb, "buffers", Math.round(m.arrayBuffers / 1e6), "abertas:", [...ABERTAS.values()].map(a => a.u + " (" + Math.round((Date.now() - a.t) / 1000) + "s)").join(" | ")); }, 1000);
 
 // mantém acordado no plano grátis do Render (dorme após 15 min sem acesso de fora)
 if (process.env.RENDER_EXTERNAL_URL) setInterval(() => fetch(process.env.RENDER_EXTERNAL_URL + "/saude").catch(() => {}), 10 * 60 * 1000);
