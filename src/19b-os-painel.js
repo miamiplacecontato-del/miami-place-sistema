@@ -101,3 +101,44 @@ document.addEventListener("click",e=>{if(!e.target.closest)return;const f=e.targ
  if(e.target.closest("[data-mccsv]")){e.preventDefault();const L=S.mc.itens||[],c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
   const csv="\ufeff"+[["OS","Situação da OS","Entrada","Saída","Aparelho","IMEI/Serial","Serviço","Técnico","Custo","Situação do aparelho","Observação"].join(";")].concat(L.map(x=>[x.codigo,x.situacao,x.entrada,x.saida,x.aparelho,x.imei,x.servico,x.tecnico,String(x.custo).replace(".",","),(MC_ST.find(z=>z[0]===x.status)||[0,""])[1].replace(/^\S+ /,""),x.obs].map(c).join(";"))).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="controle-manutencao.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});
+
+// ---------- 💰 Pagamento do técnico (Paulo, 20/12/2026) ----------
+// OS finalizadas no mês, por técnico. Valor do técnico = a mesma conta da OS (osTot): custo do serviço digitado, ou 40% do lucro se estiver vazio.
+S.ot=S.ot||{mes:new Date(Date.now()-3*3600e3).toISOString().slice(0,7),itens:null,carr:false,erro:"",tec:"",f:"todos"};
+function otNorm(x){const n=v=>+String(v==null?0:v).replace(",",".")||0;return{servicos:(x.servicos||[]).map(s=>({...s,custo:n(s.custo),cobranca:n(s.cobranca),desconto:n(s.desconto),taxa:n(s.taxa)})),pecas:(x.pecas||[]).map(p=>({...p,custo:n(p.custo),q:n(p.q)||1,venda:n(p.venda),desconto:n(p.desconto),taxa:n(p.taxa)})),pagamentos:(x.pagamentos||[]).map(p=>({...p,valor:n(p.valor),parc:n(p.parc)||1,mov:p.mov||"Receita",sit:p.sit||"Pago"}))}}
+function otValor(x){if(x.pago&&x.pagoValor!=null)return x.pagoValor;try{const t=osTot(otNorm(x));return Math.max(0,t.tec||0)}catch(_){return 0}}
+function otCarrega(){const C=S.ot;if(C.carr)return;C.carr=true;C.erro="";osCuPost({op:"osTecLista",mes:C.mes}).then(j=>{C.itens=j.itens||[];C.itens.forEach(x=>{x.valor=otValor(x);try{x.auto=!x.pago&&osTot(otNorm(x)).tecAuto}catch(_){}})}).catch(e=>{C.erro=e.message}).finally(()=>{C.carr=false;if(S.tab==="mp"&&mpS().sub==="ostec")mpVai(false)})}
+function mpOsTec(){const C=S.ot;if(!C.itens&&!C.carr&&!C.erro)otCarrega();
+ const [a,mm]=C.mes.split("-").map(Number),nomeMes=new Date(a,mm-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ const topo=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">💰 Pagamento do técnico</h3><div style="display:flex;gap:6px;align-items:center"><button type="button" class="ghost sm" data-otmes="-1">‹</button><b style="text-transform:capitalize;min-width:140px;text-align:center">${esc(nomeMes)}</b><button type="button" class="ghost sm" data-otmes="1">›</button><button type="button" class="ghost sm" data-otcsv>⬇️ Baixar planilha</button></div></div>
+ <div class="small muted" style="margin:4px 0 10px">OS que entraram no mês e já foram finalizadas. Valor do técnico = custo do serviço da OS; quando está vazio, 40% do lucro (cobrado − peças − taxa da maquininha).</div>`;
+ if(C.erro)return`<div class="card">${topo}<b>Não carregou:</b> ${esc(C.erro)}</div>`;
+ if(!C.itens)return`<div class="card">${topo}<div class="small muted">Carregando as OS do mês…</div></div>`;
+ const T={};C.itens.forEach(x=>{const t=T[x.tecnico]||(T[x.tecnico]={n:0,total:0,pago:0});t.n++;t.total+=x.valor;if(x.pago)t.pago+=x.valor});
+ const tecs=Object.keys(T).sort();if(C.tec&&!T[C.tec])C.tec="";
+ const cards=tecs.map(k=>{const t=T[k],pend=t.total-t.pago;return`<button type="button" data-ottec="${esc(k)}" class="otcard${C.tec===k?" on":""}"><span>🔧 ${esc(k)}</span><b>${brl(pend)}</b><small>a pagar · ${t.n} OS · já pago ${brl(t.pago)}</small></button>`}).join("");
+ const L=C.itens.filter(x=>(!C.tec||x.tecnico===C.tec)&&(C.f==="todos"||(C.f==="pend"?!x.pago:x.pago)));
+ const pend=L.filter(x=>!x.pago),totPend=pend.reduce((a,x)=>a+x.valor,0);
+ const chip=(k,n)=>`<button type="button" data-otf="${k}" style="border-radius:999px;padding:5px 12px;border:1px solid ${C.f===k?"#123cc0":"var(--line,#d6dbe6)"};background:${C.f===k?"#123cc0":"transparent"}!important;color:${C.f===k?"#fff":"inherit"}!important;font-weight:600">${n}</button>`;
+ return`<div class="card otctl">${topo}<div class="otcards">${cards||`<div class="small muted">Nenhuma OS finalizada neste mês.</div>`}</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0">${chip("todos","Todas")}${chip("pend","A pagar")}${chip("pago","Pagas")}<span style="flex:1"></span>${pend.length?`<button type="button" class="pri sm" data-otpagatudo>✓ Marcar ${pend.length} como pagas (${brl(totPend)})</button>`:""}</div>
+ <div class="tw"><table class="mptab"><thead><tr><th>OS</th><th>Data</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th class="num">Valor do técnico</th><th>Pago?</th></tr></thead><tbody>
+ ${L.map(x=>`<tr><td><a href="#" data-oseditar="${esc(x.id)}"><b>${esc(x.codigo)}</b></a></td><td>${x.dia?esc(x.dia.split("-").reverse().join("/")):""}</td><td>${esc(x.cliente)}</td><td>${esc((x.servicos||[]).map(s=>s.servico).filter(Boolean).join(" + ")||"—")}</td><td>${esc(x.tecnico)}</td>
+  <td class="num"><b>${brl(x.valor)}</b>${x.auto?`<div class="small muted">40% do lucro</div>`:""}</td>
+  <td><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" data-otpago="${esc(x.id)}"${x.pago?" checked":""}> ${x.pago?`<span class="small c-good">pago ${esc(x.pagoEm)}</span>`:`<span class="small muted">a pagar</span>`}</label></td></tr>`).join("")||`<tr><td colspan="7" class="muted">Nada aqui.</td></tr>`}
+ </tbody><tfoot><tr><td colspan="5"><b>${L.length} OS</b></td><td class="num"><b>${brl(L.reduce((a,x)=>a+x.valor,0))}</b></td><td></td></tr></tfoot></table></div></div>`}
+function otMarca(L,pago){if(!L.length)return;const ant=L.map(x=>[x,x.pago,x.pagoEm,x.pagoValor]),hoje=new Date().toLocaleDateString("pt-BR");
+ L.forEach(x=>{x.pago=pago;x.pagoEm=pago?hoje:"";x.pagoValor=pago?x.valor:null;if(pago)x.auto=false});mpVai(false);
+ const corpo=pago=>({op:"osTecPaga",pago,itens:L.map(x=>({id:x.id,valor:x.valor,tecnico:x.tecnico}))});
+ osCuPost(corpo(pago)).then(()=>{const tot=L.reduce((a,x)=>a+x.valor,0),msg=(pago?"✓ Pago: ":"Desmarcado: ")+L.length+" OS ("+brl(tot)+")";toast(msg);
+  if(typeof rcBarraDesfaz==="function")rcBarraDesfaz(msg,()=>{ant.forEach(([x,p,e,v])=>{x.pago=p;x.pagoEm=e;x.pagoValor=v});mpVai(false);osCuPost(corpo(!pago)).catch(()=>{})})})
+  .catch(e=>{ant.forEach(([x,p,e2,v])=>{x.pago=p;x.pagoEm=e2;x.pagoValor=v});mpVai(false);alert("Não salvou: "+e.message)})}
+document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.otpago)return;const x=(S.ot.itens||[]).find(z=>String(z.id)===t.dataset.otpago);if(x)otMarca([x],t.checked)});
+document.addEventListener("click",e=>{if(!e.target.closest)return;const C=S.ot;let b;
+ if(b=e.target.closest("[data-otmes]")){e.preventDefault();const [a,m]=C.mes.split("-").map(Number),d=new Date(a,m-1+(+b.dataset.otmes),1);C.mes=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");C.itens=null;C.erro="";return otCarrega()}
+ if(b=e.target.closest("[data-ottec]")){e.preventDefault();C.tec=C.tec===b.dataset.ottec?"":b.dataset.ottec;return mpVai(false)}
+ if(b=e.target.closest("[data-otf]")){e.preventDefault();C.f=b.dataset.otf;return mpVai(false)}
+ if(e.target.closest("[data-otpagatudo]")){e.preventDefault();return otMarca((C.itens||[]).filter(x=>(!C.tec||x.tecnico===C.tec)&&!x.pago),true)}
+ if(e.target.closest("[data-otcsv]")){e.preventDefault();const L=(C.itens||[]).filter(x=>!C.tec||x.tecnico===C.tec),c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const csv="\ufeff"+[["OS","Data","Cliente","Serviço","Técnico","Valor do técnico","Pago","Pago em"].join(";")].concat(L.map(x=>[x.codigo,x.dia,x.cliente,(x.servicos||[]).map(s=>s.servico).join(" + "),x.tecnico,String(x.valor.toFixed(2)).replace(".",","),x.pago?"sim":"não",x.pagoEm].map(c).join(";"))).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="pagamento-tecnico-"+C.mes+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}});

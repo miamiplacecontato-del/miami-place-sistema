@@ -1833,3 +1833,12 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 #main .mcctl table td:nth-child(4){min-width:160px;max-width:260px;font-size:.88em}
 #main .mcctl select{min-width:170px}
 #main .mcctl table td:nth-child(6){white-space:nowrap!important}
+
+/* 20/12: Pagamento do técnico */
+#main .otcards{display:flex;gap:10px;flex-wrap:wrap}
+#main .otcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:210px;padding:10px 14px;border-radius:12px;border:1px solid var(--line,#d6dbe6);background:transparent;text-align:left;cursor:pointer}
+#main .otcard b{font-size:1.35rem}
+#main .otcard small{opacity:.7}
+#main .otcard.on{border-color:#123cc0;box-shadow:0 0 0 2px rgba(18,60,192,.18)}
+#main .otctl table td{white-space:normal;vertical-align:top}
+#main .otctl table td:nth-child(6){white-space:nowrap}

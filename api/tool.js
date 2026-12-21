@@ -1007,7 +1007,7 @@ module.exports = async (req, res) => {
   // chaves API e endereço do conector do Claude abrem o sistema inteiro: só o dono (nem equipe, nem vendedor)
   if (/^(apiChave|mcpChave)/.test(String(b.op || "")) && await require("./_lib").soDono(req, res)) return;
   // vendedor (acesso APP): só as telas dele (venda, PDV, clientes, estoque, calculadora, meu relatório)
-  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|osManut|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
+  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|osManut|osTec|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
     return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } });
   if (/^apiChave/.test(b.op)) {
     // chaves só são criadas e apagadas por quem entrou com a senha (nunca por outra chave)
@@ -1168,6 +1168,44 @@ async function despacha(res, b, vendNome) {
   }
   // 20/12/2026 (Paulo): CONTROLE DE MANUTENÇÃO — iPhones da loja que foram para reparo (OS do cliente "REPARO LOJA" ou ligada a um produto do estoque),
   // como a planilha de Retorno. Situação do aparelho escolhida à mão: disponível pra venda / técnico / indisponível (fica só no banco próprio).
+  // 20/12/2026 (Paulo): PAGAMENTO DO TÉCNICO — OS finalizadas no mês, por técnico, com o valor dele (a conta dos 40% é feita na tela, igual à OS)
+  // e a marcação "pago" guardada no banco próprio (tecnico_pago). Não mexe no Mercado Fone.
+  if (b.op === "osTecLista" || b.op === "osTecPaga") {
+    try {
+      const k = await require("./_mensagens").conecta();
+      try {
+        await k.query("create table if not exists public.tecnico_pago (id_mf text primary key, valor numeric, tecnico text, por text, pago_em timestamptz default now())");
+        if (b.op === "osTecPaga") {
+          const L = (Array.isArray(b.itens) ? b.itens : []).slice(0, 300).filter(x => +x.id > 0), por = b._assina || vendNome || null;
+          if (!L.length) return send(res, 400, { error: { code: "valor", message: "Nenhuma OS" } });
+          if (b.pago) for (const x of L) await k.query("insert into public.tecnico_pago (id_mf,valor,tecnico,por,pago_em) values ($1,$2,$3,$4,now()) on conflict (id_mf) do update set valor=excluded.valor, tecnico=excluded.tecnico, por=excluded.por, pago_em=now()", [String(+x.id), Math.round((+x.valor || 0) * 100) / 100, String(x.tecnico || "").slice(0, 80), por]);
+          else await k.query("delete from public.tecnico_pago where id_mf = any($1::text[])", [L.map(x => String(+x.id))]);
+          return send(res, 200, { ok: true, n: L.length });
+        }
+        const mes = /^\d{4}-\d{2}$/.test(String(b.mes || "")) ? b.mes : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
+        const R = (await k.query(`select o.id_mf::text id, o.codigo::text codigo, o.cliente_nome cliente, coalesce(o.dados->>'situacaoDescricao', o.situacao) situacao,
+            coalesce(nullif(o.dados->>'tecnicoNome',''), 'Técnico não informado') tecnico, left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao'),10) dia,
+            e.dados ex, p.valor pago_valor, to_char(p.pago_em at time zone 'America/Sao_Paulo','DD/MM/YYYY') pago_em, p.por pago_por
+          from public.ordens_servico o left join public.os_extra e on e.id_mf = o.id_mf left join public.tecnico_pago p on p.id_mf = o.id_mf::text
+          where o.loja_id = 1 and coalesce(o.dados->>'situacaoId','1') <> '2' and coalesce(o.situacao,'') not ilike 'cancel%' and coalesce((e.dados->>'excluida')::boolean,false) = false
+            and (o.situacao ilike 'finaliz%' or o.situacao ilike 'entreg%' or o.dados->>'situacaoDescricao' ilike 'finaliz%')
+            and left(coalesce(o.dados->>'dataCriacao', e.dados->>'dataCriacao'),7) = $1
+          order by o.codigo::int desc nulls last`, [mes])).rows;
+        const { osMfDetalhe } = require("./_miami"); global._tecMf = global._tecMf || {};
+        const falta = R.filter(r => !((r.ex || {}).servicos || []).length && !global._tecMf[r.id]).slice(0, 60);
+        for (let i = 0; i < falta.length; i += 6) await Promise.all(falta.slice(i, i + 6).map(r => osMfDetalhe(r.id).then(d => { global._tecMf[r.id] = d || {}; }).catch(() => {})));
+        const itens = R.map(r => {
+          let ex = r.ex || {}; const mf = global._tecMf[r.id];
+          if (!(ex.servicos || []).length && mf) ex = { servicos: (mf.servicos || []).map(s => ({ servico: s.servicoDescricao, custo: +s.valorCusto || 0, cobranca: +s.valorCobranca || 0, desconto: +s.desconto || 0, taxa: 0 })),
+            pecas: (mf.produtos || []).map(p => ({ nome: p.produtoDescricao || p.descricao || "", custo: +p.valorCusto || 0, q: +p.quantidade || 1, venda: +p.valorUnitario || 0, desconto: 0, taxa: 0 })),
+            pagamentos: (mf.financeiros || []).flatMap(f => (f.pagamentos || []).map(p => ({ nome: p.formaPagamentoDescricao || "", valor: +p.valorPagamento || 0, parc: +p.numeroParcela || 1, mov: "Receita", sit: "Pago" }))) };
+          return { id: r.id, codigo: r.codigo, cliente: r.cliente || "", tecnico: r.tecnico, dia: r.dia || "", servicos: ex.servicos || [], pecas: ex.pecas || [], pagamentos: ex.pagamentos || [],
+            pago: r.pago_valor != null, pagoValor: r.pago_valor != null ? +r.pago_valor : null, pagoEm: r.pago_em || "", pagoPor: r.pago_por || "" };
+        });
+        return send(res, 200, { mes, itens });
+      } finally { await k.end().catch(() => {}); }
+    } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
+  }
   if (b.op === "osManutLista" || b.op === "osManutSalva") {
     try {
       const k = await require("./_mensagens").conecta();
