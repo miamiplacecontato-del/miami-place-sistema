@@ -17,6 +17,14 @@ function send(res, status, obj, headers) {
   res.end(JSON.stringify(obj));
 }
 
+// 21/12/2026 (Render 512 MB): baixa no máximo "max" bytes; arquivo maior é cortado no meio e volta null
+async function bufLimite(r, max) {
+  const cl = +(r.headers && r.headers.get("content-length")) || 0; if (cl && cl > max) { try { r.body && r.body.cancel(); } catch (_) {} return null; }
+  if (!r.body || !r.body.getReader) { const b = Buffer.from(await r.arrayBuffer()); return b.length > max ? null : b; }
+  const rd = r.body.getReader(), ch = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > max) { try { await rd.cancel(); } catch (_) {} return null; } ch.push(Buffer.from(value)); }
+  return Buffer.concat(ch, n);
+}
 async function readBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
   if (typeof req.body === "string") return req.body ? JSON.parse(req.body) : {};
@@ -282,4 +290,4 @@ const assina = (nome, texto) => { const t = String(texto || ""); if (!nome || !t
 // dono do sistema: Paulo / acesso GERÊNCIA (cookie de gerente) ou automação com Bearer. Equipe e vendedores não.
 const ehDono = req => ["gerente", "api"].includes(papelDe(req));
 async function soDono(req, res) { if (ehDono(req)) return false; send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } }); return true; }
-module.exports = { crmPode, vendedorCrm, vendedorVe, ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };
+module.exports = { bufLimite, crmPode, vendedorCrm, vendedorVe, ehDono, soDono, ehVendApp, nomeAssinatura, assina, tituloNome, bloqueiaVendApp, cookieInterno, hashChave, hashSenha, leUsuario, leSessao, send, readBody, authed, papelDe, requireAuth, sessionCookie, safeEq, store, aplicaMeta };

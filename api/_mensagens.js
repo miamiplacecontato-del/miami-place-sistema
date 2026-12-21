@@ -99,7 +99,7 @@ async function copiaMidia(p, chat, db) {
   if (!process.env.BLOB_COPIA_MIDIA) return null;
   const u = p.media && p.media.url; if (!u || !process.env.BLOB_READ_WRITE_TOKEN) return null;
   const cfg = await wahaCfg(db), caminho = String(u).replace(/^https?:\/\/[^/]+/, ""), r = await fetch(cfg.url + caminho, { headers: { "X-Api-Key": cfg.key } });
-  if (!r.ok) return null; const buf = Buffer.from(await r.arrayBuffer()); if (!buf.length || buf.length > 40 * 1024 * 1024) return null;
+  if (!r.ok) return null; const buf = await require("./_lib").bufLimite(r, 40 * 1024 * 1024); if (!buf || !buf.length) return null;
   const mt = String(p.media.mimetype || r.headers.get("content-type") || "application/octet-stream").split(";")[0], ext = (caminho.split(".").pop() || "bin").slice(0, 5);
   const { put } = require("@vercel/blob");
   const b = await put("wa/" + so(chat).slice(-13) + "/" + String(p.id || Date.now()).replace(/[^\w-]/g, "").slice(-40) + "." + ext, buf, { access: "public", contentType: mt, addRandomSuffix: true });
