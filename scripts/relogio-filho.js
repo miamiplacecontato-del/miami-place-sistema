@@ -3,7 +3,7 @@
 // Uso (feito pelo servidor.js): node scripts/relogio-filho.js '<json {caminho, metodo, corpo}>'
 const path = require("path");
 const pedido = JSON.parse(process.argv[2] || "{}");
-const tok = process.env.CRON_SECRET || process.env.API_TOKEN || "";
+const tok = process.env.API_TOKEN || process.env.CRON_SECRET || ""; // 22/12: API_TOKEN primeiro (a CRON_SECRET só vale para /api/crm?op=cron)
 const u = new URL(pedido.caminho || "/api/ads", "http://x");
 const req = {
   method: pedido.metodo || "POST", url: u.pathname + u.search,

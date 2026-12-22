@@ -53,6 +53,8 @@ async function atende(req, res) {
       const ch = []; for await (const c of req) ch.push(c); const raw = Buffer.concat(ch).toString("utf8");
       try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = raw; }
       if (req.body && req.body.op === "relogio") {
+        { const h = String(req.headers.authorization || ""), t = h.startsWith("Bearer ") ? h.slice(7) : "", A = process.env.API_TOKEN, C = process.env.CRON_SECRET;
+          if (!t || !((A && t === A) || (C && t === C))) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end('{"error":{"code":"unauthorized","message":"Faça login."}}'); } }
         const ok = rodaFilho("relogio", "/api/ads", "POST", req.body);
         res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify(ok ? { ok: true, emSegundoPlano: true } : { pulou: "rodada anterior ainda rodando" }));
       }
@@ -99,7 +101,14 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 // registro de memória a cada minuto (aparece no Logs do Render) para achar o que pesa
-setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), "buffers", Math.round(m.arrayBuffers / 1e6), FILHOS.size ? "(em segundo plano: " + [...FILHOS.keys()].join(", ") + ")" : ""); }, 60000);
+// 22/12/2026: mede o CONTAINER inteiro (o Render mata em 512 MB somando tudo: site + tarefas + arquivos em /tmp + ffmpeg), não só o Node do site
+function memContainer() { const rd = p => { try { return fs.readFileSync(p, "utf8"); } catch { return ""; } }, o = {};
+  const cur = rd("/sys/fs/cgroup/memory.current") || rd("/sys/fs/cgroup/memory/memory.usage_in_bytes"); if (cur) o.total = Math.round(+cur.trim() / 1e6);
+  const st = rd("/sys/fs/cgroup/memory.stat") || rd("/sys/fs/cgroup/memory/memory.stat"); for (const k of ["anon", "file", "shmem", "rss", "cache"]) { const m = new RegExp("^" + k + " (\\d+)", "m").exec(st); if (m) o[k] = Math.round(+m[1] / 1e6); }
+  let procs = 0; try { for (const d of fs.readdirSync("/proc")) { if (!/^\d+$/.test(d)) continue; const m = /VmRSS:\s+(\d+)/.exec(rd("/proc/" + d + "/status")); if (m) { const mb = Math.round(+m[1] / 1024); procs += mb; if (mb > 40 && +d !== process.pid) o["p" + d + ":" + (rd("/proc/" + d + "/comm").trim() || "?")] = mb; } } } catch {}
+  o.procs = procs; let tmp = 0; const anda = (p, n) => { if (n > 4) return; try { for (const e of fs.readdirSync(p, { withFileTypes: true })) { const q = path.join(p, e.name); if (e.isDirectory()) anda(q, n + 1); else try { tmp += fs.statSync(q).size; } catch {} } } catch {} }; anda(require("os").tmpdir(), 0); o.tmp = Math.round(tmp / 1e6); return o; }
+setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), "buffers", Math.round(m.arrayBuffers / 1e6), FILHOS.size ? "(em segundo plano: " + [...FILHOS.keys()].join(", ") + ")" : "", "| container", JSON.stringify(memContainer())); }, 60000);
+setInterval(() => { const c = memContainer(); if ((c.total || 0) > 380) console.log("PICO container MB", JSON.stringify(c), "abertas:", [...ABERTAS.values()].map(a => a.u).join(" | ")); }, 5000);
 // dedo-duro: memória passou de 300 MB → anota quais chamadas estão abertas (para achar o arquivo grande que estoura os 512 MB)
 let picoAvisado = 0;
 setInterval(() => { const m = process.memoryUsage(), mb = Math.round(m.rss / 1e6); if (mb < 300 || Date.now() - picoAvisado < 3000) return; picoAvisado = Date.now();
