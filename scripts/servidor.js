@@ -87,6 +87,21 @@ function gerente() {
   // 21/12/2026: puxa o Mercado Fone a cada 10 min sozinho (das 8h à meia-noite de Brasília), sem depender do site aberto
   setInterval(() => { const h = (new Date().getUTCHours() + 21) % 24; if (h < 8) return; rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=540", "GET", null); }, 10 * 60 * 1000);
 
+  // 22/12/2026 (Paulo: "aparecer na hora"): SENTINELA — a cada 1 min pergunta direto à API do Mercado Fone (≈0,1 s, sem n8n)
+  // qual é a venda/OS/produto mais recente e quantos existem. Mudou alguma coisa → puxa tudo na hora (se=30 = no máx. 1 vez a cada 30 s).
+  let marcaMf = null;
+  const sentinela = async () => {
+    const h = (new Date().getUTCHours() + 21) % 24, tk = (process.env.MERCADO_FONE_API_TOKEN || "").trim(); if (h < 8 || !tk) return;
+    try {
+      const um = async c => { const r = await fetch("https://app.mercadophone.tech/api.php?class=" + c + "&method=index", { method: "POST", signal: AbortSignal.timeout(10000), headers: { Authorization: tk, "Content-Type": "application/json" }, body: JSON.stringify({ page: 1, limit: 1, order: "id", direction: "desc" }) }); const j = await r.json(); const d = j && j.data; if (!d) throw new Error("sem dados"); return ((d.itens || [])[0] || {}).id + ":" + d.totalItens; };
+      const m = (await Promise.all(["VendaApiController", "OrdemServicoApiController", "EstoqueApiController"].map(um))).join("|");
+      if (marcaMf !== null && m !== marcaMf) { console.log("[sentinela] mudou no Mercado Fone (" + marcaMf + " → " + m + ") — puxando agora"); rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=30", "GET", null); }
+      marcaMf = m;
+    } catch (e) { /* Mercado Fone fora: a rotina de 10 min cobre */ }
+  };
+  console.log("[sentinela] " + ((process.env.MERCADO_FONE_API_TOKEN || "").trim() ? "ligada (1 min)" : "SEM MERCADO_FONE_API_TOKEN — só a rotina de 10 min"));
+  setTimeout(sentinela, 15000); setInterval(sentinela, 60 * 1000);
+
   // ----- registro de memória do CONTAINER inteiro a cada minuto (o Render mata em 512 MB somando tudo)
   function memContainer() { const rd = p => { try { return fs.readFileSync(p, "utf8"); } catch { return ""; } }, o = {};
     const cur = rd("/sys/fs/cgroup/memory.current") || rd("/sys/fs/cgroup/memory/memory.usage_in_bytes"); if (cur) o.total = Math.round(+cur.trim() / 1e6);
