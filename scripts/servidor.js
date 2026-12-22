@@ -21,6 +21,20 @@ function rota(req, u) {
   return u;
 }
 
+// ===== 22/12/2026: tarefas automáticas num processo separado, com vigia de memória =====
+// O Render grátis tem 512 MB para tudo. Uma tarefa automática estourava a memória a cada ~6 min e derrubava o site (502).
+// Agora cada tarefa roda em scripts/relogio-filho.js; se ele passar de LIM_FILHO MB, o vigia mata só ele e o site segue no ar.
+const { spawn } = require("child_process");
+const FILHOS = new Map(), LIM_FILHO = +process.env.LIM_FILHO_MB || 280;
+function memFilho(pid) { try { const m = /VmRSS:\s+(\d+)/.exec(fs.readFileSync("/proc/" + pid + "/status", "utf8")); return m ? Math.round(+m[1] / 1024) : 0; } catch { return 0; } }
+function rodaFilho(nome, caminho, metodo, corpo) {
+  if (FILHOS.has(nome)) return false;
+  const p = spawn(process.execPath, ["--max-old-space-size=220", path.join(__dirname, "relogio-filho.js"), JSON.stringify({ caminho, metodo, corpo })], { stdio: ["ignore", "inherit", "inherit"], env: process.env });
+  const info = { p, t: Date.now(), pico: 0 }; FILHOS.set(nome, info);
+  const vigia = setInterval(() => { const mb = memFilho(p.pid); if (mb > info.pico) info.pico = mb; if (mb > LIM_FILHO) { console.log("[vigia] tarefa " + nome + " passou de " + LIM_FILHO + " MB (" + mb + " MB) — encerrada para o site não cair"); try { p.kill("SIGKILL"); } catch {} } }, 300);
+  p.on("exit", (c, sig) => { clearInterval(vigia); FILHOS.delete(nome); if (sig || c) console.log("[vigia] " + nome + " terminou", sig || c, "pico", info.pico, "MB"); });
+  return true;
+}
 const ABERTAS = new Map(); let abertaN = 0;
 async function atende(req, res) {
   req._hdr = {};
@@ -37,8 +51,8 @@ async function atende(req, res) {
       const ch = []; for await (const c of req) ch.push(c); const raw = Buffer.concat(ch).toString("utf8");
       try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = raw; }
       if (req.body && req.body.op === "relogio") {
-        if (global.__relogio && Date.now() - global.__relogio < 600000) { res.writeHead(200, { "Content-Type": "application/json" }); return res.end('{"pulou":"rodada anterior ainda rodando"}'); }
-        global.__relogio = Date.now(); res.on("close", () => { global.__relogio = 0; });
+        const ok = rodaFilho("relogio", "/api/ads", "POST", req.body);
+        res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify(ok ? { ok: true, emSegundoPlano: true } : { pulou: "rodada anterior ainda rodando" }));
       }
     }
     const f = path.join(ROOT, "api", path.basename(u.pathname).replace(/\.js$/, "") + ".js");
@@ -70,8 +84,7 @@ setInterval(() => {
     if (!(bate(mi, d.getUTCMinutes()) && bate(ho, d.getUTCHours()) && bate(dia, d.getUTCDate()) && bate(mes, d.getUTCMonth() + 1) && bate(sem, d.getUTCDay()))) continue;
     const id = chave + c.path; if (feitas.has(id)) continue; feitas.add(id);
     const tok = process.env.CRON_SECRET || process.env.API_TOKEN;
-    fetch("http://127.0.0.1:" + PORT + c.path, { headers: tok ? { authorization: "Bearer " + tok } : {} })
-      .then(r => console.log("cron", c.path, r.status)).catch(e => console.error("cron", c.path, e.message));
+    rodaFilho("cron" + c.path, c.path, "GET", null);
   }
   if (feitas.size > 500) feitas.clear();
 }, 20000);
@@ -80,12 +93,11 @@ setInterval(() => {
 setInterval(() => {
   const h = (new Date().getUTCHours() + 21) % 24; if (h < 8) return;
   const tok = process.env.CRON_SECRET || process.env.API_TOKEN;
-  fetch("http://127.0.0.1:" + PORT + "/api/crm?op=cron&sync=1&se=540", { headers: tok ? { authorization: "Bearer " + tok } : {} })
-    .then(r => r.json().catch(() => ({}))).then(j => console.log("sync MF", j && (j.ok ? "ok" : j.pulou || "falhou"))).catch(e => console.error("sync MF", e.message));
+  rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=540", "GET", null);
 }, 10 * 60 * 1000);
 
 // registro de memória a cada minuto (aparece no Logs do Render) para achar o que pesa
-setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), "buffers", Math.round(m.arrayBuffers / 1e6), global.__relogio ? "(relogio rodando)" : ""); }, 60000);
+setInterval(() => { const m = process.memoryUsage(); console.log("memoria MB", Math.round(m.rss / 1e6), "heap", Math.round(m.heapUsed / 1e6), "buffers", Math.round(m.arrayBuffers / 1e6), FILHOS.size ? "(em segundo plano: " + [...FILHOS.keys()].join(", ") + ")" : ""); }, 60000);
 // dedo-duro: memória passou de 300 MB → anota quais chamadas estão abertas (para achar o arquivo grande que estoura os 512 MB)
 let picoAvisado = 0;
 setInterval(() => { const m = process.memoryUsage(), mb = Math.round(m.rss / 1e6); if (mb < 300 || Date.now() - picoAvisado < 3000) return; picoAvisado = Date.now();
