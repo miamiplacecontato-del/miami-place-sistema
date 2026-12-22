@@ -91,7 +91,7 @@ async function gravaResto(k, loja, M, lote, upd, vc, zerados) {
 }
 
 async function mfSync() {
-  if (process.env.MOCK_MCP) return { ok: false, pulou: "teste" }; // teste nunca escreve dados simulados no banco real
+  if (process.env.MOCK_MCP || process.env.SEM_SYNC) return { ok: false, pulou: "teste" }; // teste nunca escreve dados simulados no banco real
   const url = process.env.SUPABASE_DB_URL; if (!url) throw new Error("SUPABASE_DB_URL não configurada");
   const ini = Date.now(), k = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
   await k.connect();
@@ -116,7 +116,7 @@ async function mfSync() {
 }
 // Depois de cadastrar ou editar produto: traz só o estoque do Mercado Fone para o banco (1 execução do n8n).
 async function espelhaEstoque() {
-  if (process.env.MOCK_MCP) return { ok: false, pulou: "teste" };
+  if (process.env.MOCK_MCP || process.env.SEM_SYNC) return { ok: false, pulou: "teste" };
   const url = process.env.SUPABASE_DB_URL; if (!url) return { ok: false, pulou: "sem banco" };
   const mf = await session(cfg("MERCADO_FONE"));
   const e = parse(await mf.call("Consultar_Estoque", { input: JSON.stringify({ page: 1, limit: 5000 }) }));
@@ -137,7 +137,7 @@ async function espelhaEstoque() {
 }
 // Depois de cadastrar ou editar cliente: traz o cadastro para o banco (1 execução do n8n a cada 300 clientes).
 async function espelhaClientes() {
-  if (process.env.MOCK_MCP) return { ok: false, pulou: "teste" };
+  if (process.env.MOCK_MCP || process.env.SEM_SYNC) return { ok: false, pulou: "teste" };
   const url = process.env.SUPABASE_DB_URL; if (!url) return { ok: false, pulou: "sem banco" };
   const { itens: C } = await leTudo(await session(cfg("CONTROLE_TOTAL")), "Consultar_clientes_Todos");
   if (!C.length || C[0].nome === undefined) throw new Error("Clientes vieram errados: banco não foi alterado");
@@ -157,7 +157,7 @@ async function espelhaClientes() {
 }
 // Depois de criar OS: traz as ordens para o banco (1 execução do n8n).
 async function espelhaOs() {
-  if (process.env.MOCK_MCP) return { ok: false, pulou: "teste" };
+  if (process.env.MOCK_MCP || process.env.SEM_SYNC) return { ok: false, pulou: "teste" };
   const url = process.env.SUPABASE_DB_URL; if (!url) return { ok: false, pulou: "sem banco" };
   const o = parse(await (await session(cfg("CONTROLE_TOTAL"))).call("Consultar_Ordem_de_Servico", {}));
   const O = (o.data && o.data.itens) || []; if (!O.length) throw new Error("Ordens vieram vazias: banco não foi alterado");

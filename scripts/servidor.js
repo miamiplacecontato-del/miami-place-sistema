@@ -95,7 +95,7 @@ function gerente() {
     try {
       const um = async c => { const r = await fetch("https://app.mercadophone.tech/api.php?class=" + c + "&method=index", { method: "POST", signal: AbortSignal.timeout(10000), headers: { Authorization: tk, "Content-Type": "application/json" }, body: JSON.stringify({ page: 1, limit: 1, order: "id", direction: "desc" }) }); const j = await r.json(); const d = j && j.data; if (!d) throw new Error("sem dados"); return ((d.itens || [])[0] || {}).id + ":" + d.totalItens; };
       const m = (await Promise.all(["VendaApiController", "OrdemServicoApiController", "EstoqueApiController"].map(um))).join("|");
-      if (marcaMf !== null && m !== marcaMf) { console.log("[sentinela] mudou no Mercado Fone (" + marcaMf + " → " + m + ") — puxando agora"); rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=30", "GET", null); }
+      if (marcaMf !== null && m !== marcaMf) { console.log("[sentinela] mudou no Mercado Fone (" + marcaMf + " → " + m + ") — puxando agora"); rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=30", "GET", null); setTimeout(() => rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=60", "GET", null), 90000); }
       marcaMf = m;
     } catch (e) { /* Mercado Fone fora: a rotina de 10 min cobre */ }
   };
