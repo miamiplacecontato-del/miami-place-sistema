@@ -1844,3 +1844,27 @@ html body #main #convBusca#convBusca,html body #main #convBusca#convBusca:focus{
 #main .otctl table td:nth-child(6){white-space:nowrap}
 #main .otctl tr.otpg td{background:rgba(31,138,76,.06)}
 #main .otctl input[type=date]{width:auto;padding:4px 8px}
+
+/* ===== 22/12/2026 (Paulo): editar aparelho do estoque — janela menor e CLARA (antes escura, títulos sumiam com algumas aparências) ===== */
+html .vdmodal.estpag{background:rgba(15,23,42,.55)!important}
+html .vdmodal.estpag .vdmbox{background:#f4f6fb!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a}
+html .vdmodal.estpag .esttopo{border-bottom:1px solid #e2e8f0!important;padding-bottom:8px}
+html .vdmodal.estpag .esttopo b,html .vdmodal.estpag .estpm>b{color:#0f172a!important;-webkit-text-fill-color:#0f172a;font-size:1rem}
+html .vdmodal.estpag .esttopo .muted,html .vdmodal.estpag .small,html .vdmodal.estpag .muted{color:#64748b!important;-webkit-text-fill-color:#64748b}
+html .vdmodal.estpag [data-fecha]{background:#fff!important;color:#1e293b!important;-webkit-text-fill-color:#1e293b;border:1px solid #cbd5e1!important}
+html .vdmodal.estpag .estbl,html .vdmodal.estpag .estpm{background:#fff!important;border:1px solid #e2e8f0!important;border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+html .vdmodal.estpag .estpm{padding:12px}
+html .vdmodal.estpag .estbl>summary{color:#1d4ed8!important;-webkit-text-fill-color:#1d4ed8;font-size:.86rem;letter-spacing:.01em}
+html .vdmodal.estpag .estbl>summary::before{color:#1d4ed8!important}
+html .vdmodal.estpag label.f{color:#334155!important;-webkit-text-fill-color:#334155;font-size:.76rem;font-weight:600}
+html .vdmodal.estpag input,html .vdmodal.estpag select,html .vdmodal.estpag textarea{background:#fff!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a!important;border:1px solid #cbd5e1!important;border-radius:8px!important;box-shadow:none!important;font-size:14px!important;font-weight:500!important;min-height:36px;padding:6px 10px!important;color-scheme:light}
+html .vdmodal.estpag input[readonly]{background:#f1f5f9!important;color:#475569!important;-webkit-text-fill-color:#475569!important}
+html .vdmodal.estpag input:focus,html .vdmodal.estpag select:focus,html .vdmodal.estpag textarea:focus{border-color:#2563eb!important;outline:2px solid rgba(37,99,235,.18)}
+html .vdmodal.estpag .estcalc>*{background:#f8fafc!important;border:1px solid #e2e8f0!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a}
+html .vdmodal.estpag .estbar{background:#e2e8f0!important}
+html .vdmodal.estpag .estpe{background:#f4f6fb!important;border-top:1px solid #e2e8f0}
+html .vdmodal.estpag [data-salva]{background:#1d4ed8!important;color:#fff!important;-webkit-text-fill-color:#fff;border:0!important;font-weight:700;text-align:center;justify-content:center}
+@media (min-width:900px){
+  html .vdmodal.estpag{align-items:center!important;justify-content:center!important}
+  html .vdmodal.estpag .vdmbox{width:min(1100px,94vw)!important;max-width:1100px!important;height:auto!important;max-height:90dvh!important;border-radius:16px!important;border:1px solid #e2e8f0!important;box-shadow:0 20px 50px rgba(15,23,42,.35)!important;padding:12px 16px 0!important}
+}
