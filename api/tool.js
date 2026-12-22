@@ -1209,7 +1209,7 @@ async function despacha(res, b, vendNome) {
   if (b.op === "osTecCad" || b.op === "osTecCadSalva") {
     try {
       const db = store(), limpa = L => { const v = new Set(); return (Array.isArray(L) ? L : []).map(x => ({ nome: String((x && x.nome) || "").trim().toUpperCase().slice(0, 60), ativo: !(x && x.ativo === false) })).filter(x => x.nome && !v.has(x.nome) && v.add(x.nome)).slice(0, 100); };
-      if (b.op === "osTecCadSalva") { const itens = limpa(b.itens); await db.hset("os:tecnicos", { v: JSON.stringify(itens) }); return send(res, 200, { ok: true, itens }); }
+      if (b.op === "osTecCadSalva") { const itens = limpa(b.itens); await db.hset("os:tecnicos", "v", JSON.stringify(itens)); return send(res, 200, { ok: true, itens }); }
       let itens = JSON.parse((await db.hget("os:tecnicos", "v").catch(() => null)) || "null");
       if (!Array.isArray(itens)) {
         const k = await require("./_mensagens").conecta();
