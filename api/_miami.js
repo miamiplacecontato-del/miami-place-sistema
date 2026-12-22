@@ -261,6 +261,17 @@ const consultas = {
   },
   // OS para editar, com o que fica só no banco próprio
   async pecas(q) { return require("./_pecas").lista(q); },
+  // 22/12/2026: custo padrão da peça por modelo, aprendido das OS (o mais recente de cada peça + modelo)
+  async pecacustos(q) {
+    const L = await q(`select x->>'peca' peca, coalesce(nullif(ap->>'modelo',''), ap->>'descricao', '') modelo, (x->>'custoPeca')::numeric::float8 custo, e.id_mf::text os
+      from public.os_extra e cross join lateral jsonb_array_elements(case when jsonb_typeof(e.dados->'servicos')='array' then e.dados->'servicos' else '[]'::jsonb end) x
+      left join lateral (select a from jsonb_array_elements(case when jsonb_typeof(e.dados->'aparelhos')='array' then e.dados->'aparelhos' else '[]'::jsonb end) a limit 1) z(ap) on true
+      where coalesce(x->>'peca','')<>'' and coalesce(x->>'custoPeca','') ~ '^[0-9]+([.][0-9]+)?$' and (x->>'custoPeca')::numeric > 0
+      order by e.id_mf desc limit 3000`, []);
+    const vi = new Set(), itens = [];
+    for (const r of L) { const k = String(r.peca).toLowerCase().trim() + "|" + String(r.modelo || "").toLowerCase().trim(); if (!r.modelo || vi.has(k)) continue; vi.add(k); itens.push(r); }
+    return { itens };
+  },
   async retorno(q, b) { const r = await retorno(q, b); try { r.manut = await require("./_financas").osRetorno(q, r.mes); } catch (e) { r.manut = { erro: String(e.message || e) }; } return r; },
   async despesaslista(q, b) { return require("./_financas").despesasLista(q, b); },
   async lucrolimpo(q, b) { return require("./_financas").lucroMes(q, b, vendasComLucro); },
