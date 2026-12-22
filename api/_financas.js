@@ -85,7 +85,8 @@ async function osCaixa(idMf, os) {
     if (+os.situacaoId !== 2) for (const p of os.pagamentos || []) {
       if (p.sit !== "Pago") continue; const v = num(p.valor); if (!(v > 0)) continue;
       // 16/12 (Paulo): forma "LOJA" = conserto de aparelho da própria loja: o valor SAI do caixa (saída), não é manutenção recebida
-      if (String(p.formaId) === "LOJA" || /^LOJA$/i.test(String(p.nome || "").trim())) { await k.query("insert into public.caixa (loja_id,data,valor,forma,banco,origem,observacao,venda_id_mf,fonte,parcelas,os_id_mf) values ($1,($2::date + time '12:00'),$3,'LOJA',null,'OS',$4,null,'os',null,$5)", [LOJA, data, -v, "Conserto de aparelho da loja · OS #" + cod, +idMf]); n++; continue; }
+      // 22/12/2026 (Paulo): agora é "CUSTO DO APARELHO": o valor vai para o CUSTO do iPhone no estoque (a tela soma no Mercado Fone), não sai do caixa nem do lucro.
+      if (String(p.formaId) === "LOJA" || /^(LOJA|CUSTO DO APARELHO)$/i.test(String(p.nome || "").trim())) { continue; await k.query("insert into public.caixa (loja_id,data,valor,forma,banco,origem,observacao,venda_id_mf,fonte,parcelas,os_id_mf) values ($1,($2::date + time '12:00'),$3,'LOJA',null,'OS',$4,null,'os',null,$5)", [LOJA, data, -v, "Conserto de aparelho da loja · OS #" + cod, +idMf]); n++; continue; }
       const parc = Math.max(1, Math.min(21, +p.parc || 1));
       await k.query("insert into public.caixa (loja_id,data,valor,forma,banco,origem,observacao,venda_id_mf,fonte,parcelas,os_id_mf) values ($1,($2::date + time '12:00'),$3,$4,null,'OS',$5,null,'os',$6,$7)",
         [LOJA, data, p.mov === "Despesa" ? -v : v, t(p.nome, 60), "Pagamento da OS #" + cod + (os.cliente ? " · " + String(os.cliente).slice(0, 60) : ""), parc > 1 ? parc : null, +idMf]); n++;
@@ -234,7 +235,7 @@ async function lucroMes(q, b, vendasComLucro) {
   // comissão paga lançada como despesa não conta duas vezes: vale a maior entre a calculada e a paga
   const retiradas = porCat[RETIRADA] || 0, comPaga = porCat[COM_PAGA] || 0, comissao = Math.max(com.total, comPaga), despesas = pagas.reduce((a, x) => a + x.valor, 0) - retiradas - comPaga;
   const trocas = await require("./_trocas").prejuizoMes(q, m);
-  const limpo = vend.lucro + os.lucro - os.consertoLoja - despesas - comissao - trocas.prejuizo;
+  const limpo = vend.lucro + os.lucro - despesas - comissao - trocas.prejuizo;
   return { mes: m, vendas: vend, os, trocas, comissoes: comissao, comissaoCalculada: com.total, comissaoPaga: comPaga, despesas, porCategoria: Object.entries(porCat).filter(([c]) => c !== RETIRADA && c !== COM_PAGA).map(([categoria, valor]) => ({ categoria, valor })).sort((a, b) => b.valor - a.valor), aPagar: D.totais.aPagar, retiradas, limpo, sobra: limpo - retiradas };
 }
 module.exports = { ESQ, CATS, FORMAS, salvar, pagar, apagar, osCaixa, despesasLista, lucroMes, comissaoMes, comExtras, osMes, osPeriodo, osRetorno, COM_VOLTA };
