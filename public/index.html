@@ -9316,7 +9316,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.matches)return
 
 // ---------- 🔧 Controle de manutenção (Paulo, 20/12/2026) ----------
 // iPhones da loja que foram para reparo, como a planilha de Retorno. Situação escolhida à mão (sem confirmação; "Desfazer" no aviso).
-const MC_ST=[["disponivel","✅ Disponível pra venda","#1f8a4c"],["tecnico","🔧 Técnico","#c27c0e"],["indisponivel","⛔ Indisponível","#b42318"]];
+const MC_ST=[["disponivel","✅ Disponível pra venda","#1f8a4c"],["tecnico","🔧 Técnico","#c27c0e"],["indisponivel","⛔ Indisponível","#b42318"],["vendido","💰 Vendido","#2563eb"]];
 S.mc=S.mc||{itens:null,carr:false,erro:"",f:"todos",q:""};
 function mcCarrega(){const C=S.mc;if(C.carr)return;C.carr=true;C.erro="";osCuPost({op:"osManutLista"}).then(j=>{C.itens=j.itens||[]}).catch(e=>{C.erro=e.message}).finally(()=>{C.carr=false;if(S.tab==="mp"&&mpS().sub==="manutctl")mpVai(false)})}
 function mpManutCtl(){const C=S.mc;if(!C.itens&&!C.carr&&!C.erro)mcCarrega();

@@ -1255,7 +1255,7 @@ async function despacha(res, b, vendNome) {
         await k.query("create table if not exists public.manut_controle (id_mf text primary key, status text, obs text, por text, em timestamptz default now())");
         if (b.op === "osManutSalva") {
           const id = String(+b.id), st = b.status == null ? undefined : String(b.status), obs = b.obs == null ? undefined : String(b.obs).slice(0, 500);
-          if (!(+id > 0) || (st !== undefined && !["", "disponivel", "tecnico", "indisponivel"].includes(st))) return send(res, 400, { error: { code: "valor", message: "Situação inválida" } });
+          if (!(+id > 0) || (st !== undefined && !["", "disponivel", "tecnico", "indisponivel", "vendido"].includes(st))) return send(res, 400, { error: { code: "valor", message: "Situação inválida" } });
           const por = b._assina || vendNome || null;
           const antes = (await k.query("select status, obs from public.manut_controle where id_mf=$1", [id])).rows[0] || {};
           await k.query("insert into public.manut_controle (id_mf,status,obs,por,em) values ($1,$2,$3,$4,now()) on conflict (id_mf) do update set status=coalesce($2,manut_controle.status), obs=coalesce($3,manut_controle.obs), por=$4, em=now()", [id, st === undefined ? null : st, obs === undefined ? null : obs, por]);
