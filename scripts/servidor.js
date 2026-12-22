@@ -25,20 +25,22 @@ function rota(req, u) {
 // O Render grátis tem 512 MB para tudo. Uma tarefa automática estourava a memória a cada ~6 min e derrubava o site (502).
 // Agora cada tarefa roda em scripts/relogio-filho.js; se ele passar de LIM_FILHO MB, o vigia mata só ele e o site segue no ar.
 const { spawn } = require("child_process");
-const FILHOS = new Map(), LIM_FILHO = +process.env.LIM_FILHO_MB || 280;
+const FILHOS = new Map(), FILA = [], LIM_FILHO = +process.env.LIM_FILHO_MB || 200;
 function memFilho(pid) { try { const m = /VmRSS:\s+(\d+)/.exec(fs.readFileSync("/proc/" + pid + "/status", "utf8")); return m ? Math.round(+m[1] / 1024) : 0; } catch { return 0; } }
 function rodaFilho(nome, caminho, metodo, corpo) {
-  if (FILHOS.has(nome)) return false;
-  const p = spawn(process.execPath, ["--max-old-space-size=220", path.join(__dirname, "relogio-filho.js"), JSON.stringify({ caminho, metodo, corpo })], { stdio: ["ignore", "inherit", "inherit"], env: process.env });
+  if (FILHOS.has(nome) || FILA.some(x => x[0] === nome)) return false;
+  if (FILHOS.size) { if (FILA.length < 6) FILA.push([nome, caminho, metodo, corpo]); return true; } // uma tarefa de cada vez: as outras esperam na fila
+  const p = spawn(process.execPath, ["--max-old-space-size=160", path.join(__dirname, "relogio-filho.js"), JSON.stringify({ caminho, metodo, corpo })], { stdio: ["ignore", "inherit", "inherit"], env: process.env });
   const info = { p, t: Date.now(), pico: 0 }; FILHOS.set(nome, info);
   const vigia = setInterval(() => { const mb = memFilho(p.pid); if (mb > info.pico) info.pico = mb; if (mb > LIM_FILHO) { console.log("[vigia] tarefa " + nome + " passou de " + LIM_FILHO + " MB (" + mb + " MB) — encerrada para o site não cair"); try { p.kill("SIGKILL"); } catch {} } }, 300);
-  p.on("exit", (c, sig) => { clearInterval(vigia); FILHOS.delete(nome); if (sig || c) console.log("[vigia] " + nome + " terminou", sig || c, "pico", info.pico, "MB"); });
+  p.on("exit", (c, sig) => { clearInterval(vigia); FILHOS.delete(nome); const prox = FILA.shift(); if (prox) setTimeout(() => rodaFilho(...prox), 200); if (sig || c) console.log("[vigia] " + nome + " terminou", sig || c, "pico", info.pico, "MB"); });
   return true;
 }
 const ABERTAS = new Map(); let abertaN = 0;
 async function atende(req, res) {
   req._hdr = {};
-  if (String(req.url).startsWith("/api/")) { const id = ++abertaN; ABERTAS.set(id, { u: req.method + " " + String(req.url).replace(/([?&](k|token|key)=)[^&]+/g, "$1*").slice(0, 90), t: Date.now() }); res.on("close", () => ABERTAS.delete(id)); }
+  if (String(req.url).startsWith("/api/")) { const id = ++abertaN; const uu = req.method + " " + String(req.url).replace(/([?&](k|token|key)=)[^&]+/g, "$1*").slice(0, 90), t0 = Date.now(), m0 = Math.round(process.memoryUsage().rss / 1e6);
+    ABERTAS.set(id, { u: uu, t: t0 }); res.on("close", () => { ABERTAS.delete(id); const m1 = Math.round(process.memoryUsage().rss / 1e6), ms = Date.now() - t0; if (ms > 3000 || m1 - m0 > 40 || m1 > 250) console.log("[api]", uu, ms + "ms", m0 + "→" + m1 + "MB"); }); }
   let u = new URL(req.url, "http://x");
   if (u.pathname === "/saude") { res.writeHead(200); return res.end("ok"); }
   u = rota(req, u);
