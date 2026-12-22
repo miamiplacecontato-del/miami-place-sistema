@@ -27,16 +27,18 @@ function gerente() {
   const LIM_TRAB = +process.env.LIM_TRAB_MB || 230, LIM_FILHO = +process.env.LIM_FILHO_MB || 200, ENV = { MALLOC_ARENA_MAX: "2" };
 
   // ----- tarefas automáticas num processo separado (scripts/relogio-filho.js), uma de cada vez, com vigia de memória
-  const FILHOS = new Map(), FILA = [];
+  const FILHOS = new Map(), FILA = [], ESPERAM = new Map(); // ESPERAM: nome da tarefa → [{w, id}] (22/12: pedido do site esperando a tarefa)
+  function responde(nome, r) { const L = ESPERAM.get(nome) || []; ESPERAM.delete(nome); for (const x of L) { try { x.w.send({ tipo: "filhoFim", id: x.id, r }); } catch (_) {} } }
   function memPid(pid) { try { const m = /VmRSS:\s+(\d+)/.exec(fs.readFileSync("/proc/" + pid + "/status", "utf8")); return m ? Math.round(+m[1] / 1024) : 0; } catch { return 0; } }
   function rodaFilho(nome, caminho, metodo, corpo) {
-    if (trocando) return false; // durante a troca de trabalhador não começa tarefa nova (memória livre para a troca)
+    if (trocando) { responde(nome, { ok: false, ocupado: true }); return false; } // durante a troca de trabalhador não começa tarefa nova (memória livre para a troca)
     if (FILHOS.has(nome) || FILA.some(x => x[0] === nome)) return false;
     if (FILHOS.size) { if (FILA.length < 6) FILA.push([nome, caminho, metodo, corpo]); return true; }
-    const p = spawn(process.execPath, ["--max-old-space-size=160", path.join(__dirname, "relogio-filho.js"), JSON.stringify({ caminho, metodo, corpo })], { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, ...ENV } });
-    const info = { p, t: Date.now(), pico: 0 }; FILHOS.set(nome, info);
+    const p = spawn(process.execPath, ["--max-old-space-size=160", path.join(__dirname, "relogio-filho.js"), JSON.stringify({ caminho, metodo, corpo })], { stdio: ["ignore", "inherit", "inherit", "ipc"], env: { ...process.env, ...ENV } });
+    const info = { p, t: Date.now(), pico: 0, r: null }; FILHOS.set(nome, info);
+    p.on("message", m => { if (m && m.fim != null) info.r = m.fim; });
     const vigia = setInterval(() => { const mb = memPid(p.pid); if (mb > info.pico) info.pico = mb; if (mb > LIM_FILHO) { console.log("[vigia] tarefa " + nome + " passou de " + LIM_FILHO + " MB (" + mb + " MB) — encerrada para o site não cair"); try { p.kill("SIGKILL"); } catch {} } }, 300);
-    p.on("exit", (c, sig) => { clearInterval(vigia); FILHOS.delete(nome); const prox = FILA.shift(); if (prox) setTimeout(() => rodaFilho(...prox), 200); if (sig || c) console.log("[vigia] " + nome + " terminou", sig || c, "pico", info.pico, "MB"); });
+    p.on("exit", (c, sig) => { clearInterval(vigia); FILHOS.delete(nome); { let j = null; try { j = JSON.parse(info.r); } catch (_) {} responde(nome, j && typeof j === "object" ? j : { ok: !sig && !c, parado: !!(sig || c) || undefined }); } const prox = FILA.shift(); if (prox) setTimeout(() => rodaFilho(...prox), 200); if (sig || c) console.log("[vigia] " + nome + " terminou", sig || c, "pico", info.pico, "MB"); });
     return true;
   }
 
@@ -46,7 +48,7 @@ function gerente() {
     const w = cluster.fork(ENV);
     w.on("message", m => {
       if (!m || typeof m !== "object") return;
-      if (m.tipo === "filho") rodaFilho(m.nome, m.caminho, m.metodo, m.corpo);
+      if (m.tipo === "filho") { if (m.espera) { if (!ESPERAM.has(m.nome)) ESPERAM.set(m.nome, []); ESPERAM.get(m.nome).push({ w, id: m.espera }); } const foi = rodaFilho(m.nome, m.caminho, m.metodo, m.corpo); if (m.espera && !foi && !FILHOS.has(m.nome) && !FILA.some(x => x[0] === m.nome)) responde(m.nome, { ok: false, ocupado: true }); }
       if (m.tipo === "mem" && w === atual) trabMB = m.mb;
     });
     return w;
@@ -66,7 +68,7 @@ function gerente() {
     novo.once("listening", () => {
       clearTimeout(desiste); atual = novo; trabMB = 0; trocando = false;
       console.log("[trabalhador] novo pronto — desligando o velho (" + mb + " MB) depois dos pedidos em andamento");
-      try { velho.disconnect(); } catch {} setTimeout(() => { try { velho.kill("SIGKILL"); } catch {} }, 60000);
+      try { velho.disconnect(); } catch {} setTimeout(() => { try { velho.kill("SIGKILL"); } catch {} }, 20000);
     });
   }, 5000);
 
@@ -141,6 +143,15 @@ function trabalhador() {
     req.url = u.pathname + u.search;
     for (const [k, v] of Object.entries(req._hdr)) res.setHeader(k, v);
     if (u.pathname.startsWith("/api/")) {
+      // 22/12/2026: a atualização com o Mercado Fone pedida pelo site/app (GET /api/crm?op=cron&sync=1) roda na tarefa separada do gerente.
+      // Antes rodava aqui dentro: o trabalhador pulava de ~100 para 300+ MB e o Render (512 MB) derrubava tudo (502). O pedido espera o fim e devolve o resultado.
+      if (req.method === "GET" && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && u.searchParams.get("sync") === "1" && process.send) {
+        if (!(await require(path.join(ROOT, "api", "_lib.js")).requireAuth(req, res))) return;
+        const id = Math.random().toString(36).slice(2), qs = new URLSearchParams({ op: "cron", sync: "1" }); if (u.searchParams.get("se")) qs.set("se", String(+u.searchParams.get("se") || 0));
+        const r = await new Promise(ok => { const fim = m => { if (m && m.tipo === "filhoFim" && m.id === id) { process.off("message", fim); clearTimeout(t); ok(m.r); } }, t = setTimeout(() => { process.off("message", fim); ok({ ok: false, demorou: true }); }, 150000);
+          process.on("message", fim); process.send({ tipo: "filho", nome: "syncmf", caminho: "/api/crm?" + qs, metodo: "GET", espera: id }); });
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); return res.end(JSON.stringify(r || { ok: false }));
+      }
       // relógio (POST /api/ads {op:"relogio"}, a cada 2 min pelo banco): só com a chave; roda no processo separado do gerente
       if (req.method === "POST" && u.pathname === "/api/ads") {
         const ch = []; for await (const c of req) ch.push(c); const raw = Buffer.concat(ch).toString("utf8");
