@@ -1914,3 +1914,5 @@ html.mpdiana .calcvaltag.semi{background:#3b2a0a;color:#fcd34d}html.mpdiana .cal
 #cfWin.cfencaixada .cfhead{gap:4px;padding:8px 6px;flex-wrap:wrap}#cfWin.cfencaixada .cfabas{gap:3px}#cfWin.cfencaixada .cfabas button{padding:3px 6px}
 #cfWin .cfmp .calcres button.calcvalit{display:block!important;white-space:normal!important}
 #cfWin .cfmp .calcres button.calcvalit small{display:block!important;margin-top:3px;color:#A1A1AA}
+html .calcdescchips button.on,html #main .calcdescchips button.on{background:#123cc0!important;border-color:#123cc0!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.mpdiana .calcdescchips button.on{background:#E5B94F!important;border-color:#E5B94F!important;color:#15151B!important;-webkit-text-fill-color:#15151B!important}

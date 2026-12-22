@@ -1931,6 +1931,8 @@ html.mpdiana .calcvaltag.semi{background:#3b2a0a;color:#fcd34d}html.mpdiana .cal
 #cfWin.cfencaixada .cfhead{gap:4px;padding:8px 6px;flex-wrap:wrap}#cfWin.cfencaixada .cfabas{gap:3px}#cfWin.cfencaixada .cfabas button{padding:3px 6px}
 #cfWin .cfmp .calcres button.calcvalit{display:block!important;white-space:normal!important}
 #cfWin .cfmp .calcres button.calcvalit small{display:block!important;margin-top:3px;color:#A1A1AA}
+html .calcdescchips button.on,html #main .calcdescchips button.on{background:#123cc0!important;border-color:#123cc0!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.mpdiana .calcdescchips button.on{background:#E5B94F!important;border-color:#E5B94F!important;color:#15151B!important;-webkit-text-fill-color:#15151B!important}
 
 </style>
 <style id="mpsitetema">
@@ -12467,7 +12469,7 @@ function calcMensagem(v){const t=(S.cfg&&S.cfg.calcModelo)||CALC_MODELO;return t
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcvar]");if(!b)return;e.preventDefault();const ta=document.getElementById("calcModeloTa");if(!ta)return;const s=ta.selectionStart??ta.value.length,f=ta.selectionEnd??s,x="{"+b.dataset.calcvar+"}";ta.value=ta.value.slice(0,s)+x+ta.value.slice(f);ta.focus();ta.setSelectionRange(s+x.length,s+x.length)},true);
 const CALC_PERTO=150; // até R$ 150 acima do piso = amarelo (perto do limite)
 VIEWS.calc=()=>{const C=S.calc;const T=taxas();const disp=calcDisp();
-  const it=disp.find(x=>String(x.id)===C.item);const precoCheio=+C.preco||(it?+it.valorVenda:0),dsc=Math.min(precoCheio,+C.desconto||0),preco=precoCheio-dsc,custo=+C.custo||(it?+it.valorCusto:0);
+  const it=disp.find(x=>String(x.id)===C.item);const precoCheio=+C.preco||(it?+it.valorVenda:0),dsc=Math.min(precoCheio,calcDescVal(C.desconto,precoCheio)),preco=precoCheio-dsc,custo=+C.custo||(it?+it.valorCusto:0);
   const ent=+C.entrada||0,us=+C.usado||0,rev=+C.revenda||0;const forma=C.forma;const t=forma==="vista"?0:(forma==="debito"?T.debito:T[forma]||0)/100;const nP=+forma||1;
   const est=it?it.estadoProdutoDescricao:C.estado;const pisoR=custo?piso(custo,est):0;
   // repassar: Pix/dinheiro de entrada sai antes da taxa; o iPhone da troca sai DEPOIS da taxa (a taxa vale sobre o valor cheio)
@@ -12490,7 +12492,7 @@ VIEWS.calc=()=>{const C=S.calc;const T=taxas();const disp=calcDisp();
    <div class="grid g2"><label class="f">Preço à vista (R$)<input id="cPreco" type="number" value="${C.preco||(it?it.valorVenda:"")}"></label>${mpEhVendApp()?"":`<label class="f">Custo (R$)<input id="cCusto" type="number" value="${C.custo||(it?it.valorCusto:"")}"></label>`}</div>
    ${!it&&C.val?valAviso(C.val):""}${it?"":`<label class="f">Estado<select id="cEst"><option value="SEMINOVO" ${C.estado!=="NOVO"?"selected":""}>Seminovo (mín. R$ 800 de lucro)</option><option value="NOVO" ${C.estado==="NOVO"?"selected":""}>Lacrado (mín. 12% de margem)</option></select></label>`}
    <h3>2. Pagamento</h3>
-   <div class="grid g2"><label class="f">Entrada em dinheiro/Pix (R$)<input id="cEnt" type="number" value="${esc(C.entrada)}"></label><label class="f">Desconto (R$)<input id="cDesc" type="number" value="${C.desconto||""}" placeholder="0"></label>
+   <div class="grid g2"><label class="f">Entrada em dinheiro/Pix (R$)<input id="cEnt" type="number" value="${esc(C.entrada)}"></label><label class="f">Desconto (R$ ou %)<input id="cDesc" type="text" inputmode="decimal" value="${esc(C.desconto||"")}" placeholder="Ex.: 200 ou 10%" autocomplete="off"><span class="calcdescchips">${["5%","10%","15%"].map(p=>`<button type="button" ${String(C.desconto||"").replace(/\s/g,"")===p&&forma==="vista"?`class="on" aria-pressed="true" style="background:${document.documentElement.classList.contains("mpdiana")?"#E5B94F;color:#15151B;-webkit-text-fill-color:#15151B;border-color:#E5B94F":"#123cc0;color:#fff;-webkit-text-fill-color:#fff;border-color:#123cc0"}"`:""} data-calcdesc="${p}">${p} no Pix</button>`).join("")}${C.desconto?`<button type="button" data-calcdesc="">✕</button>`:""}</span>${/%/.test(C.desconto||"")&&precoCheio?`<small class="calcdescinfo">${esc(String(C.desconto).trim())} de ${brl(precoCheio,2)} = <b>${brl(dsc,2)}</b> de desconto · fica <b>${brl(preco,2)}</b></small>`:""}</label>
    <label class="f">Forma do restante<select id="cForma"><option value="vista" ${forma==="vista"?"selected":""}>À vista (Pix/dinheiro)</option><option value="debito" ${forma==="debito"?"selected":""}>Débito (${T.debito}%)</option>${Array.from({length:21},(_,i)=>i+1).map(n=>`<option value="${n}" ${forma===String(n)?"selected":""}>Crédito ${n}x (${T[n]}%)</option>`).join("")}</select></label></div>
    <label class="f">Taxa da maquininha<select id="cAcr"><option value="repassar" ${C.acrescimo==="repassar"?"selected":""}>Repassar para o cliente (loja recebe o preço à vista)</option><option value="absorver" ${C.acrescimo==="absorver"?"selected":""}>Loja absorve a taxa (cliente paga o preço à vista)</option></select></label>
    <h3>3. iPhone na troca</h3>
@@ -12503,7 +12505,7 @@ VIEWS.calc=()=>{const C=S.calc;const T=taxas();const disp=calcDisp();
      <div class="small" style="margin:8px 2px 2px">${folga>=0?`Ainda dá para dar até <b>${brl(Math.floor(folga))}</b> de desconto no preço sem passar do piso.`:`Faltam <b>${brl(Math.ceil(-folga))}</b> para chegar no piso (mínimo de ${brl(pisoR)} recebidos).`}${dsc?` Desconto dado: ${brl(dsc)}.`:""}</div>`})()}
    <dl class="res"><dt>Cliente paga no total</dt><dd>${brl(totalCli,2)}</dd>${us?`<dt>Usado entra por</dt><dd>${brl(us,2)}</dd>`:""}${ent?`<dt>Entrada</dt><dd>${brl(ent,2)}</dd>`:""}
    <dt>${forma==="vista"?"Restante à vista":forma==="debito"?"No débito":"No cartão ("+nP+"x)"}</dt><dd>${brl(cartaoCli,2)}${forma!=="vista"&&forma!=="debito"?" = "+nP+"x "+brl(cartaoCli/nP,2):""}</dd>
-   <dt>Taxa da maquininha</dt><dd>${brl(cartaoCli*t,2)} (${pct(t)})</dd>${mpEhVendApp()?"":`<dt>Loja recebe (líquido)</dt><dd>${brl(recebido,2)}</dd><dt>Custo do aparelho</dt><dd>${brl(custo,2)}</dd><dt>Lucro na venda</dt><dd class="${lucro>=0?"c-good":"c-bad"}">${brl(lucro,2)}</dd>`}
+   <dt>Taxa da maquininha</dt><dd>${brl(cartaoCli*t,2)} (${pct(t)})</dd>${mpEhVendApp()?"":`<dt>Loja recebe (líquido)</dt><dd>${brl(recebido,2)}</dd><dt>Custo do aparelho</dt><dd>${brl(custo,2)}</dd><dt>Lucro na venda</dt><dd class="${lucro>=0?"c-good":"c-bad"}">${brl(lucro,2)}</dd><dt>Margem</dt><dd class="${lucro>=0?"c-good":"c-bad"}" title="Lucro ÷ o que a loja recebe sem a taxa">${recebido>0?pct(lucro/recebido):"—"}</dd>`}
    ${mpEhVendApp()?"":`<dt>Piso (à vista recebido)</dt><dd>${brl(pisoR)}</dd><dt>Menor valor ${forma==="vista"?"à vista":"no cartão"} nesta condição</dt><dd>${forma!=="vista"&&forma!=="debito"?nP+"x "+brl(minCli/nP,2):brl(minCli,2)}</dd><dt>Total</dt><dd>${brl(ent+us+minCli,2)}</dd>${ent||us?`<dt>Restante</dt><dd>${brl(minCli,2)}</dd>`:""}`}</dl>
    ${us&&!mpEhVendApp()?`<div class="verdict ${!rev?"warn":lucUs>=800?"good":"bad"}">${!rev?"Informe por quanto o usado vende depois para conferir a avaliação.":lucUs>=800?`Avaliação do usado ok: vai render ${brl(lucUs)} quando vender.`:`Avaliação do usado alta: rende só ${brl(lucUs)}. Para ter R$ 800 de lucro nele, pague no máximo ${brl(Math.max(0,rev-800))}.`}</div>`:""}
    <div class="row sp"><b>Mensagem para o cliente</b><div class="row" style="gap:6px"><button class="sm ghost" data-act="calcModeloAbre">✎ Editar modelo</button><button class="sm" data-copy="calcMsg">Copiar</button></div></div><div class="bubble" id="calcMsg">${esc(msg)}</div>`}
@@ -12768,6 +12770,16 @@ function valAviso(v){const velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:0
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcval]");if(!b||!S.valTab)return;e.preventDefault();e.stopPropagation();
   const x=S.valTab.itens[+b.dataset.calcval];if(!x)return;const C=S.calc;C.item="";C.nome=valNome(x);C.preco=x.avista;C.custo=x.custo;C.estado=x.estado==="SEMINOVO"?"SEMINOVO":"NOVO";
   C.val={data:x.data,hora:x.hora,fonte:x.fonte,avista:x.avista,parcelado:x.parcelado,x12:x.x12};S.calcB={est:"",orc:""};renderNow()},true);
+
+// 22/12/2026 (Paulo): desconto em R$ ou em % do valor total ("10%" → 10% do preço). Botões "5% / 10% / 15% no Pix" já põem a forma em à vista.
+function calcDescVal(d,total){const t=String(d==null?"":d).trim();if(!t)return 0;const n=parseFloat(t.replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",","."))||0;
+  return Math.max(0,/%/.test(t)?Math.round(total*Math.min(n,100))/100:n)}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcdesc]");if(!b)return;e.preventDefault();e.stopPropagation();const C=S.calc;
+  C.desconto=b.dataset.calcdesc;if(b.dataset.calcdesc)C.forma="vista";renderNow()},true);
+(()=>{const st=document.createElement("style");st.textContent=`.calcdescchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.calcdescchips button{all:unset;cursor:pointer;font-size:.74rem;padding:3px 10px;border-radius:999px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a}
+.calcdescchips button.on{background:#123cc0;border-color:#123cc0;color:#fff}.calcdescinfo{display:block;margin-top:5px;font-size:.75rem;color:#047857}
+html.mpdiana .calcdescchips button{border-color:#3A3226;background:#1D1D24;color:#E5B94F}html.mpdiana .calcdescchips button.on{background:#E5B94F;color:#15151B}html.mpdiana .calcdescinfo{color:#86efac}`;document.head.appendChild(st)})();
 
 /* ============ eventos ============ */
 function bind(){const m=$("#main");
