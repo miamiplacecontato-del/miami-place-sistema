@@ -1046,7 +1046,7 @@ module.exports = async (req, res) => {
   // chaves API e endereço do conector do Claude abrem o sistema inteiro: só o dono (nem equipe, nem vendedor)
   if (/^(apiChave|mcpChave)/.test(String(b.op || "")) && await require("./_lib").soDono(req, res)) return;
   // vendedor (acesso APP): só as telas dele (venda, PDV, clientes, estoque, calculadora, meu relatório)
-  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|osManut|osTec|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
+  if (b.op && /^(arteFotoSalva|arteFotoApaga|arteAutoSalva|apiChave|mcpChave|estoqueEditar|estExcluir|estRestaurar|estRemoverAparelho|estVoltarAparelho|estCadastrar|estProdutoNovo|modeloSalvar|modeloExcluir|vendedoresSalvar|osTecCadSalva|formasSalvar|listaSalvar|vendaCancelar|spVendaCancelar|trocaApagar|despesa|gaveta|npsCria|contaSalva|contaApaga|extratoImporta|peca|rastreio|osCriar|osSalvar|osCusto|osManut|osTec|cupomSalva|cupomApaga|reclApaga|reclMarca)/.test(b.op) && await require("./_lib").ehVendApp(req))
     return send(res, 403, { error: { code: "so_gerente", message: "Só o gerente pode fazer isso." } });
   if (/^apiChave/.test(b.op)) {
     // chaves só são criadas e apagadas por quem entrou com a senha (nunca por outra chave)
@@ -1203,6 +1203,19 @@ async function despacha(res, b, vendNome) {
           servico: s.servico || "", cobranca: +s.cobranca || 0, desconto: +s.desconto || 0, custo: +s.custo || 0, taxa: +s.taxa || 0 })));
         return send(res, 200, { itens });
       } finally { await k.end().catch(() => {}); }
+    } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
+  }
+  // 22/12/2026 (Paulo): CADASTRO DE TÉCNICOS — a lista do campo "Técnico" da OS sai daqui (ativos). Nasce com os técnicos já usados nas OS.
+  if (b.op === "osTecCad" || b.op === "osTecCadSalva") {
+    try {
+      const db = store(), limpa = L => { const v = new Set(); return (Array.isArray(L) ? L : []).map(x => ({ nome: String((x && x.nome) || "").trim().toUpperCase().slice(0, 60), ativo: !(x && x.ativo === false) })).filter(x => x.nome && !v.has(x.nome) && v.add(x.nome)).slice(0, 100); };
+      if (b.op === "osTecCadSalva") { const itens = limpa(b.itens); await db.hset("os:tecnicos", { v: JSON.stringify(itens) }); return send(res, 200, { ok: true, itens }); }
+      let itens = JSON.parse((await db.hget("os:tecnicos", "v").catch(() => null)) || "null");
+      if (!Array.isArray(itens)) {
+        const k = await require("./_mensagens").conecta();
+        try { itens = limpa((await k.query("select distinct upper(trim(dados->>'tecnico')) nome from public.os_extra where coalesce(trim(dados->>'tecnico'),'')<>'' order by 1")).rows); } finally { await k.end().catch(() => {}); }
+      }
+      return send(res, 200, { itens });
     } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
   }
   // 20/12/2026 (Paulo): CONTROLE DE MANUTENÇÃO — iPhones da loja que foram para reparo (OS do cliente "REPARO LOJA" ou ligada a um produto do estoque),
