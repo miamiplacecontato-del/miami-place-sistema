@@ -360,6 +360,8 @@ const consultas = {
   async os(q, b) {
     const f = ["o.loja_id=$1", "(e.dados->>'excluida') is distinct from 'true'"], p = [LOJA], t = String(b.q || "").trim();
     if (t) { p.push(like(t)); const n = "$" + p.length; f.push(`(o.cliente_nome ilike ${n} or o.dados->>'defeito' ilike ${n} or o.codigo::text = trim(both '%' from ${n}))`); }
+    // 22/12/2026 (Paulo): a lista da tela não mostra as OS de reparo da loja (ficam em "Reparo da loja"); na busca aparecem todas
+    else if (b.semLoja) f.push("coalesce(o.cliente_nome,'') not ilike '%reparo loja%' and coalesce(e.dados->>'paraLoja','false') <> 'true'");
     return { itens: await q(`select o.id_mf id, o.codigo, o.cliente_nome, o.cliente_id_mf cliente_id, o.situacao, left(o.dados->>'dataCriacao',10) criada, greatest(coalesce((o.dados->>'valorTotal')::float8,0), coalesce((select sum(coalesce((x->>'cobranca')::float8,0)-coalesce((x->>'desconto')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'servicos')='array' then e.dados->'servicos' else '[]'::jsonb end) x),0) + coalesce((select sum(coalesce((x->>'venda')::float8,0)*coalesce(nullif(x->>'q','')::float8,1)-coalesce((x->>'desconto')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'pecas')='array' then e.dados->'pecas' else '[]'::jsonb end) x),0), coalesce((select sum(coalesce((x->>'valor')::float8,0)) from jsonb_array_elements(case when jsonb_typeof(e.dados->'pagamentos')='array' then e.dados->'pagamentos' else '[]'::jsonb end) x where coalesce(x->>'mov','Receita')='Receita'),0)) total, left(o.dados->>'defeito',90) defeito from public.ordens_servico o left join public.os_extra e on e.id_mf=o.id_mf where ${f.join(" and ")} order by o.id_mf desc limit 200`, p) };
   },
   async osdash(q) {

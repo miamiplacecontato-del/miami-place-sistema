@@ -67,7 +67,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.matches)return
  if(!t.matches("[data-oscu]"))return;const[id,i]=t.dataset.oscu.split("|"),tv=String(t.value||"0").trim(),v=Math.round(+(tv.includes(",")?tv.replace(/\./g,"").replace(",","."):tv)*100)/100;
  if(!isFinite(v)||v<0){toast("Custo inválido");return}osCuSalva(id,+i,v)});
 
-// ---------- 🔧 Controle de manutenção (Paulo, 20/12/2026) ----------
+// ---------- 🔧 Reparo da loja (Paulo, 20/12/2026) ----------
 // iPhones da loja que foram para reparo, como a planilha de Retorno. Situação escolhida à mão (sem confirmação; "Desfazer" no aviso).
 const MC_ST=[["disponivel","✅ Disponível pra venda","#1f8a4c"],["tecnico","🔧 Técnico","#c27c0e"],["indisponivel","⛔ Indisponível","#b42318"],["vendido","💰 Vendido","#2563eb"]];
 S.mc=S.mc||{itens:null,carr:false,erro:"",f:"todos",q:""};
@@ -79,7 +79,7 @@ function mpManutCtl(){const C=S.mc;if(!C.itens&&!C.carr&&!C.erro)mcCarrega();
  const L=C.itens.filter(x=>(C.f==="todos"||(C.f==="sem"?!x.status:x.status===C.f))&&(!qq||prSemAc0([x.codigo,x.aparelho,x.imei,x.servico,x.obs,x.tecnico].join(" ")).includes(qq)));
  const chip=(k,n,cor)=>`<button type="button" data-mcf="${k}" style="border-radius:999px;padding:5px 12px;border:1px solid ${C.f===k?(cor||"#123cc0"):"var(--line,#d6dbe6)"};background:${C.f===k?(cor||"#123cc0"):"transparent"}!important;color:${C.f===k?"#fff":"inherit"}!important;font-weight:600">${n} (${cnt(k)})</button>`;
  const tot=L.reduce((a,x)=>a+(+x.custo||0),0);
- return`<div class="card mcctl"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">🔧 Controle de manutenção</h3><div style="display:flex;gap:6px"><button type="button" class="ghost sm" data-mccsv>⬇️ Baixar planilha</button><button type="button" class="ghost sm" data-mcrec>↻ Atualizar</button></div></div>
+ return`<div class="card mcctl"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">🔧 Reparo da loja</h3><div style="display:flex;gap:6px"><button type="button" class="ghost sm" data-mccsv>⬇️ Baixar planilha</button><button type="button" class="ghost sm" data-mcrec>↻ Atualizar</button></div></div>
  <div class="small muted" style="margin:4px 0 10px">iPhones da loja que foram para reparo (OS do cliente "REPARO LOJA" ou ligadas a um aparelho do estoque). Escolha a situação de cada um.</div>
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${chip("todos","Todos")}${MC_ST.map(([k,n,c])=>chip(k,n,c)).join("")}${chip("sem","Sem situação","#6b7280")}</div>
  <input data-mcq placeholder="Buscar por OS, modelo, IMEI, serviço…" value="${esc(C.q)}" style="width:100%;margin-bottom:8px">
