@@ -40,7 +40,7 @@ async function lePlanilha(db, forca) {
     const L = csv(await r.text()), cab = L.shift() || [], M = {}; // margem padrão por tipo (colunas do lado: TIPO | margem)
     L.forEach(l => { if (l[14] && l[15] && /%/.test(l[15])) M[l[14].trim().toUpperCase()] = pct(l[15]); });
     const itens = L.filter(l => (l[1] || "").trim() && dinheiro(l[5]) > 0).map(l => { const tipo = (l[2] || "").trim().toUpperCase(), estado = /semi/i.test(l[4]) || /SN/.test(tipo) ? "SEMINOVO" : "LACRADO", custo = dinheiro(l[5]), margem = pct(l[6]) || M[tipo] || (estado === "SEMINOVO" ? .2 : .15);
-      return { modelo: l[1].trim(), tipo, gb: (l[3] || "").trim().toUpperCase(), estado, custo, margem, avista: dinheiro(l[8]), parcelado: dinheiro(l[9]), x12: dinheiro(l[10]), data: dataIso(l[0]), mercado: dinheiro(l[12]), obs: (l[11] || "").trim() }; });
+      return { modelo: l[1].trim(), tipo, gb: (l[3] || "").trim().toUpperCase(), estado, custo, margem, lucro: dinheiro(l[7]) || Math.round((dinheiro(l[8]) - custo) * 100) / 100, avista: dinheiro(l[8]), parcelado: dinheiro(l[9]), x12: dinheiro(l[10]), data: dataIso(l[0]), mercado: dinheiro(l[12]), obs: (l[11] || "").trim() }; });
     const v = { t: Date.now(), itens, cab: cab.slice(0, 13) }; await db.hset("valores:planilha", "v", JSON.stringify(v)).catch(() => {}); return v;
   } catch (e) { if (c) return { ...c, erro: e.message }; throw e; }
 }
@@ -65,34 +65,74 @@ function leLista(txt) {
 }
 
 async function pg() { const { Client } = require("pg"); const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); return k; }
-// lê as listas novas do Tete no grupo e grava o custo por modelo (com a data)
+
+// ===== TABELA PRÓPRIA DO SISTEMA (22/12/2026, Paulo: "pra não depender da planilha externa") =====
+// A planilha do Google entra UMA vez (ponto de partida). Depois quem muda a tabela é: a lista do Tete (sozinha) e o Paulo na tela VALORES IPHONE.
+const TK = "valores:tabela";
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const r2 = v => Math.round(v * 100) / 100;
+const quando = x => (x.data || "") + " " + (x.hora || "00:00");
+async function leTab(db) { return JSON.parse((await db.hget(TK, "v").catch(() => null)) || "null"); }
+async function gravaTab(db, T) { T.mudou = Date.now(); await db.hset(TK, "v", JSON.stringify(T)); return T; }
+async function garanteTab(db) {
+  let T = await leTab(db); if (T && Array.isArray(T.itens)) return T;
+  const P = await lePlanilha(db, true);
+  T = { itens: P.itens.map(x => ({ id: novoId(), ...x, hora: "", fonte: "Planilha" })), importadoEm: Date.now() };
+  return gravaTab(db, T);
+}
+const margemTipo = (T, tipo, estado) => { const L = T.itens.filter(i => i.tipo === tipo && i.margem > 0); if (L.length) { const c = {}; L.forEach(i => { const k = Math.round(i.margem * 100); c[k] = (c[k] || 0) + 1; }); return +Object.entries(c).sort((a, b) => b[1] - a[1])[0][0] / 100; } return estado === "SEMINOVO" ? .2 : .15; };
+const comPreco = (x, custo, margem) => ({ ...x, custo: r2(custo), margem, ...precos(custo, margem) });
+const nomeBonito = (mod, gb, estado) => (estado === "SEMINOVO" ? "SN - " : "") + "iPhone " + mod.replace(/\b(pro|max|plus|mini|air|duo|cpo|usa|anatel)\b/g, w => w === "cpo" || w === "usa" ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)) + " " + gb.toUpperCase();
+
+// lê as listas novas do Tete no grupo e atualiza a tabela (custo do dia + preços com a margem da linha)
 async function puxaTete(db, { dias = 3, avisa = true } = {}) {
   const k = await pg(); let R;
   try { R = (await k.query(`select id::text id, texto, to_char(criado_em at time zone 'America/Sao_Paulo','YYYY-MM-DD') dia, to_char(criado_em at time zone 'America/Sao_Paulo','HH24:MI') hora
       from public.wa_mensagens where chat=$1 and contato=$2 and length(coalesce(texto,''))>150 and criado_em > now() - ($3 || ' days')::interval order by criado_em`, [GRUPO, TETE, String(dias)])).rows; }
   finally { await k.end().catch(() => {}); }
-  const feitas = new Set(JSON.parse((await db.hget("valores:tete", "feitas").catch(() => null)) || "[]")), O = JSON.parse((await db.hget("valores:tete", "v").catch(() => null)) || "{}");
+  const feitas = new Set(JSON.parse((await db.hget("valores:tete", "feitas").catch(() => null)) || "[]"));
   const ult = JSON.parse((await db.hget("valores:tete", "ultimas").catch(() => null)) || "{}"), novas = [];
-  for (const r of R) {
-    if (feitas.has(r.id)) continue; feitas.add(r.id); const L = leLista(r.texto); if (!L) continue;
-    for (const x of L.itens) O[chave(x.modelo, x.gb, x.estado)] = { custo: x.custo, data: r.dia, hora: r.hora, modelo: x.modelo, gb: x.gb, estado: x.estado };
+  const pend = R.filter(r => !feitas.has(r.id)); if (!pend.length) return { lidas: R.length, novas };
+  const T = await garanteTab(db); let mud = 0, add = 0;
+  for (const r of pend) {
+    feitas.add(r.id); const L = leLista(r.texto); if (!L) continue;
+    for (const x of L.itens) {
+      const ch = chave(x.modelo, x.gb, x.estado), q = r.dia + " " + r.hora;
+      const linhas = T.itens.filter(i => chave(i.modelo, i.gb, i.estado) === ch);
+      if (!linhas.length) { const tipo = x.estado === "SEMINOVO" ? "IPHONE SN" : "IPHONE";
+        T.itens.push({ ...comPreco({ id: novoId(), modelo: nomeBonito(x.modelo, x.gb, x.estado), tipo, gb: x.gb.toUpperCase(), estado: x.estado, obs: "", mercado: 0 }, x.custo, margemTipo(T, tipo, x.estado)), data: r.dia, hora: r.hora, fonte: "Tete", novoTete: true }); add++; continue; }
+      for (const i of linhas) { if (quando(i) >= q) continue; const n = comPreco(i, x.custo, i.margem || margemTipo(T, i.tipo, i.estado)); Object.assign(i, n, { data: r.dia, hora: r.hora, fonte: "Tete" }); mud++; }
+    }
     ult[L.estado] = { dia: r.dia, hora: r.hora, n: L.itens.length }; novas.push({ estado: L.estado, n: L.itens.length, dia: r.dia, hora: r.hora });
   }
-  await db.hset("valores:tete", "v", JSON.stringify(O)); await db.hset("valores:tete", "feitas", JSON.stringify([...feitas].slice(-400))); await db.hset("valores:tete", "ultimas", JSON.stringify(ult));
+  if (mud || add) await gravaTab(db, T);
+  await db.hset("valores:tete", "feitas", JSON.stringify([...feitas].slice(-400))); await db.hset("valores:tete", "ultimas", JSON.stringify(ult));
   if (novas.length && avisa) {
-    const tab = await tabela(db).catch(() => null), mud = tab ? tab.itens.filter(i => i.fonte === "Tete" && i.data === agoraBR().dia).length : 0;
-    try { await require("./push").alerta(db, "📋 Lista do Tete chegou", novas.map(n => (n.estado === "SEMINOVO" ? "Seminovos" : "Lacrados") + " às " + n.hora + " (" + n.n + " modelos)").join(" · ") + (mud ? " — " + mud + " preços atualizados na calculadora." : "")); } catch (_) {}
+    try { await require("./push").alerta(db, "📋 Lista do Tete chegou", novas.map(n => (n.estado === "SEMINOVO" ? "Seminovos" : "Lacrados") + " às " + n.hora + " (" + n.n + " modelos)").join(" · ") + " — " + mud + " preços atualizados" + (add ? ", " + add + " modelos novos" : "") + " em VALORES IPHONE."); } catch (_) {}
   }
-  return { lidas: R.length, novas };
+  return { lidas: R.length, novas, mud, add };
 }
 
-async function tabela(db, { forca } = {}) {
-  const P = await lePlanilha(db, forca), O = JSON.parse((await db.hget("valores:tete", "v").catch(() => null)) || "{}"), ult = JSON.parse((await db.hget("valores:tete", "ultimas").catch(() => null)) || "{}");
-  const itens = P.itens.map(x => { const k = chave(x.modelo, x.gb, x.estado), o = O[k];
-    if (o && (!x.data || o.data > x.data) && Math.abs(o.custo - x.custo) > 0.5) return { ...x, custoPlanilha: x.custo, custo: o.custo, ...precos(o.custo, x.margem), data: o.data, hora: o.hora, fonte: "Tete" };
-    if (o && (!x.data || o.data > x.data)) return { ...x, data: o.data, hora: o.hora, fonte: "Tete" };
-    return { ...x, fonte: "Planilha" }; });
-  return { itens, ultimas: ult, planilhaLida: P.t, erroPlanilha: P.erro || null };
+async function tabela(db) {
+  const T = await garanteTab(db), ult = JSON.parse((await db.hget("valores:tete", "ultimas").catch(() => null)) || "{}");
+  return { itens: T.itens.map(x => x.lucro ? x : { ...x, lucro: Math.round(((x.avista || 0) - (x.custo || 0)) * 100) / 100 }), ultimas: ult, importadoEm: T.importadoEm, mudou: T.mudou };
+}
+// edição na tela VALORES IPHONE: { id, mud:{custo, margem(0-1), avista, modelo, gb, estado, tipo, obs} } | { novo:{...} } | { apaga:id } | { volta:item }
+async function salva(db, b, quem) {
+  const T = await garanteTab(db), a = agoraBR(), hora = String(a.h).padStart(2, "0") + ":" + String(a.m).padStart(2, "0"), carimbo = { data: a.dia, hora, fonte: quem || "Paulo" };
+  const limpa = m => { const o = {}; if (m.modelo != null) o.modelo = String(m.modelo).trim().slice(0, 80); if (m.gb != null) o.gb = String(m.gb).trim().toUpperCase().slice(0, 12);
+    if (m.estado != null) o.estado = /semi/i.test(m.estado) ? "SEMINOVO" : "LACRADO"; if (m.tipo != null) o.tipo = String(m.tipo).trim().toUpperCase().slice(0, 30); if (m.obs != null) o.obs = String(m.obs).slice(0, 200); return o; };
+  if (b.apaga) { const i = T.itens.findIndex(x => x.id === b.apaga); if (i < 0) throw new Error("Modelo não encontrado"); const [fora] = T.itens.splice(i, 1); await gravaTab(db, T); return { ok: true, apagado: fora }; }
+  if (b.volta && b.volta.id) { if (!T.itens.some(x => x.id === b.volta.id)) T.itens.push(b.volta); await gravaTab(db, T); return { ok: true, item: b.volta }; }
+  if (b.novo) { const n = b.novo, o = limpa(n); if (!o.modelo) throw new Error("Escreva o modelo"); const custo = dinheiro(n.custo); if (!(custo > 0)) throw new Error("Escreva o custo");
+    o.estado = o.estado || "LACRADO"; o.tipo = o.tipo || (o.estado === "SEMINOVO" ? "IPHONE SN" : "IPHONE"); const m = +n.margem > 0 ? +n.margem : margemTipo(T, o.tipo, o.estado);
+    const it = { ...comPreco({ id: novoId(), obs: "", mercado: 0, gb: "", ...o }, custo, m), ...carimbo }; T.itens.push(it); await gravaTab(db, T); return { ok: true, item: it }; }
+  const it = T.itens.find(x => x.id === b.id); if (!it) throw new Error("Modelo não encontrado"); const m = b.mud || {}, antes = { ...it };
+  Object.assign(it, limpa(m));
+  if (m.avista != null && dinheiro(m.avista) > 0 && m.custo == null && m.margem == null) { const av = dinheiro(m.avista), pa = Math.floor(av * 1.1 / 10) * 10; Object.assign(it, { avista: av, parcelado: pa, x12: r2(pa / 12), lucro: r2(av - it.custo), margem: av > 0 ? Math.round((1 - it.custo / av) * 1000) / 1000 : it.margem }); }
+  else if (m.custo != null || m.margem != null) { const c = m.custo != null ? dinheiro(m.custo) : it.custo, mg = m.margem != null ? Math.min(.9, Math.max(0, +m.margem)) : it.margem; if (!(c > 0)) throw new Error("Custo inválido"); Object.assign(it, comPreco(it, c, mg)); }
+  if (m.custo != null || m.margem != null || m.avista != null) Object.assign(it, carimbo); delete it.novoTete;
+  await gravaTab(db, T); return { ok: true, item: it, antes };
 }
 
 // envia no grupo pelo WhatsApp da loja (WAHA)
@@ -113,4 +153,4 @@ async function tick(db) {
   try { await mandaGrupo(db, MSG_COBRA[i] + falta); cob.push(i); await db.hset("valores:cobranca", a.dia, JSON.stringify(cob)); out.cobrou = i + 1; } catch (e) { out.erroCobranca = e.message; }
   return out;
 }
-module.exports = { tabela, tick, puxaTete, leLista, lePlanilha, chave, modeloDe, gbDe, precos, GRUPO };
+module.exports = { tabela, salva, garanteTab, tick, puxaTete, leLista, lePlanilha, chave, modeloDe, gbDe, precos, GRUPO };
