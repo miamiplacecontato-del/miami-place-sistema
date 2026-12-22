@@ -1909,6 +1909,12 @@ html #main button.osestcard:hover{background:#eff6ff;border-color:#93c5fd!import
 .osestim{margin-left:auto;font-size:.72rem;color:#64748b}
 .osestvazio{padding:12px;color:#64748b;font-size:.85rem}
 
+/* 22/12/2026 (Paulo): no Miami Phone (claro) as listas dos seletores abriam PRETAS (regra escura da DIANA valia para todo o site). Agora: claras no Miami Phone, escuras só na DIANA. */
+html.mpsite:not(.mpdiana) select{color-scheme:light!important}
+html.mpsite:not(.mpdiana) select option,html.mpsite:not(.mpdiana) select optgroup{background:#ffffff!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}
+html.mpsite:not(.mpdiana) select option:checked{background:#dbeafe!important;color:#1e3a8a!important;-webkit-text-fill-color:#1e3a8a!important}
+html.mpsite:not(.mpdiana) input[type=date],html.mpsite:not(.mpdiana) input[type=datetime-local]{color-scheme:light!important}
+
 </style>
 <style id="mpsitetema">
 /* Site Miami Phone: branco, azul-marinho e dourado, no padrão da tela de login */
