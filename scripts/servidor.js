@@ -43,32 +43,39 @@ function gerente() {
   }
 
   // ----- trabalhador do site: liga, vigia e troca sem queda
-  let atual = null, trocando = false, trabMB = 0;
+  let atual = null, trocando = false, trabMB = 0, velhos = new Set();
+  const PED = new Map(); // pid do trabalhador → Map(id → {u, t}) pedidos abertos (22/12: para achar o pedido que estoura a memória)
+  const abertosDe = w => { const M = PED.get(w.process.pid); return M && M.size ? [...M.values()].map(a => a.u + " (" + Math.round((Date.now() - a.t) / 1000) + "s)").join(" | ") : "nenhum"; };
+  cluster.setupPrimary({ execArgv: [...process.execArgv, "--max-old-space-size=" + (+process.env.TRAB_HEAP_MB || 220)] });
   function liga() {
-    const w = cluster.fork(ENV);
+    const w = cluster.fork(ENV); PED.set(w.process.pid, new Map());
     w.on("message", m => {
       if (!m || typeof m !== "object") return;
       if (m.tipo === "filho") { if (m.espera) { if (!ESPERAM.has(m.nome)) ESPERAM.set(m.nome, []); ESPERAM.get(m.nome).push({ w, id: m.espera }); } const foi = rodaFilho(m.nome, m.caminho, m.metodo, m.corpo); if (m.espera && !foi && !FILHOS.has(m.nome) && !FILA.some(x => x[0] === m.nome)) responde(m.nome, { ok: false, ocupado: true }); }
       if (m.tipo === "mem" && w === atual) trabMB = m.mb;
+      if (m.tipo === "req") { const M = PED.get(w.process.pid); if (M) M.set(m.id, { u: m.u, t: Date.now() }); }
+      if (m.tipo === "reqfim") { const M = PED.get(w.process.pid); if (M) M.delete(m.id); }
     });
     return w;
   }
   cluster.on("exit", (w, c, sig) => {
-    if (w === atual) { console.log("[trabalhador] caiu (" + (sig || c) + ") — ligando outro na hora"); atual = liga(); trocando = false; }
+    const ab = abertosDe(w); PED.delete(w.process.pid); velhos.delete(w);
+    if (w === atual) { console.log("[trabalhador] caiu (" + (sig || c) + ") — ligando outro na hora. Pedidos abertos: " + ab); atual = liga(); trocando = false; }
+    else if (c || sig) console.log("[trabalhador] velho saiu (" + (sig || c) + "). Pedidos abertos: " + ab);
   });
   atual = liga();
   atual.once("listening", () => console.log("Sistema rodando na porta " + PORT + " (gerente + trabalhador)"));
   setInterval(() => {
     if (trocando || !atual) return;
     const mb = memPid(atual.process.pid) || trabMB; if (mb < LIM_TRAB) return;
-    trocando = true; console.log("[trabalhador] chegou a " + mb + " MB — trocando por um novo sem derrubar o site");
+    trocando = true; console.log("[trabalhador] chegou a " + mb + " MB — trocando por um novo sem derrubar o site. Pedidos abertos: " + abertosDe(atual));
     for (const [n, i] of FILHOS) { try { i.p.kill("SIGKILL"); } catch {} console.log("[vigia] " + n + " parada para a troca (roda de novo na próxima vez)"); } FILA.length = 0;
     const velho = atual, novo = liga();
     const desiste = setTimeout(() => { if (trocando) { console.log("[trabalhador] o novo não ficou pronto — mantendo o atual"); try { novo.kill("SIGKILL"); } catch {} trocando = false; } }, 90000);
     novo.once("listening", () => {
       clearTimeout(desiste); atual = novo; trabMB = 0; trocando = false;
       console.log("[trabalhador] novo pronto — desligando o velho (" + mb + " MB) depois dos pedidos em andamento");
-      try { velho.disconnect(); } catch {} setTimeout(() => { try { velho.kill("SIGKILL"); } catch {} }, 20000);
+      velhos.add(velho); try { velho.disconnect(); } catch {} setTimeout(() => { try { velho.kill("SIGKILL"); } catch {} }, 20000);
     });
   }, 5000);
 
@@ -110,7 +117,8 @@ function gerente() {
     const st = rd("/sys/fs/cgroup/memory.stat") || rd("/sys/fs/cgroup/memory/memory.stat"); for (const k of ["anon", "file"]) { const m = new RegExp("^" + k + " (\\d+)", "m").exec(st); if (m) o[k] = Math.round(+m[1] / 1e6); }
     o.gerente = MB(); o.trabalhador = (atual && memPid(atual.process.pid)) || trabMB; for (const [n, i] of FILHOS) o[n] = memPid(i.p.pid); return o; }
   setInterval(() => console.log("memoria MB", JSON.stringify(memContainer())), 60000);
-  setInterval(() => { const c = memContainer(); if ((c.total || 0) > 420) console.log("PICO container MB", JSON.stringify(c)); }, 5000);
+  setInterval(() => { const c = memContainer(); if ((c.total || 0) > 420) console.log("PICO container MB", JSON.stringify(c));
+    if ((c.total || 0) > 450) for (const v of velhos) { console.log("[trabalhador] container em " + c.total + " MB — desligando o velho na hora. Pedidos abertos: " + abertosDe(v)); try { v.kill("SIGKILL"); } catch {} velhos.delete(v); } }, 2000);
 
   // mantém acordado no plano grátis do Render (dorme após 15 min sem acesso de fora)
   if (process.env.RENDER_EXTERNAL_URL) setInterval(() => fetch(process.env.RENDER_EXTERNAL_URL + "/saude").catch(() => {}), 10 * 60 * 1000);
@@ -136,7 +144,7 @@ function trabalhador() {
   async function atende(req, res) {
     req._hdr = {};
     if (String(req.url).startsWith("/api/")) { const id = ++abertaN; const uu = req.method + " " + String(req.url).replace(/([?&](k|token|key)=)[^&]+/g, "$1*").slice(0, 90), t0 = Date.now(), m0 = MB();
-      ABERTAS.set(id, { u: uu, t: t0 }); res.on("close", () => { ABERTAS.delete(id); const m1 = MB(), ms = Date.now() - t0; if (ms > 3000 || m1 - m0 > 30) console.log("[api]", uu, ms + "ms", m0 + "→" + m1 + "MB"); }); }
+      ABERTAS.set(id, { u: uu, t: t0 }); try { process.send && process.send({ tipo: "req", id, u: uu }); } catch (_) {} res.on("close", () => { ABERTAS.delete(id); try { process.send && process.send({ tipo: "reqfim", id }); } catch (_) {} const m1 = MB(), ms = Date.now() - t0; if (ms > 3000 || m1 - m0 > 30) console.log("[api]", uu, ms + "ms", m0 + "→" + m1 + "MB"); }); }
     let u = new URL(req.url, "http://x");
     if (u.pathname === "/saude") { res.writeHead(200); return res.end("ok"); }
     u = rota(req, u);
