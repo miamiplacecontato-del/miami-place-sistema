@@ -1916,3 +1916,6 @@ html.mpdiana .calcvaltag.semi{background:#3b2a0a;color:#fcd34d}html.mpdiana .cal
 #cfWin .cfmp .calcres button.calcvalit small{display:block!important;margin-top:3px;color:#A1A1AA}
 html .calcdescchips button.on,html #main .calcdescchips button.on{background:#123cc0!important;border-color:#123cc0!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 html.mpdiana .calcdescchips button.on{background:#E5B94F!important;border-color:#E5B94F!important;color:#15151B!important;-webkit-text-fill-color:#15151B!important}
+html.mpdiana .calcdescchips button:not(.on),html.mpdiana #cfWin .cfmp .calcdescchips button:not(.on),html.mpdiana #main .calcdescchips button:not(.on){background:#1D1D24!important;border:1px solid #5A4A1E!important;color:#FFD978!important;-webkit-text-fill-color:#FFD978!important;opacity:1!important;padding:3px 10px!important;border-radius:999px!important;font-size:.74rem!important}
+html.mpdiana .calcdescchips button.on,html.mpdiana #cfWin .cfmp .calcdescchips button.on{background:#E5B94F!important;border:1px solid #E5B94F!important;color:#15151B!important;-webkit-text-fill-color:#15151B!important;padding:3px 10px!important;border-radius:999px!important;font-size:.74rem!important}
+html.mpdiana .calcdescinfo{color:#86efac!important;-webkit-text-fill-color:#86efac!important}
