@@ -1914,6 +1914,23 @@ html.mpsite:not(.mpdiana) select{color-scheme:light!important}
 html.mpsite:not(.mpdiana) select option,html.mpsite:not(.mpdiana) select optgroup{background:#ffffff!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}
 html.mpsite:not(.mpdiana) select option:checked{background:#dbeafe!important;color:#1e3a8a!important;-webkit-text-fill-color:#1e3a8a!important}
 html.mpsite:not(.mpdiana) input[type=date],html.mpsite:not(.mpdiana) input[type=datetime-local]{color-scheme:light!important}
+/* 22/12/2026: tabela de valores na calculadora + calculadora encaixada na coluna Detalhes */
+.calcres button.calcvalit{display:block}
+.calcvaltag{font-style:normal;font-size:.66rem;padding:1px 6px;border-radius:8px;margin-left:4px;vertical-align:middle}
+.calcvaltag.semi{background:#fef3c7;color:#92400e}.calcvaltag.lacr{background:#dbeafe;color:#1e3a8a}
+.calcvalav{margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.78rem;line-height:1.4}
+.calcvalav span{color:#047857}.calcvalav.velho{background:#fff7ed;border-color:#fdba74;color:#9a3412}.calcvalav.velho span{color:#9a3412}
+html.mpdiana .calcvalav{background:#0f1f17;border-color:#1f5137;color:#86efac}html.mpdiana .calcvalav span{color:#bbf7d0}
+html.mpdiana .calcvalav.velho{background:#24170c;border-color:#7c4a1c;color:#fdba74}html.mpdiana .calcvalav.velho span{color:#fed7aa}
+html.mpdiana .calcvaltag.semi{background:#3b2a0a;color:#fcd34d}html.mpdiana .calcvaltag.lacr{background:#13233f;color:#93c5fd}
+#cfWin.cfencaixada{max-width:none!important;max-height:none!important;border-radius:0 0 0 0;box-shadow:none;border-width:0 0 0 1px}
+#cfWin.cfencaixada .cfhead{cursor:default}
+#cfWin.cfencaixada .cfcorpo{flex:1}
+#cfWin .calcres button.calcvalit,.calcres button.calcvalit{display:block!important;width:100%;white-space:normal!important;text-align:left}
+.calcres button.calcvalit small{display:block!important;margin-top:2px}
+#cfWin.cfencaixada .cfhead{gap:4px;padding:8px 6px;flex-wrap:wrap}#cfWin.cfencaixada .cfabas{gap:3px}#cfWin.cfencaixada .cfabas button{padding:3px 6px}
+#cfWin .cfmp .calcres button.calcvalit{display:block!important;white-space:normal!important}
+#cfWin .cfmp .calcres button.calcvalit small{display:block!important;margin-top:3px;color:#A1A1AA}
 
 </style>
 <style id="mpsitetema">
@@ -11289,10 +11306,10 @@ function cfPinta(){const w=document.getElementById("cfWin");if(!w)return;const a
 function cfAbre(){let w=document.getElementById("cfWin");if(w){w.remove();return}
   w=document.createElement("div");w.id="cfWin";let pos={};try{pos=JSON.parse(localStorage.getItem("gs_cfpos")||"{}")}catch(_){}
   w.style.left=Math.min(Math.max(8,pos.x??innerWidth-372),innerWidth-120)+"px";w.style.top=Math.min(Math.max(8,pos.y??90),innerHeight-80)+"px";
-  w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="completa">Completa</button><button type="button" data-cfaba="venda">Rápida</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
-  document.body.appendChild(w);cfPinta();const i=w.querySelector('[data-cf="preco"],[data-calcbusca="est"]');if(i)i.focus();
+  w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="completa">Completa</button><button type="button" data-cfaba="venda">Rápida</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cfpino title="Encaixar na coluna Detalhes / soltar janela">📌</button><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
+  document.body.appendChild(w);if(localStorage.getItem("gs_cfsolta")!=="1")w.classList.add("cfdock");cfDock();cfPinta();const i=w.querySelector('[data-cf="preco"],[data-calcbusca="est"]');if(i)i.focus();
   // arrastar pela barra de cima
-  const h=w.querySelector(".cfhead");h.onpointerdown=ev=>{if(ev.target.closest("button"))return;const ox=ev.clientX-w.offsetLeft,oy=ev.clientY-w.offsetTop;h.setPointerCapture(ev.pointerId);
+  const h=w.querySelector(".cfhead");h.onpointerdown=ev=>{if(ev.target.closest("button")||w.classList.contains("cfdock"))return;const ox=ev.clientX-w.offsetLeft,oy=ev.clientY-w.offsetTop;h.setPointerCapture(ev.pointerId);
     h.onpointermove=m=>{w.style.left=Math.min(Math.max(0,m.clientX-ox),innerWidth-80)+"px";w.style.top=Math.min(Math.max(0,m.clientY-oy),innerHeight-40)+"px"};
     h.onpointerup=()=>{h.onpointermove=null;try{localStorage.setItem("gs_cfpos",JSON.stringify({x:w.offsetLeft,y:w.offsetTop}))}catch(_){}}}}
 document.addEventListener("input",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.cf;if(!k||!e.target.closest("#cfWin"))return;S.cf[k]=e.target.value;clearTimeout(S._cft);S._cft=setTimeout(cfPinta,250)});
@@ -11395,6 +11412,16 @@ document.addEventListener("click",async e=>{const t=e.target;if(!t.closest||!t.c
 (()=>{const st=document.createElement("style");st.textContent=`#cfWin .cfkeys button{display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;height:52px!important;padding:0!important;font-size:1.15rem!important;font-weight:600!important;position:relative}
 #cfWin .cfkeys button::before,#cfWin .cfkeys button::after{content:none!important;display:none!important}
 #cfWin .cfkeys .cfop{font-size:1.35rem!important}#cfWin .cfvisor b{text-align:right}`;document.head.appendChild(st)})();
+
+// 22/12/2026 (Paulo): a calculadora abre ENCAIXADA na coluna da direita (Detalhes) da conversa, como era antes; 📌 solta/encaixa.
+function cfDock(){const w=document.getElementById("cfWin");if(!w)return;const r=document.querySelector(".c3r");
+  if(!w.classList.contains("cfdock")||!r||r.offsetWidth<200){w.classList.remove("cfencaixada");return}
+  const b=r.getBoundingClientRect();w.classList.add("cfencaixada");w.style.setProperty("left",b.left+"px","important");w.style.setProperty("top",Math.max(0,b.top)+"px","important");
+  w.style.setProperty("width",b.width+"px","important");w.style.setProperty("height",Math.min(innerHeight-Math.max(0,b.top),b.height)+"px","important")}
+setInterval(cfDock,500);addEventListener("resize",cfDock);
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("[data-cfpino]");if(!p)return;e.preventDefault();const w=document.getElementById("cfWin");if(!w)return;
+  const solta=w.classList.contains("cfdock");w.classList.toggle("cfdock",!solta);try{localStorage.setItem("gs_cfsolta",solta?"1":"0")}catch(_){}
+  if(solta){["left","top","width","height"].forEach(k=>w.style.removeProperty(k));w.classList.remove("cfencaixada");w.style.left=Math.max(8,innerWidth-372)+"px";w.style.top="90px"}cfDock();cfPinta()},true);
 
 // VISUAL DAS CONVERSAS (computador): as abas "Painel · Conversas · CRM" e "Conversas de hoje · Conversas · Quadro…" sobem para a
 // linha da busca (topo) — o espaço que sobra vai todo para o WhatsApp. Cores um pouco mais claras (grafite azulado, menos preto),
@@ -12340,12 +12367,12 @@ const calcNorm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").
 const calcBate=(texto,q)=>{const n=calcNorm(texto);return calcNorm(q).split(/\s+/).filter(Boolean).every(p=>n.includes(p))};
 function calcRes(tipo){const q=(S.calcB[tipo]||"").trim();if(!q)return"";
   if(tipo==="est"){const L=calcDisp().filter(x=>calcBate(x.aparelhoDescricao+" "+(x.gbDescricao||"")+" "+(x.corDescricao||"")+" "+(x.estadoProdutoDescricao||""),q)).slice(0,8);
-    return L.length?L.map(x=>`<button type="button" data-calcest="${x.id}">${esc(x.aparelhoDescricao+" "+(x.gbDescricao||"")+" "+(x.corDescricao||"").toLowerCase())}<small>${brl(+x.valorVenda||0)}</small></button>`).join(""):'<div class="small muted">Nada no estoque com esse nome.</div>'}
+    const TV=valRes(q,6);return L.length?L.map(x=>`<button type="button" data-calcest="${x.id}">${esc(x.aparelhoDescricao+" "+(x.gbDescricao||"")+" "+(x.corDescricao||"").toLowerCase())}<small>${brl(+x.valorVenda||0)}</small></button>`).join(""):'<div class="small muted">Nada no estoque com esse nome'+(TV?' — da tabela de valores:':'.')+'</div>'+TV}
   const CAT=[...new Set(CAT_ORC_IPH.concat(CAT_ORC))],L=CAT.filter(n=>calcBate(n,q)).slice(0,14),exato=CAT.some(n=>calcNorm(n)===calcNorm(q));
-  return L.map(n=>`<button type="button" data-calcorc="${esc(n)}">${esc(n)}</button>`).join("")+(exato?"":`<button type="button" data-calcorc="${esc(q)}">Usar "${esc(q)}"</button>`)}
+  return valRes(q,10)+L.map(n=>`<button type="button" data-calcorc="${esc(n)}">${esc(n)}</button>`).join("")+(exato?"":`<button type="button" data-calcorc="${esc(q)}">Usar "${esc(q)}"</button>`)}
 document.addEventListener("input",e=>{const i=e.target;const tipo=i&&i.dataset&&i.dataset.calcbusca;if(!tipo)return;S.calcB[tipo]=i.value;const r=document.getElementById(tipo==="est"?"cResEst":"cResOrc");if(r)r.innerHTML=calcRes(tipo)});
 document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;const a=t.closest("[data-calcest]"),b=t.closest("[data-calcorc]"),c=t.closest("[data-calctira]");if(!a&&!b&&!c)return;e.preventDefault();e.stopPropagation();const C=S.calc;
-  if(a){C.item=a.dataset.calcest;C.nome="";C.preco="";C.custo=""}else if(b){C.nome=b.dataset.calcorc;C.item="";C.preco="";C.custo="";C.estado="NOVO"}else{C.item="";C.nome=""}
+  C.val=null;if(a){C.item=a.dataset.calcest;C.nome="";C.preco="";C.custo=""}else if(b){C.nome=b.dataset.calcorc;C.item="";C.preco="";C.custo="";C.estado="NOVO"}else{C.item="";C.nome=""}
   S.calcB={est:"",orc:""};renderNow()},true);
 // modelo da mensagem da calculadora (padrão da loja; editável em "✎ Editar modelo" e salvo para todos)
 const IPHONES_TODOS=["iPhone 7","iPhone 7 Plus","iPhone 8","iPhone 8 Plus","iPhone X","iPhone XR","iPhone XS","iPhone XS Max","iPhone SE (2ª geração)","iPhone SE (3ª geração)","iPhone 11","iPhone 11 Pro","iPhone 11 Pro Max","iPhone 12 mini","iPhone 12","iPhone 12 Pro","iPhone 12 Pro Max","iPhone 13 mini","iPhone 13","iPhone 13 Pro","iPhone 13 Pro Max","iPhone 14","iPhone 14 Plus","iPhone 14 Pro","iPhone 14 Pro Max","iPhone 15","iPhone 15 Plus","iPhone 15 Pro","iPhone 15 Pro Max","iPhone 16e","iPhone 16","iPhone 16 Plus","iPhone 16 Pro","iPhone 16 Pro Max","iPhone 17","iPhone Air","iPhone 17 Pro","iPhone 17 Pro Max"],GBS_TODOS=["64GB","128GB","256GB","512GB","1TB","2TB"];
@@ -12378,7 +12405,7 @@ VIEWS.calc=()=>{const C=S.calc;const T=taxas();const disp=calcDisp();
    <label class="f">Pesquisar iPhone no estoque<input data-calcbusca="est" type="search" autocomplete="off" placeholder="🔎 iPhone 15, 256, azul…" value="${esc(S.calcB.est)}"></label><div class="calcres" id="cResEst" data-noswipe>${calcRes("est")}</div>
    <label class="f">Pesquisar produto para orçamento<input data-calcbusca="orc" type="search" autocomplete="off" placeholder="🔎 MacBook, iPad, Apple Watch…" value="${esc(S.calcB.orc)}"></label><div class="calcres" id="cResOrc" data-noswipe>${calcRes("orc")}</div>
    <div class="grid g2"><label class="f">Preço à vista (R$)<input id="cPreco" type="number" value="${C.preco||(it?it.valorVenda:"")}"></label>${mpEhVendApp()?"":`<label class="f">Custo (R$)<input id="cCusto" type="number" value="${C.custo||(it?it.valorCusto:"")}"></label>`}</div>
-   ${it?"":`<label class="f">Estado<select id="cEst"><option value="SEMINOVO" ${C.estado!=="NOVO"?"selected":""}>Seminovo (mín. R$ 800 de lucro)</option><option value="NOVO" ${C.estado==="NOVO"?"selected":""}>Lacrado (mín. 12% de margem)</option></select></label>`}
+   ${!it&&C.val?valAviso(C.val):""}${it?"":`<label class="f">Estado<select id="cEst"><option value="SEMINOVO" ${C.estado!=="NOVO"?"selected":""}>Seminovo (mín. R$ 800 de lucro)</option><option value="NOVO" ${C.estado==="NOVO"?"selected":""}>Lacrado (mín. 12% de margem)</option></select></label>`}
    <h3>2. Pagamento</h3>
    <div class="grid g2"><label class="f">Entrada em dinheiro/Pix (R$)<input id="cEnt" type="number" value="${esc(C.entrada)}"></label><label class="f">Desconto (R$)<input id="cDesc" type="number" value="${C.desconto||""}" placeholder="0"></label>
    <label class="f">Forma do restante<select id="cForma"><option value="vista" ${forma==="vista"?"selected":""}>À vista (Pix/dinheiro)</option><option value="debito" ${forma==="debito"?"selected":""}>Débito (${T.debito}%)</option>${Array.from({length:21},(_,i)=>i+1).map(n=>`<option value="${n}" ${forma===String(n)?"selected":""}>Crédito ${n}x (${T[n]}%)</option>`).join("")}</select></label></div>
@@ -12640,6 +12667,24 @@ VIEWS.ajuda=()=>`<div class="vh"><div><div class="eyebrow">Ajuda</div><h2>Sua ro
  <details class="help"><summary>Por que o faturado é diferente do relatório do sistema</summary><p>Aqui o faturado é o que a loja recebeu, já sem a taxa do cartão, e os brindes não contam como desconto. Isso deixa a margem e a comissão mais próximas da realidade.</p></details>
  <div class="card"><h3>Backup dos seus dados</h3><div class="small muted">Tudo que você salva fica só neste aparelho. Baixe um backup (vai para o app Arquivos ou para onde você escolher) e use Restaurar se trocar de iPhone.</div><div class="row" style="margin-top:8px"><button class="pri sm" data-act="backup">Baixar backup</button><button class="ghost sm" data-act="restore">Restaurar backup</button></div></div>
  <div class="row"><button class="ghost sm" data-act="logout">Sair deste aparelho</button></div>`;
+
+// 22/12/2026 (Paulo): TABELA DE VALORES (planilha do Google + lista do Tete no grupo) dentro da calculadora.
+// Ao pesquisar o produto do orçamento (ou um iPhone que não tem no estoque) aparece o preço da tabela; escolheu → preço, custo e estado
+// preenchidos e o aviso "custo atualizado em dd/mm" (de onde veio: lista do Tete ou planilha).
+S.valTab=null;
+function valCarrega(forca){if(S._valCarr||(!forca&&S.valTab&&Date.now()-S.valTab.em<10*60000))return;S._valCarr=1;
+  fetch("/api/ads?op=valores"+(forca?"&forca=1":""),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&j.itens){S.valTab={...j,em:Date.now()};
+    ["cResEst","cResOrc"].forEach(id=>{const r=document.getElementById(id);if(r)r.innerHTML=calcRes(id==="cResEst"?"est":"orc")})}}).catch(()=>{}).finally(()=>{S._valCarr=0})}
+const valNome=x=>String(x.modelo||"").replace(/^SN\s*-\s*/i,"").trim();
+const valDia=d=>d?d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4):"";
+function valRes(q,max){valCarrega();const T=S.valTab;if(!T||!q)return"";
+  const L=T.itens.map((x,i)=>({x,i})).filter(({x})=>calcBate(valNome(x)+" "+x.gb+" "+(x.estado==="SEMINOVO"?"seminovo semi sn":"lacrado novo")+" "+x.tipo,q)).slice(0,max);
+  return L.map(({x,i})=>`<button type="button" data-calcval="${i}" class="calcvalit">${esc(valNome(x))} <i class="calcvaltag ${x.estado==="SEMINOVO"?"semi":"lacr"}">${x.estado==="SEMINOVO"?"seminovo":"lacrado"}</i><small>${brl(x.avista)} à vista · custo ${valDia(x.data)||"sem data"}${x.fonte==="Tete"?" (Tete)":""}</small></button>`).join("")}
+function valAviso(v){const velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:00-03:00"))/864e5>3;
+  return`<div class="calcvalav${velho?" velho":""}">💰 <b>Custo atualizado em ${valDia(v.data)||"—"}</b>${v.fonte==="Tete"?" · lista do Tete"+(v.hora?" às "+v.hora:""):" · planilha de valores"}${velho?" — <b>confira com o Tete, está com mais de 3 dias</b>":""}<br><span>À vista ${brl(v.avista)} · parcelado ${brl(v.parcelado)}${v.x12?" · 12x de "+brl(v.x12,2):""}</span></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcval]");if(!b||!S.valTab)return;e.preventDefault();e.stopPropagation();
+  const x=S.valTab.itens[+b.dataset.calcval];if(!x)return;const C=S.calc;C.item="";C.nome=valNome(x);C.preco=x.avista;C.custo=x.custo;C.estado=x.estado==="SEMINOVO"?"SEMINOVO":"NOVO";
+  C.val={data:x.data,hora:x.hora,fonte:x.fonte,avista:x.avista,parcelado:x.parcelado,x12:x.x12};S.calcB={est:"",orc:""};renderNow()},true);
 
 /* ============ eventos ============ */
 function bind(){const m=$("#main");

@@ -13,12 +13,12 @@ const calcNorm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").
 const calcBate=(texto,q)=>{const n=calcNorm(texto);return calcNorm(q).split(/\s+/).filter(Boolean).every(p=>n.includes(p))};
 function calcRes(tipo){const q=(S.calcB[tipo]||"").trim();if(!q)return"";
   if(tipo==="est"){const L=calcDisp().filter(x=>calcBate(x.aparelhoDescricao+" "+(x.gbDescricao||"")+" "+(x.corDescricao||"")+" "+(x.estadoProdutoDescricao||""),q)).slice(0,8);
-    return L.length?L.map(x=>`<button type="button" data-calcest="${x.id}">${esc(x.aparelhoDescricao+" "+(x.gbDescricao||"")+" "+(x.corDescricao||"").toLowerCase())}<small>${brl(+x.valorVenda||0)}</small></button>`).join(""):'<div class="small muted">Nada no estoque com esse nome.</div>'}
+    const TV=valRes(q,6);return L.length?L.map(x=>`<button type="button" data-calcest="${x.id}">${esc(x.aparelhoDescricao+" "+(x.gbDescricao||"")+" "+(x.corDescricao||"").toLowerCase())}<small>${brl(+x.valorVenda||0)}</small></button>`).join(""):'<div class="small muted">Nada no estoque com esse nome'+(TV?' — da tabela de valores:':'.')+'</div>'+TV}
   const CAT=[...new Set(CAT_ORC_IPH.concat(CAT_ORC))],L=CAT.filter(n=>calcBate(n,q)).slice(0,14),exato=CAT.some(n=>calcNorm(n)===calcNorm(q));
-  return L.map(n=>`<button type="button" data-calcorc="${esc(n)}">${esc(n)}</button>`).join("")+(exato?"":`<button type="button" data-calcorc="${esc(q)}">Usar "${esc(q)}"</button>`)}
+  return valRes(q,10)+L.map(n=>`<button type="button" data-calcorc="${esc(n)}">${esc(n)}</button>`).join("")+(exato?"":`<button type="button" data-calcorc="${esc(q)}">Usar "${esc(q)}"</button>`)}
 document.addEventListener("input",e=>{const i=e.target;const tipo=i&&i.dataset&&i.dataset.calcbusca;if(!tipo)return;S.calcB[tipo]=i.value;const r=document.getElementById(tipo==="est"?"cResEst":"cResOrc");if(r)r.innerHTML=calcRes(tipo)});
 document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;const a=t.closest("[data-calcest]"),b=t.closest("[data-calcorc]"),c=t.closest("[data-calctira]");if(!a&&!b&&!c)return;e.preventDefault();e.stopPropagation();const C=S.calc;
-  if(a){C.item=a.dataset.calcest;C.nome="";C.preco="";C.custo=""}else if(b){C.nome=b.dataset.calcorc;C.item="";C.preco="";C.custo="";C.estado="NOVO"}else{C.item="";C.nome=""}
+  C.val=null;if(a){C.item=a.dataset.calcest;C.nome="";C.preco="";C.custo=""}else if(b){C.nome=b.dataset.calcorc;C.item="";C.preco="";C.custo="";C.estado="NOVO"}else{C.item="";C.nome=""}
   S.calcB={est:"",orc:""};renderNow()},true);
 // modelo da mensagem da calculadora (padrão da loja; editável em "✎ Editar modelo" e salvo para todos)
 const IPHONES_TODOS=["iPhone 7","iPhone 7 Plus","iPhone 8","iPhone 8 Plus","iPhone X","iPhone XR","iPhone XS","iPhone XS Max","iPhone SE (2ª geração)","iPhone SE (3ª geração)","iPhone 11","iPhone 11 Pro","iPhone 11 Pro Max","iPhone 12 mini","iPhone 12","iPhone 12 Pro","iPhone 12 Pro Max","iPhone 13 mini","iPhone 13","iPhone 13 Pro","iPhone 13 Pro Max","iPhone 14","iPhone 14 Plus","iPhone 14 Pro","iPhone 14 Pro Max","iPhone 15","iPhone 15 Plus","iPhone 15 Pro","iPhone 15 Pro Max","iPhone 16e","iPhone 16","iPhone 16 Plus","iPhone 16 Pro","iPhone 16 Pro Max","iPhone 17","iPhone Air","iPhone 17 Pro","iPhone 17 Pro Max"],GBS_TODOS=["64GB","128GB","256GB","512GB","1TB","2TB"];
@@ -51,7 +51,7 @@ VIEWS.calc=()=>{const C=S.calc;const T=taxas();const disp=calcDisp();
    <label class="f">Pesquisar iPhone no estoque<input data-calcbusca="est" type="search" autocomplete="off" placeholder="🔎 iPhone 15, 256, azul…" value="${esc(S.calcB.est)}"></label><div class="calcres" id="cResEst" data-noswipe>${calcRes("est")}</div>
    <label class="f">Pesquisar produto para orçamento<input data-calcbusca="orc" type="search" autocomplete="off" placeholder="🔎 MacBook, iPad, Apple Watch…" value="${esc(S.calcB.orc)}"></label><div class="calcres" id="cResOrc" data-noswipe>${calcRes("orc")}</div>
    <div class="grid g2"><label class="f">Preço à vista (R$)<input id="cPreco" type="number" value="${C.preco||(it?it.valorVenda:"")}"></label>${mpEhVendApp()?"":`<label class="f">Custo (R$)<input id="cCusto" type="number" value="${C.custo||(it?it.valorCusto:"")}"></label>`}</div>
-   ${it?"":`<label class="f">Estado<select id="cEst"><option value="SEMINOVO" ${C.estado!=="NOVO"?"selected":""}>Seminovo (mín. R$ 800 de lucro)</option><option value="NOVO" ${C.estado==="NOVO"?"selected":""}>Lacrado (mín. 12% de margem)</option></select></label>`}
+   ${!it&&C.val?valAviso(C.val):""}${it?"":`<label class="f">Estado<select id="cEst"><option value="SEMINOVO" ${C.estado!=="NOVO"?"selected":""}>Seminovo (mín. R$ 800 de lucro)</option><option value="NOVO" ${C.estado==="NOVO"?"selected":""}>Lacrado (mín. 12% de margem)</option></select></label>`}
    <h3>2. Pagamento</h3>
    <div class="grid g2"><label class="f">Entrada em dinheiro/Pix (R$)<input id="cEnt" type="number" value="${esc(C.entrada)}"></label><label class="f">Desconto (R$)<input id="cDesc" type="number" value="${C.desconto||""}" placeholder="0"></label>
    <label class="f">Forma do restante<select id="cForma"><option value="vista" ${forma==="vista"?"selected":""}>À vista (Pix/dinheiro)</option><option value="debito" ${forma==="debito"?"selected":""}>Débito (${T.debito}%)</option>${Array.from({length:21},(_,i)=>i+1).map(n=>`<option value="${n}" ${forma===String(n)?"selected":""}>Crédito ${n}x (${T[n]}%)</option>`).join("")}</select></label></div>
@@ -313,3 +313,21 @@ VIEWS.ajuda=()=>`<div class="vh"><div><div class="eyebrow">Ajuda</div><h2>Sua ro
  <details class="help"><summary>Por que o faturado é diferente do relatório do sistema</summary><p>Aqui o faturado é o que a loja recebeu, já sem a taxa do cartão, e os brindes não contam como desconto. Isso deixa a margem e a comissão mais próximas da realidade.</p></details>
  <div class="card"><h3>Backup dos seus dados</h3><div class="small muted">Tudo que você salva fica só neste aparelho. Baixe um backup (vai para o app Arquivos ou para onde você escolher) e use Restaurar se trocar de iPhone.</div><div class="row" style="margin-top:8px"><button class="pri sm" data-act="backup">Baixar backup</button><button class="ghost sm" data-act="restore">Restaurar backup</button></div></div>
  <div class="row"><button class="ghost sm" data-act="logout">Sair deste aparelho</button></div>`;
+
+// 22/12/2026 (Paulo): TABELA DE VALORES (planilha do Google + lista do Tete no grupo) dentro da calculadora.
+// Ao pesquisar o produto do orçamento (ou um iPhone que não tem no estoque) aparece o preço da tabela; escolheu → preço, custo e estado
+// preenchidos e o aviso "custo atualizado em dd/mm" (de onde veio: lista do Tete ou planilha).
+S.valTab=null;
+function valCarrega(forca){if(S._valCarr||(!forca&&S.valTab&&Date.now()-S.valTab.em<10*60000))return;S._valCarr=1;
+  fetch("/api/ads?op=valores"+(forca?"&forca=1":""),{credentials:"same-origin"}).then(r=>r.json()).then(j=>{if(j&&j.itens){S.valTab={...j,em:Date.now()};
+    ["cResEst","cResOrc"].forEach(id=>{const r=document.getElementById(id);if(r)r.innerHTML=calcRes(id==="cResEst"?"est":"orc")})}}).catch(()=>{}).finally(()=>{S._valCarr=0})}
+const valNome=x=>String(x.modelo||"").replace(/^SN\s*-\s*/i,"").trim();
+const valDia=d=>d?d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4):"";
+function valRes(q,max){valCarrega();const T=S.valTab;if(!T||!q)return"";
+  const L=T.itens.map((x,i)=>({x,i})).filter(({x})=>calcBate(valNome(x)+" "+x.gb+" "+(x.estado==="SEMINOVO"?"seminovo semi sn":"lacrado novo")+" "+x.tipo,q)).slice(0,max);
+  return L.map(({x,i})=>`<button type="button" data-calcval="${i}" class="calcvalit">${esc(valNome(x))} <i class="calcvaltag ${x.estado==="SEMINOVO"?"semi":"lacr"}">${x.estado==="SEMINOVO"?"seminovo":"lacrado"}</i><small>${brl(x.avista)} à vista · custo ${valDia(x.data)||"sem data"}${x.fonte==="Tete"?" (Tete)":""}</small></button>`).join("")}
+function valAviso(v){const velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:00-03:00"))/864e5>3;
+  return`<div class="calcvalav${velho?" velho":""}">💰 <b>Custo atualizado em ${valDia(v.data)||"—"}</b>${v.fonte==="Tete"?" · lista do Tete"+(v.hora?" às "+v.hora:""):" · planilha de valores"}${velho?" — <b>confira com o Tete, está com mais de 3 dias</b>":""}<br><span>À vista ${brl(v.avista)} · parcelado ${brl(v.parcelado)}${v.x12?" · 12x de "+brl(v.x12,2):""}</span></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcval]");if(!b||!S.valTab)return;e.preventDefault();e.stopPropagation();
+  const x=S.valTab.itens[+b.dataset.calcval];if(!x)return;const C=S.calc;C.item="";C.nome=valNome(x);C.preco=x.avista;C.custo=x.custo;C.estado=x.estado==="SEMINOVO"?"SEMINOVO":"NOVO";
+  C.val={data:x.data,hora:x.hora,fonte:x.fonte,avista:x.avista,parcelado:x.parcelado,x12:x.x12};S.calcB={est:"",orc:""};renderNow()},true);

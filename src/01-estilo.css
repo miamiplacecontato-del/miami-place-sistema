@@ -1897,3 +1897,20 @@ html.mpsite:not(.mpdiana) select{color-scheme:light!important}
 html.mpsite:not(.mpdiana) select option,html.mpsite:not(.mpdiana) select optgroup{background:#ffffff!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}
 html.mpsite:not(.mpdiana) select option:checked{background:#dbeafe!important;color:#1e3a8a!important;-webkit-text-fill-color:#1e3a8a!important}
 html.mpsite:not(.mpdiana) input[type=date],html.mpsite:not(.mpdiana) input[type=datetime-local]{color-scheme:light!important}
+/* 22/12/2026: tabela de valores na calculadora + calculadora encaixada na coluna Detalhes */
+.calcres button.calcvalit{display:block}
+.calcvaltag{font-style:normal;font-size:.66rem;padding:1px 6px;border-radius:8px;margin-left:4px;vertical-align:middle}
+.calcvaltag.semi{background:#fef3c7;color:#92400e}.calcvaltag.lacr{background:#dbeafe;color:#1e3a8a}
+.calcvalav{margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:.78rem;line-height:1.4}
+.calcvalav span{color:#047857}.calcvalav.velho{background:#fff7ed;border-color:#fdba74;color:#9a3412}.calcvalav.velho span{color:#9a3412}
+html.mpdiana .calcvalav{background:#0f1f17;border-color:#1f5137;color:#86efac}html.mpdiana .calcvalav span{color:#bbf7d0}
+html.mpdiana .calcvalav.velho{background:#24170c;border-color:#7c4a1c;color:#fdba74}html.mpdiana .calcvalav.velho span{color:#fed7aa}
+html.mpdiana .calcvaltag.semi{background:#3b2a0a;color:#fcd34d}html.mpdiana .calcvaltag.lacr{background:#13233f;color:#93c5fd}
+#cfWin.cfencaixada{max-width:none!important;max-height:none!important;border-radius:0 0 0 0;box-shadow:none;border-width:0 0 0 1px}
+#cfWin.cfencaixada .cfhead{cursor:default}
+#cfWin.cfencaixada .cfcorpo{flex:1}
+#cfWin .calcres button.calcvalit,.calcres button.calcvalit{display:block!important;width:100%;white-space:normal!important;text-align:left}
+.calcres button.calcvalit small{display:block!important;margin-top:2px}
+#cfWin.cfencaixada .cfhead{gap:4px;padding:8px 6px;flex-wrap:wrap}#cfWin.cfencaixada .cfabas{gap:3px}#cfWin.cfencaixada .cfabas button{padding:3px 6px}
+#cfWin .cfmp .calcres button.calcvalit{display:block!important;white-space:normal!important}
+#cfWin .cfmp .calcres button.calcvalit small{display:block!important;margin-top:3px;color:#A1A1AA}

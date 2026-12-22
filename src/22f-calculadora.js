@@ -29,10 +29,10 @@ function cfPinta(){const w=document.getElementById("cfWin");if(!w)return;const a
 function cfAbre(){let w=document.getElementById("cfWin");if(w){w.remove();return}
   w=document.createElement("div");w.id="cfWin";let pos={};try{pos=JSON.parse(localStorage.getItem("gs_cfpos")||"{}")}catch(_){}
   w.style.left=Math.min(Math.max(8,pos.x??innerWidth-372),innerWidth-120)+"px";w.style.top=Math.min(Math.max(8,pos.y??90),innerHeight-80)+"px";
-  w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="completa">Completa</button><button type="button" data-cfaba="venda">Rápida</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
-  document.body.appendChild(w);cfPinta();const i=w.querySelector('[data-cf="preco"],[data-calcbusca="est"]');if(i)i.focus();
+  w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="completa">Completa</button><button type="button" data-cfaba="venda">Rápida</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cfpino title="Encaixar na coluna Detalhes / soltar janela">📌</button><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
+  document.body.appendChild(w);if(localStorage.getItem("gs_cfsolta")!=="1")w.classList.add("cfdock");cfDock();cfPinta();const i=w.querySelector('[data-cf="preco"],[data-calcbusca="est"]');if(i)i.focus();
   // arrastar pela barra de cima
-  const h=w.querySelector(".cfhead");h.onpointerdown=ev=>{if(ev.target.closest("button"))return;const ox=ev.clientX-w.offsetLeft,oy=ev.clientY-w.offsetTop;h.setPointerCapture(ev.pointerId);
+  const h=w.querySelector(".cfhead");h.onpointerdown=ev=>{if(ev.target.closest("button")||w.classList.contains("cfdock"))return;const ox=ev.clientX-w.offsetLeft,oy=ev.clientY-w.offsetTop;h.setPointerCapture(ev.pointerId);
     h.onpointermove=m=>{w.style.left=Math.min(Math.max(0,m.clientX-ox),innerWidth-80)+"px";w.style.top=Math.min(Math.max(0,m.clientY-oy),innerHeight-40)+"px"};
     h.onpointerup=()=>{h.onpointermove=null;try{localStorage.setItem("gs_cfpos",JSON.stringify({x:w.offsetLeft,y:w.offsetTop}))}catch(_){}}}}
 document.addEventListener("input",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.cf;if(!k||!e.target.closest("#cfWin"))return;S.cf[k]=e.target.value;clearTimeout(S._cft);S._cft=setTimeout(cfPinta,250)});
@@ -135,3 +135,13 @@ document.addEventListener("click",async e=>{const t=e.target;if(!t.closest||!t.c
 (()=>{const st=document.createElement("style");st.textContent=`#cfWin .cfkeys button{display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;height:52px!important;padding:0!important;font-size:1.15rem!important;font-weight:600!important;position:relative}
 #cfWin .cfkeys button::before,#cfWin .cfkeys button::after{content:none!important;display:none!important}
 #cfWin .cfkeys .cfop{font-size:1.35rem!important}#cfWin .cfvisor b{text-align:right}`;document.head.appendChild(st)})();
+
+// 22/12/2026 (Paulo): a calculadora abre ENCAIXADA na coluna da direita (Detalhes) da conversa, como era antes; 📌 solta/encaixa.
+function cfDock(){const w=document.getElementById("cfWin");if(!w)return;const r=document.querySelector(".c3r");
+  if(!w.classList.contains("cfdock")||!r||r.offsetWidth<200){w.classList.remove("cfencaixada");return}
+  const b=r.getBoundingClientRect();w.classList.add("cfencaixada");w.style.setProperty("left",b.left+"px","important");w.style.setProperty("top",Math.max(0,b.top)+"px","important");
+  w.style.setProperty("width",b.width+"px","important");w.style.setProperty("height",Math.min(innerHeight-Math.max(0,b.top),b.height)+"px","important")}
+setInterval(cfDock,500);addEventListener("resize",cfDock);
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("[data-cfpino]");if(!p)return;e.preventDefault();const w=document.getElementById("cfWin");if(!w)return;
+  const solta=w.classList.contains("cfdock");w.classList.toggle("cfdock",!solta);try{localStorage.setItem("gs_cfsolta",solta?"1":"0")}catch(_){}
+  if(solta){["left","top","width","height"].forEach(k=>w.style.removeProperty(k));w.classList.remove("cfencaixada");w.style.left=Math.max(8,innerWidth-372)+"px";w.style.top="90px"}cfDock();cfPinta()},true);

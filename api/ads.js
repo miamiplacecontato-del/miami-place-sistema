@@ -717,7 +717,7 @@ module.exports = async (req, res) => {
         // ECONOMIA (02/12/2026: a Vercel pausou por passar do limite de processamento do plano grátis):
         // de dia (8h-23h) as tarefas pesadas rodam 2,5x mais espaçadas; de madrugada só o essencial (WhatsApp/histórico), e o resto a cada 30 min.
         const hBR = +new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()), noite = hBR >= 23 || hBR < 8;
-        const LEVE = { vigia: 1, wahahist: 1, espera: 1, mya: 1, igstories: 1, dcespelho: 1 }, fator = k => LEVE[k] ? 1 : noite ? 16 : 2.5;
+        const LEVE = { valores: 1, vigia: 1, wahahist: 1, espera: 1, mya: 1, igstories: 1, dcespelho: 1 }, fator = k => LEVE[k] ? 1 : noite ? 16 : 2.5;
         // ECONOMIA DO REDIS (08/12/2026): lê os horários de todas as tarefas de uma vez (era 1 leitura por tarefa a cada 2 min)
         const RL = (await db.hgetall("relogio").catch(() => null)) || {};
         const R = {}, vez = async (k, ms) => { ms = Math.max(ms, ms * fator(k)); const u = +RL[k] || 0; if (Date.now() - u < ms) return false; await db.hset("relogio", k, String(Date.now())).catch(() => {}); return true; };
@@ -738,6 +738,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
           (async () => { try { if (await vez("ligavendas", 600000)) R.ligavendas = await require("./_analise").ligaVendas(7); } catch (e) { R.ligavendas = { erro: e.message }; } })(),
           (async () => { try { if (await vez("vipsnap", 1500000)) R.vipsnap = await require("./_vipanalise").snapshot(db); } catch (e) { R.vipsnap = { erro: e.message }; } })(),
+          (async () => { try { if (await vez("valores", 110000)) R.valores = await require("./_valores").tick(db); } catch (e) { R.valores = { erro: e.message }; } })(),
           (async () => { try { if (await vez("mya", 600000)) R.mya = await require("./_mya").tick(db); } catch (e) { R.mya = { erro: e.message }; } })(),
           (async () => { try { if (await vez("qualidade", 110000)) { const r = await qualidade(db, "mes", temMeta, { max: 10, maxMs: 40000 }); R.qualidade = { lidas: r.feitosAgora, faltam: r.pendentes }; } } catch (e) { R.qualidade = { erro: e.message }; } })()
         ]);
@@ -881,6 +882,8 @@ module.exports = async (req, res) => {
     if (q.get("op") === "tend_semana") return send(res, 200, await require("./_tendencias").semanaLer(db));
     if (q.get("op") === "tend") return send(res, 200, await require("./_tendencias").lista(db, { ord: q.get("ord"), q: q.get("q"), tag: q.get("tag"), salvos: q.get("salvos"), pais: q.get("pais"), pessoa: q.get("pessoa") }));
     if (q.get("op") === "procura_lista") { const j = await require("./_analise").listaProcura({ dias: q.get("dias") }); const vv = require("./_lib").vendedorVe; if (typeof vv === "function" && typeof euCrm !== "undefined") j.itens = j.itens.filter(i => vv(i.vendedor, euCrm)); return send(res, 200, j); }
+    // 22/12/2026 (Paulo): tabela de valores (planilha + lista do Tete) para a calculadora da DIANA
+    if (q.get("op") === "valores") { try { return send(res, 200, await require("./_valores").tabela(db, { forca: q.get("forca") === "1" })); } catch (e) { return send(res, 502, { error: { code: "valores", message: String(e.message || e).slice(0, 200) } }); } }
     if (q.get("op") === "procurados") return send(res, 200, await require("./_analise").procurados(db, { dias: q.get("dias"), de: q.get("de"), ate: q.get("ate") }));
     if (q.get("op") === "analise_conversa") return send(res, 200, await require("./_analise").detalhe(db, String(q.get("id") || "")));
     if (q.get("op") === "qualidade") return send(res, 200, await qualidade(db, q.get("p"), temMeta, { max: Math.min(25, +q.get("max") || 15) }));
