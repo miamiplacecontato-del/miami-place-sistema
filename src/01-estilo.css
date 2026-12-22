@@ -1868,3 +1868,13 @@ html .vdmodal.estpag [data-salva]{background:#1d4ed8!important;color:#fff!import
   html .vdmodal.estpag{align-items:center!important;justify-content:center!important}
   html .vdmodal.estpag .vdmbox{width:min(1100px,94vw)!important;max-width:1100px!important;height:auto!important;max-height:90dvh!important;border-radius:16px!important;border:1px solid #e2e8f0!important;box-shadow:0 20px 50px rgba(15,23,42,.35)!important;padding:12px 16px 0!important}
 }
+
+/* 22/12/2026 (Paulo): cartões do Pagamento do técnico — antes viravam "pílulas" (estilo global de botão) e ficavam feios */
+html #main .otcards{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px!important;margin:4px 0 14px}
+html #main button.otcard{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:12px!important;background:#fff;border:1px solid #e2e8f0!important;border-left:4px solid #1d4ed8!important;box-shadow:0 1px 2px rgba(15,23,42,.06);cursor:pointer;min-height:96px;transition:box-shadow .15s,transform .15s}
+html #main button.otcard:hover{box-shadow:0 6px 16px rgba(15,23,42,.10);transform:translateY(-1px)}
+html #main button.otcard>span{font-size:.72rem!important;font-weight:700!important;letter-spacing:.06em;text-transform:uppercase;color:#64748b!important;-webkit-text-fill-color:#64748b}
+html #main button.otcard>b{font-size:1.45rem!important;font-weight:800!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a;line-height:1.1}
+html #main button.otcard>small{font-size:.74rem!important;color:#64748b!important;-webkit-text-fill-color:#64748b;opacity:1!important}
+html #main button.otcard.on{background:#eff6ff;border-color:#bfdbfe;border-left-color:#1d4ed8;box-shadow:0 0 0 2px rgba(29,78,216,.18)}
+html #main button.otcard.zero{border-left-color:#16a34a!important}
