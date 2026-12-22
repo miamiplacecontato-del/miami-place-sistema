@@ -2088,6 +2088,20 @@ if(!window.siVivo)window.siVivo=window.setInterval.bind(window);
 // 12/12 (Lia): no celular, se o app vai para segundo plano no meio de uma busca, ela pode nunca terminar e a lista de conversas para de atualizar.
 // Toda leitura (GET) das conversas desiste em 20 s; assim o relógio solta a trava e tenta de novo.
 if(!window.__fetchLimite){window.__fetchLimite=1;const f0=window.fetch.bind(window);window.fetch=function(u,o){try{const s=typeof u==="string"?u:(u&&u.url)||"";if(/^\/api\/(dc|conversas)\b/.test(s)&&!/op=wamidia/.test(s)&&!(o&&(o.signal||(o.method&&o.method!=="GET")))){const ac=new AbortController();setTimeout(()=>ac.abort(),20000);return f0(u,Object.assign({},o||{},{signal:ac.signal}))}}catch(_){}return f0(u,o)}}
+// 22/12/2026 (Paulo: "que não aconteça mais nenhum problema"): no Render grátis o servidor reinicia ~1 min a cada publicação ou falta de memória e responde 502.
+// Em vez de "Não salvou: HTTP 502", o app espera o servidor voltar (/saude) e repete o pedido — só os que não duplicam nada: leituras (GET, op "mp") e edições (com id).
+// Criação nova (sem id) não repete sozinha: avisa para conferir antes de salvar de novo.
+if(!window.__fetchVolta){window.__fetchVolta=1;const f1=window.fetch.bind(window),dorme=ms=>new Promise(r=>setTimeout(r,ms));
+ const espera=async()=>{for(let i=0;i<25;i++){try{const r=await f1("/saude?t="+Date.now(),{cache:"no-store"});if(r.ok)return true}catch(_){}await dorme(3000)}return false};
+ const caiu=r=>r&&(r.status===502||r.status===503||r.status===504)&&!/json/i.test((r.headers&&r.headers.get&&r.headers.get("content-type"))||"");
+ const aviso=t=>{try{if(typeof toast==="function")toast(t)}catch(_){}};
+ window.fetch=async function(u,o){const s=typeof u==="string"?u:(u&&u.url)||"";if(!/^\/api\//.test(s)||(o&&o.signal&&o.signal.aborted))return f1(u,o);
+  const m=String((o&&o.method)||"GET").toUpperCase(),b=o&&typeof o.body==="string"?o.body:"",
+   seguro=m==="GET"||/"op":"mp"/.test(b)||/"(id|editId|vid|idVenda)":"?[1-9]/.test(b);
+  for(let n=0;;n++){let r,err=null;try{r=await f1(u,o)}catch(e){err=e}
+   if(!err&&!caiu(r))return r;if(o&&o.signal&&o.signal.aborted){if(err)throw err;return r}
+   if(!seguro||n>=2){if(!seguro)aviso("⚠️ O servidor reiniciou nesse momento. Confira se salvou antes de tentar de novo.");if(err)throw err;return r}
+   aviso("⏳ Servidor reiniciando… tentando de novo sozinho");if(!(await espera())){if(err)throw err;return r}}}}
 const MF="MERCADO_FONE", DC="DATACRAZY";
 const CACHE_VER="v77";
 const TZ="America/Sao_Paulo";
