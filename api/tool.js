@@ -1267,8 +1267,8 @@ async function despacha(res, b, vendNome) {
       try {
         await k.query("create table if not exists public.manut_controle (id_mf text primary key, status text, obs text, por text, em timestamptz default now())");
         if (b.op === "osManutSalva") {
-          const id = String(+b.id), st = b.status == null ? undefined : String(b.status), obs = b.obs == null ? undefined : String(b.obs).slice(0, 500);
-          if (!(+id > 0) || (st !== undefined && !["", "disponivel", "tecnico", "indisponivel", "vendido"].includes(st))) return send(res, 400, { error: { code: "valor", message: "Situação inválida" } });
+          const id = /^p[0-9]+$/.test(String(b.id || "")) ? String(b.id) : String(+b.id), st = b.status == null ? undefined : String(b.status), obs = b.obs == null ? undefined : String(b.obs).slice(0, 500);
+          if (!(+id.replace("p", "") > 0) || (st !== undefined && !["", "disponivel", "tecnico", "indisponivel", "vendido"].includes(st))) return send(res, 400, { error: { code: "valor", message: "Situação inválida" } });
           const por = b._assina || vendNome || null;
           const antes = (await k.query("select status, obs from public.manut_controle where id_mf=$1", [id])).rows[0] || {};
           await k.query("insert into public.manut_controle (id_mf,status,obs,por,em) values ($1,$2,$3,$4,now()) on conflict (id_mf) do update set status=coalesce($2,manut_controle.status), obs=coalesce($3,manut_controle.obs), por=$4, em=now()", [id, st === undefined ? null : st, obs === undefined ? null : obs, por]);
@@ -1295,6 +1295,18 @@ async function despacha(res, b, vendNome) {
             servico: sv.map(s => s.servico).filter(Boolean).join(" + ") || r.defeito || "", custo: Math.round(custo * 100) / 100,
             status: r.status != null ? r.status : (fin ? "" : "tecnico"), auto: r.status == null && !fin, obs: r.obs || "", por: r.por || "", em: r.em || "" };
         });
+        // 22/12/2026 (Paulo): também os iPhones que estão em LABORATÓRIO no estoque (manutenção no sistema) sem OS ligada. id = "p"+produto.
+        const jaTem = new Set(itens.map(x => String(x.produtoId || "")).filter(Boolean)), imeis = new Set(itens.flatMap(x => String(x.imei || "").split(", ")).filter(Boolean));
+        const LAB = (await k.query(`select p.id_mf::text id, p.imei, p.dados d, c.status, c.obs, c.por, to_char(c.em at time zone 'America/Sao_Paulo','DD/MM HH24:MI') em
+            from public.produtos p left join public.manut_controle c on c.id_mf = 'p' || p.id_mf::text
+            where p.loja_id=$1 and p.quantidade > 0 and coalesce(p.dados->>'produtoDisponibilidadeId','1') = '2' order by p.id_mf desc limit 200`, [require("./_lib").LOJA || 1])).rows;
+        for (const p of LAB) {
+          const d = p.d || {}; if (jaTem.has(p.id) || (p.imei && imeis.has(p.imei))) continue;
+          const nome = [d.aparelhoDescricao || String(d.descricao || "").split(" - ")[1] || "", d.gbDescricao, d.corDescricao].filter(Boolean).join(" ");
+          itens.push({ id: "p" + p.id, codigo: "", estoque: true, situacao: "Laboratório (estoque)", tecnico: "", entrada: String(d.dataEntrada || "").slice(0, 10), saida: "",
+            aparelho: nome, imei: p.imei || d.serialNumber || "", produtoId: +p.id, servico: "Sem OS aberta", custo: 0,
+            status: p.status != null ? p.status : "tecnico", auto: p.status == null, obs: p.obs || "", por: p.por || "", em: p.em || "" });
+        }
         return send(res, 200, { itens });
       } finally { await k.end().catch(() => {}); }
     } catch (e) { return send(res, 502, { error: { code: "erro", message: String(e.message || e).slice(0, 200) } }); }
