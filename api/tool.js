@@ -1195,7 +1195,7 @@ async function despacha(res, b, vendNome) {
           return send(res, 200, { ok: true, antes, custo: c });
         }
         const R = (await k.query(`select e.id_mf::text id, o.codigo::text codigo, coalesce(o.cliente_nome, e.dados->'cli'->>'nome') cliente, o.dados->>'situacaoDescricao' situacao,
-            left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao', e.dados->>'dataCriacao'), 10) dia, o.dados->>'tecnicoNome' tecnico, e.dados->'servicos' servicos
+            left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao', e.dados->>'dataCriacao'), 10) dia, coalesce(nullif(o.dados->>'tecnicoNome',''), nullif(e.dados->>'tecnico','')) tecnico, e.dados->'servicos' servicos
           from public.os_extra e left join public.ordens_servico o on o.id_mf = e.id_mf
           where jsonb_typeof(e.dados->'servicos') = 'array' and jsonb_array_length(e.dados->'servicos') > 0 and coalesce((e.dados->>'excluida')::boolean, false) = false
           order by e.id_mf desc`)).rows;
@@ -1224,7 +1224,7 @@ async function despacha(res, b, vendNome) {
         const mes = /^\d{4}-\d{2}$/.test(String(b.mes || "")) ? b.mes : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7), dt = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? v : "";
         const de = dt(b.de) || mes + "-01", ate = dt(b.ate) || mes + "-31";
         const R = (await k.query(`select o.id_mf::text id, o.codigo::text codigo, o.cliente_nome cliente, coalesce(o.dados->>'situacaoDescricao', o.situacao) situacao,
-            coalesce(nullif(o.dados->>'tecnicoNome',''), 'Técnico não informado') tecnico, left(o.dados->>'dataCriacao',10) entrada, left(nullif(o.dados->>'dataFinalizacao',''),10) saida, o.dados->>'defeito' defeito, left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao'),10) dia,
+            coalesce(nullif(o.dados->>'tecnicoNome',''), nullif(e.dados->>'tecnico',''), 'Técnico não informado') tecnico, left(o.dados->>'dataCriacao',10) entrada, left(nullif(o.dados->>'dataFinalizacao',''),10) saida, o.dados->>'defeito' defeito, left(coalesce(nullif(o.dados->>'dataFinalizacao',''), o.dados->>'dataCriacao'),10) dia,
             e.dados ex, p.valor pago_valor, to_char(p.pago_em at time zone 'America/Sao_Paulo','DD/MM/YYYY') pago_em, p.por pago_por
           from public.ordens_servico o left join public.os_extra e on e.id_mf = o.id_mf left join public.tecnico_pago p on p.id_mf = o.id_mf::text
           where o.loja_id = 1 and coalesce(o.dados->>'situacaoId','1') <> '2' and coalesce(o.situacao,'') not ilike 'cancel%' and coalesce((e.dados->>'excluida')::boolean,false) = false
@@ -1261,7 +1261,7 @@ async function despacha(res, b, vendNome) {
           await k.query("insert into public.manut_controle (id_mf,status,obs,por,em) values ($1,$2,$3,$4,now()) on conflict (id_mf) do update set status=coalesce($2,manut_controle.status), obs=coalesce($3,manut_controle.obs), por=$4, em=now()", [id, st === undefined ? null : st, obs === undefined ? null : obs, por]);
           return send(res, 200, { ok: true, antes });
         }
-        const R = (await k.query(`select o.id_mf::text id, o.codigo::text codigo, o.cliente_nome cliente, coalesce(o.dados->>'situacaoDescricao', o.situacao) situacao, o.dados->>'tecnicoNome' tecnico,
+        const R = (await k.query(`select o.id_mf::text id, o.codigo::text codigo, o.cliente_nome cliente, coalesce(o.dados->>'situacaoDescricao', o.situacao) situacao, coalesce(nullif(o.dados->>'tecnicoNome',''), nullif(e.dados->>'tecnico','')) tecnico,
             left(o.dados->>'dataCriacao',10) entrada, left(nullif(o.dados->>'dataFinalizacao',''),10) saida, o.dados->>'defeito' defeito, o.dados->>'diagnostico' diagnostico,
             e.dados ex, c.status, c.obs, c.por, to_char(c.em at time zone 'America/Sao_Paulo','DD/MM HH24:MI') em
           from public.ordens_servico o left join public.os_extra e on e.id_mf = o.id_mf left join public.manut_controle c on c.id_mf = o.id_mf::text

@@ -134,7 +134,7 @@ async function osRetorno(q, m) {
   const R0 = await q("select c.os_id_mf::text id, c.valor::float8 valor, c.forma, c.parcelas, to_char(c.data,'YYYY-MM-DD') dia, 'Miami Phone' origem from public.caixa c where c.loja_id=$1 and c.fonte='os' and coalesce(c.forma,'')<>'LOJA' and c.data::date between $2::date and $3::date", [LOJA, de, ate]);
   const mfR = await q("select valor::float8 valor, forma, parcelas, observacao, to_char(data,'YYYY-MM-DD') dia, 'Mercado Fone' origem from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS' and data::date between $2::date and $3::date", [LOJA, de, ate]);
   const doMf = new Set((await q("select observacao from public.caixa where loja_id=$1 and coalesce(fonte,'mf')='mf' and origem='OS'", [LOJA])).map(c => codMf(c.observacao)).filter(Boolean));
-  const O = await q("select id_mf::text id, codigo::text codigo, cliente_nome cli, dados->>'vendedorNome' vend, dados->>'tecnicoNome' tec from public.ordens_servico where loja_id=$1", [LOJA]), porId = {}, porCod = {}; O.forEach(o => { porId[o.id] = o; porCod[o.codigo] = o; });
+  const O = await q("select id_mf::text id, codigo::text codigo, cliente_nome cli, dados->>'vendedorNome' vend, coalesce(nullif(dados->>'tecnicoNome',''), (select nullif(xe.dados->>'tecnico','') from public.os_extra xe where xe.id_mf=ordens_servico.id_mf)) tec from public.ordens_servico where loja_id=$1", [LOJA]), porId = {}, porCod = {}; O.forEach(o => { porId[o.id] = o; porCod[o.codigo] = o; });
   const L = [];
   for (const r of R0) { const o = porId[r.id]; if (o && doMf.has(o.codigo)) continue; L.push({ ...r, o }); }
   for (const r of mfR) { const cod = codMf(r.observacao), o = cod ? porCod[cod] : null; L.push({ ...r, id: o ? o.id : "", o, cod }); }
