@@ -318,7 +318,7 @@ document.addEventListener("click",e=>{if(S.tab!=="mp"||!e.target.closest)return;
   else if(a.hasAttribute("data-mpatualiza")){a.disabled=true;a.textContent="…";fetch("/api/crm",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"mpEspelho"})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error.message);if(j.ok)toast("✓ Estoque atualizado");try{S.mcp.invalidate(MF,"Consultar_Estoque")}catch(_){}if(MP_SITE)mpGaranteEstoque(true).catch(()=>{});mpEstoqueMudou()}).catch(x=>{a.disabled=false;a.textContent="↻ Atualizar";alert("Não atualizou:\n\n"+x.message)})}
   else if(a.hasAttribute("data-mprep")){const r=mpReq(),k=mpChave(r.v,r.b);delete m.erro[k];mpPinta()}},true);
 document.addEventListener("click",e=>{const en=e.target.closest&&e.target.closest("[data-encomenda]");if(en){e.preventDefault();e.stopPropagation();encomendaVenda(en.dataset.encomenda)}},true);
-document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-recibo]"),l=e.target.closest&&e.target.closest("[data-recibolista]");if(!r&&!l)return;e.preventDefault();e.stopPropagation();if(r)reciboVenda(r.dataset.recibo,r);else reciboLista(l)},true);
+document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-recibo]"),l=e.target.closest&&e.target.closest("[data-recibolista]");if(!r&&!l)return;e.preventDefault();e.stopPropagation();if(r)reciboVenda(r.dataset.recibo,r,!!r.dataset.amet);else reciboLista(l)},true);
 const foraDoLucro=v=>v.lucro<0||((v.iph||v.ipad)&&v.lucro<LUCRO_MIN);
 function vendasTela(modo){if(!S.vendas&&!S.cxHist)return srcErr(S.vendasErr)+loadingCard();
   const meses=cxMeses();if(!meses.length)return srcErr(S.vendasErr)+loadingCard();
