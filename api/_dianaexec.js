@@ -218,7 +218,11 @@ async function anda(k, db, e, a, cfgW, ate) {
             if ((mo.buttons || []).length) { botoes = mo.buttons; t = (t ? t + "\n\n" : "") + mo.buttons.map((x, i) => `*${i + 1}* - ${x.text}`).join("\n") + "\n\n_Responda com o número ou o texto da opção._"; }
             if (t) { if (!teste) await motor.digitando(cfgW, e.tel, t); r = await motor.waTexto(cfgW, e.tel, t); L("texto", t.slice(0, 120)); }
           } else if (m.name === "send-file-message" && mo.url) {
-            r = await motor.waMidia(cfgW, e.tel, mo.url, vars(mo.text || "", c, e).trim(), { mime: mo.mimeType, nome: mo.filename });
+            // 24/12/2026: arquivo da biblioteca (/api/midia?op=libarq&id=…) mora no banco e exige login; vai dentro do pedido, sem link
+            const la = /[?&]op=libarq&id=([a-f0-9]{24})/.exec(mo.url), arqL = la ? (await k.query("select mime, dados from public.midia_lib_arq where id=$1", [la[1]])).rows[0] : null;
+            if (la && !arqL) r = { ok: false, erro: "esse arquivo não está mais na biblioteca" };
+            else if (arqL) { const og = arqL.mime === "audio/ogg"; r = await motor.waMidia(cfgW, e.tel, "biblioteca-" + la[1] + (og ? ".ogg" : ""), vars(mo.text || "", c, e).trim(), { mime: arqL.mime, nome: mo.filename || (og ? "audio.ogg" : "arquivo"), data: arqL.dados.toString("base64") }); }
+            else r = await motor.waMidia(cfgW, e.tel, mo.url, vars(mo.text || "", c, e).trim(), { mime: mo.mimeType, nome: mo.filename });
             L(/audio/.test(mo.mimeType || "") ? "audio" : /video/.test(mo.mimeType || "") ? "video" : /image/.test(mo.mimeType || "") ? "foto" : "arquivo", mo.filename || mo.url);
           }
           if (!r.ok) { falhou = r.erro || "falhou"; break; }

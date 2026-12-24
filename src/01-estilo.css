@@ -1226,6 +1226,9 @@ html.mpsite body #main #dwrap button.dccadd:hover{background:#1d2740!important}
 .dcnum{display:flex;border-top:1px solid #34304a;margin-top:4px}
 .dcnum span{flex:1;text-align:center;padding:7px 0 9px;font-size:10.5px;color:#7fa8f0!important;-webkit-text-fill-color:#7fa8f0!important;display:flex;flex-direction:column;gap:1px}
 .dcnum b{font-size:14px;color:#eceaf2!important;-webkit-text-fill-color:#eceaf2!important}
+.dcflui{stroke-width:4;stroke-linecap:round;stroke-dasharray:10 16;pointer-events:none;animation:dcflui .9s linear infinite}
+.dcluz{pointer-events:none;filter:drop-shadow(0 0 6px currentColor)}
+@keyframes dcflui{to{stroke-dashoffset:-26}}
 .dchov{position:absolute;top:-34px;right:0;display:none;gap:4px;background:#1d1a26;border:1px solid #3a3547;border-radius:9px;padding:3px}
 .dcard:hover .dchov,.dcard.sel .dchov{display:flex}
 .dchov:empty{display:none!important}
