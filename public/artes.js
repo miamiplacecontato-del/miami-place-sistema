@@ -229,7 +229,7 @@
   }
   // dados prontos para desenhar, a partir do formulário
   function dados(f) {
-    const nucleoM = nucleo(f.modelo), modeloTxt = ehIphone(f.modelo) || !/[A-Z]/i.test(String(f.modelo || "")) ? "iPhone " + nucleoM.toLowerCase().replace(/\b(pro|max|plus|mini|air)\b/g, s => s[0].toUpperCase() + s.slice(1)).replace(/\be\b/, "e") : String(f.modelo || "").replace(/^APPLE\s+/i, "").trim();
+    const nucleoM = nucleo(f.modelo), modeloTxt = ehIphone(f.modelo) || !/[A-Z]/i.test(String(f.modelo || "")) ? "iPhone " + nucleoM.toLowerCase().replace(/\b(pro|max|plus|mini|air)\b/g, s => s[0].toUpperCase() + s.slice(1)).replace(/\bcpo\b/, "CPO") : String(f.modelo || "").replace(/^APPLE\s+/i, "").trim();
     const cap = s => String(s || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
     return { modelo: f.modelo, modeloTxt, cor: f.cor, corTxt: cap(f.cor), gb: f.gb, gbTxt: semAc(f.gb).replace(/(\d)\s*GB/, "$1 GB"), bateria: f.bateria, lacrado: f.estado === "LACRADO", estadoTxt: f.estado || "", iphone: ehIphone(f.modelo) || !/[A-Z]/i.test(String(f.modelo || "")), troca: f.troca || "",
       normal: +f.normal || 0, pix: +f.pix || 0, total: +(f.tipo === "troca" || f.tipo === "etiqueta" ? f.normal : f.total) || 0, spec: f.spec && f.spec.some(Boolean) ? f.spec : null };
