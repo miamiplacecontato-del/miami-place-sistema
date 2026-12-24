@@ -53,13 +53,14 @@ function leLista(txt) {
   let atual = null;
   const fecha = () => { if (atual && atual.precos.length) out.push({ modelo: atual.modelo, gb: atual.gb, estado, custo: Math.min(...atual.precos), aberto: atual.aberto }); atual = null; };
   for (const l0 of linhas) {
-    const l = l0.replace(/[*_`~]/g, "").trim(); if (!l) continue;
-    const ehModelo = /iphone/i.test(l) && /\d/.test(l) && !/R\s?\$|\s-\s*\d{3,}/.test(l) || /^\W*(1[1-9]|2\d)\s*(e|pro|plus|max|air|mini)?\b.*\b\d+\s*(gb|g|tb|t)\b/i.test(l) && !/\s-\s*\d{3,}/.test(l);
+    // 24/12/2026: lista da loja Rosa ("🟪*18 PRO MAX 256GB LL/A*" + "🟪PRETO💰8900💰", ❌ = sem estoque): tira o código da região e o "com chip" do nome
+    const l = l0.replace(/[*_`~]/g, "").replace(/\b(LL|AH|HN)(\s*\/\s*A)?\b|\bCOM CHIP\b/g, " ").trim(); if (!l) continue;
+    const ehModelo = /iphone/i.test(l) && /\d/.test(l) && !/R\s?\$|\s-\s*\d{3,}/.test(l) || /^\W*(1[1-9]|2\d)\s*(e|pro|plus|max|air|mini)?\b.*(\b\d+\s*(gb|g|tb|t)\b|\b(128|256|512)\b)/i.test(l) && !/\s-\s*\d{3,}|💰/.test(l);
     if (ehModelo) { fecha(); const gb = gbDe(l), mod = modeloDe(l); if (gb && mod && /^\d|duo|air/.test(mod)) atual = { modelo: mod, gb, precos: [], aberto: /open box|vitrine|asis|as is/i.test(l) }; continue; }
     if (!atual) continue;
     if (/mac ?book|ipad|watch|airpods|fonte|cabo/i.test(l)) { fecha(); continue; }
-    const m = l.match(/R\W{0,3}\$?\W{0,2}([\d.]{3,7})(?:,\d{2})?/i) || l.match(/[-–]\s*([\d.]{3,7})\s*$/);
-    if (m) { const v = dinheiro(m[1]); if (v >= 300 && v <= 60000) atual.precos.push(v); }
+    const m = l.match(/💰\s*([\d.]{3,7})/) || l.match(/R\W{0,3}\$?\W{0,2}([\d.]{3,7})(?:,\d{2})?/i) || l.match(/[-–]\s*([\d.]{3,7})\s*$/);
+    if (m) { const v = dinheiro(/^\d{1,3}(\.\d{3})+$/.test(m[1]) ? m[1].replace(/\./g, "") : m[1]); /* "14.500" = 14500 */ if (v >= 300 && v <= 60000) atual.precos.push(v); }
   }
   fecha(); return out.filter(x => !x.aberto).length ? { estado, itens: out.filter(x => !x.aberto) } : null;
 }
