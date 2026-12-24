@@ -9534,7 +9534,7 @@ function vlLinha(x){const ed=vlEdita(),id=esc(x.id),idade=vlIdade(x.data),cor=id
    <td class="${cor}" title="${x.data?mpData(x.data)+(x.hora?" às "+x.hora:""):"sem data"}"><b>${vlDia(x.data)}</b>${x.hora?`<small> ${esc(x.hora)}</small>`:""}</td>
    <td>${ed?inp("modelo",vlNome(x),165):`<b>${esc(vlNome(x))}</b>`}${x.novoTete?` <span class="vlnovo" title="Modelo que veio na lista do Tete e não existia na tabela">novo</span>`:""}</td>
    <td>${ed?inp("gb",x.gb||"",70):esc(x.gb||"")}</td>
-   ${ed?`<td class="num">${inp("custo",num(x.custo),80)}</td><td class="num">${inp("margem",x.margem>0?String(Math.round(x.margem*1000)/10).replace(".",","):"",54,"%")}</td><td class="num ${x.lucro>0?"c-ok":""}">${brl(x.lucro||0)}</td>`:""}
+   ${ed?`<td class="num ${x.lucro>0?"c-ok":""}"><b>${brl(x.lucro||0)}</b></td><td class="num">${inp("custo",num(x.custo),80)}</td><td class="num">${inp("margem",x.margem>0?String(Math.round(x.margem*1000)/10).replace(".",","):"",54,"%")}</td>`:""}
    <td class="num">${ed?inp("avista",num(x.avista),80):`<b>${brl(x.avista||0)}</b>`}</td><td class="num">${brl(x.parcelado||0)}</td><td class="num">${x.x12?brl(x.x12,2):"—"}</td>
    <td><span class="vlfonte ${x.fonte==="Tete"?"tete":x.fonte==="Planilha"?"plan":"man"}">${esc(x.fonte==="Planilha"?"Planilha (início)":x.fonte==="Tete"?"Lista do Tete":"Editado: "+(x.fonte||""))}</span></td>
    ${ed?`<td><button type="button" class="ghost sm vlapaga" data-vlapaga="${id}" title="Apagar este modelo">🗑</button></td>`:""}</tr>`}
@@ -9545,7 +9545,7 @@ function mpValores(){const V=S.vl;vlCarrega();
   const ab=G[V.aba]?V.aba:"semi",lista=G[ab].slice().sort((a,b)=>vlNome(a).localeCompare(vlNome(b),"pt-BR",{numeric:true})||String(a.gb).localeCompare(String(b.gb),"pt-BR",{numeric:true}));
   const hoje=L.filter(x=>x.data===TODAY).length,velhos=L.filter(x=>vlIdade(x.data)>3).length,ult=e=>U[e]?vlDia(U[e].dia)+" às "+U[e].hora:"ainda não";
   const bt=(k,t)=>`<button type="button" class="ghost sm vlab${ab===k?" on":""}" data-vlaba="${k}" aria-pressed="${ab===k}">${t} (${G[k].length})</button>`;
-  const cols=["Atualizado","Modelo","GB"].concat(ed?["Custo","Margem %","Lucro"]:[]).concat(["À vista","Parcelado","12x","Origem"]).concat(ed?[""]:[]);
+  const cols=["Atualizado","Modelo","GB"].concat(ed?["Lucro","Custo","Margem %"]:[]).concat(["À vista","Parcelado","12x","Origem"]).concat(ed?[""]:[]);
   const nv=V.novo&&ed?`<div class="card vlnovobox"><h3 style="margin-top:0">Novo modelo</h3><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
      <label class="f" style="flex:2;min-width:200px">Modelo<input id="vlnM" placeholder="iPhone 15 Pro Max" autocomplete="off"></label><label class="f" style="width:90px">GB<input id="vlnG" placeholder="256GB" autocomplete="off"></label>
      <label class="f" style="width:140px">Estado<select id="vlnE"><option value="SEMINOVO"${ab==="semi"?" selected":""}>Seminovo</option><option value="LACRADO"${ab!=="semi"?" selected":""}>Lacrado</option></select></label>
@@ -9581,9 +9581,9 @@ document.addEventListener("click",async e=>{const t=e.target;if(!t.closest)retur
   const d=t.closest("[data-vlapaga]");if(d){const id=d.dataset.vlapaga,D=S.vl.dados,i=D.itens.findIndex(x=>x.id===id);if(i<0)return;const it=D.itens[i];
     try{await vlPost({apaga:id});D.itens.splice(i,1);mpVai(false);setTimeout(vlFiltra,0);
       rcBarraDesfaz("🗑 "+vlNome(it)+" saiu da tabela",async()=>{try{await vlPost({volta:it});D.itens.push(it);mpVai(false);setTimeout(vlFiltra,0)}catch(x){toast("Não voltou: "+x.message)}})}catch(x){toast("Não apagou: "+x.message)}return}
-  if(t.closest("[data-vlcsv]")){const D=S.vl.dados;if(!D)return;const ed=vlEdita(),cab=["Data","Modelo","Tipo","GB","Estado"].concat(ed?["Custo","Margem","Lucro"]:[]).concat(["A vista","Parcelado","12x","Origem"]);
+  if(t.closest("[data-vlcsv]")){const D=S.vl.dados;if(!D)return;const ed=vlEdita(),cab=["Data","Modelo","Tipo","GB","Estado"].concat(ed?["Lucro","Custo","Margem"]:[]).concat(["A vista","Parcelado","12x","Origem"]);
     const n=v=>String(Math.round((+v||0)*100)/100).replace(".",","),q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-    const lin=D.itens.slice().sort((a,b)=>vlGrupo(a).localeCompare(vlGrupo(b))||vlNome(a).localeCompare(vlNome(b),"pt-BR",{numeric:true})).map(x=>[x.data?mpData(x.data):"",x.modelo,x.tipo,x.gb,x.estado].concat(ed?[n(x.custo),vlPct(x.margem),n(x.lucro)]:[]).concat([n(x.avista),n(x.parcelado),n(x.x12),x.fonte]).map(q).join(";"));
+    const lin=D.itens.slice().sort((a,b)=>vlGrupo(a).localeCompare(vlGrupo(b))||vlNome(a).localeCompare(vlNome(b),"pt-BR",{numeric:true})).map(x=>[x.data?mpData(x.data):"",x.modelo,x.tipo,x.gb,x.estado].concat(ed?[n(x.lucro),n(x.custo),vlPct(x.margem)]:[]).concat([n(x.avista),n(x.parcelado),n(x.x12),x.fonte]).map(q).join(";"));
     const b=new Blob(["\ufeff"+[cab.map(q).join(";")].concat(lin).join("\n")],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(b),l=document.createElement("a");l.href=u;l.download="valores-iphone-"+TODAY+".csv";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);return}});
 (()=>{const st=document.createElement("style");st.textContent=`.vltab td{vertical-align:middle}.vltab .vlin{padding:5px 7px!important;border-radius:8px!important;font-size:.85rem!important;min-height:0!important;text-align:right}
 .vltab .vlin[data-vlc=modelo],.vltab .vlin[data-vlc=gb]{text-align:left}.vltab .vlin.vlsalvando{opacity:.5}
