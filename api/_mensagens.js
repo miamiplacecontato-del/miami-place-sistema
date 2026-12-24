@@ -130,10 +130,17 @@ async function melhoraTexto(t) {
   } catch (_) { return orig; }
 }
 
+// 24/12/2026: mensagem mandada pelo NÚMERO (automação, disparo) chega como "55…@c.us", mas o cliente fala pela conversa "…@lid".
+// Sem isto ela ficava numa conversa separada e o vendedor não via. Vai para a conversa da última mensagem recebida desse telefone.
+async function conversaCerta(k, chat, deMim) {
+  if (!deMim || !/^[0-9]{12,13}@c[.]us$/.test(chat)) return chat;
+  try { const r = (await k.query("select chat from public.wa_mensagens where right(telefone, 8) = $1 and telefone = $2 and not de_mim and chat not like '%@g.us' order by criado_em desc limit 1", [chat.split("@")[0].slice(-8), chat.split("@")[0]])).rows[0]; return (r && r.chat) || chat; } catch (_) { return chat; }
+}
+
 // guarda 1 evento do WAHA. Ignora status, canais e mensagens de sistema sem conteúdo.
 async function salvar(b, et) {
   const ev = String(b.event || ""); if (ev !== "message" && ev !== "message.any") return { ok: true, ignorado: "evento" };
-  const p = b.payload || {}, deMim = !!p.fromMe, chat = String((deMim ? p.to : p.from) || p.from || "");
+  const p = b.payload || {}, deMim = !!p.fromMe; let chat = String((deMim ? p.to : p.from) || p.from || "");
   if (!p.id || !chat || /status@|@newsletter|@broadcast/.test(chat)) return { ok: true, ignorado: "chat" };
   const tipo = tipoDe(p), texto = String(p.body || (p._data && p._data.message && (p._data.message.conversation || (p._data.message.extendedTextMessage || {}).text)) || "");
   if (!texto && !p.hasMedia && tipo === "texto") return { ok: true, ignorado: "vazio" };
@@ -146,6 +153,7 @@ async function salvar(b, et) {
   const segundos = Number.isFinite(+am.seconds) && +am.seconds > 0 ? Math.round(+am.seconds) : (p.media && +p.media.duration > 0 ? Math.round(+p.media.duration) : null); // 14/12: p.media vem null em texto — antes quebrava e nada era salvo
   const k = await conecta();
   try {
+    chat = await conversaCerta(k, chat, deMim);
     await k.query(`insert into public.wa_mensagens (id, sessao, chat, telefone, contato, de_mim, tipo, texto, midia_url, midia_tipo, midia_nome, anuncio, ack, criado_em, segundos)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
       on conflict (id) do update set segundos = coalesce(public.wa_mensagens.segundos, excluded.segundos), midia_url = coalesce(public.wa_mensagens.midia_url, excluded.midia_url), ack = greatest(coalesce(public.wa_mensagens.ack,0), coalesce(excluded.ack,0)), telefone = coalesce(public.wa_mensagens.telefone, excluded.telefone), anuncio = coalesce(public.wa_mensagens.anuncio, excluded.anuncio)`,
@@ -168,4 +176,4 @@ async function ler(o) {
   } finally { await k.end().catch(() => {}); }
 }
 
-module.exports = { vendAssinatura, melhoraTexto, salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };
+module.exports = { conversaCerta, vendAssinatura, melhoraTexto, salvar, ler, telDe, tipoDe, conecta, arquivo, anexoUrl, wahaCfg };
