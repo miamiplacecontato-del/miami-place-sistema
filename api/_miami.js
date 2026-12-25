@@ -26,6 +26,28 @@ async function vendasComLucro(q, de, ate) {
   const VPr = V.length ? await q("select venda_id_mf id, max(parcela) parcela from public.venda_pagamentos where venda_id_mf = any($1::bigint[]) group by 1", [V.map(v => v.id)]) : [], prPor = {}; VPr.forEach(z => { prPor[+z.id] = +z.parcela || 0; }); V.forEach(v => { v.parcReal = prPor[+v.id] || 0; });
   return V.filter(v => !CX_IGN.has(String(v.id))).map(v => { if (v.fatc > 0.009) v.total = v.fatc; const l = lucroVenda(v, por[v.id] || []); return { ...v, lucro: l.lucro, semPag: l.semPag }; });
 }
+// 25/12/2026 (Paulo): FATURAMENTO DIVIDIDO — lacrado, seminovo, outros aparelhos, acessórios e assistência, cada um com o que entrou limpo, custo, lucro e margem.
+// O valor e o que entrou limpo da venda são repartidos pelo preço de cada item; brinde é custo do aparelho da venda. A soma das partes = total do painel.
+const PARTES = [["lacr", "iPhone lacrado"], ["semi", "iPhone seminovo"], ["outros", "Outros aparelhos"], ["acc", "Acessórios"], ["assist", "Assistência"]];
+function parteDe(i) {
+  const t = String(i.tipo || "").toUpperCase(), p = String(i.produto || "").toUpperCase().replace(/^[0-9]+ - /, ""), e = String(i.estado || "").toUpperCase();
+  if (/^ASSIST/.test(t)) return "assist";
+  if (t === "IPHONE" || (!t && /^(SN - )?IPHONE/.test(p))) return /NOVO|LACR/.test(e) && !/SEMI|USAD/.test(e) ? "lacr" : "semi";
+  if (/^(IPAD|APPLE ?WATCH|MAC|CELULAR)/.test(t || p)) return "outros";
+  return "acc";
+}
+function divide(L, itens, osP) {
+  const P = {}, por = {}; PARTES.forEach(([k, nome]) => { P[k] = { k, nome, fat: 0, liquido: 0, custo: 0, lucro: 0, qtd: 0 }; }); itens.forEach(i => (por[i.id] = por[i.id] || []).push(i));
+  for (const v of L) {
+    const it = (por[v.id] || []).map(i => ({ ...i, k: parteDe(i), vt: Math.max(0, +i.vt || 0), c: (+i.c || 0) * (+i.q || 0) })), pagos = it.filter(i => i.vt > 0.009), base = pagos.reduce((a, i) => a + i.vt, 0);
+    const maior = (pagos.length ? pagos : it).slice().sort((a, b) => b.vt - a.vt || b.c - a.c)[0], kM = maior ? maior.k : "acc", entrou = v.lucro + v.custo;
+    if (base) pagos.forEach(i => { const x = P[i.k]; x.fat += v.total * i.vt / base; x.liquido += entrou * i.vt / base; x.qtd += +i.q || 0; }); else { P[kM].fat += v.total; P[kM].liquido += entrou; }
+    let usado = 0; it.forEach(i => { P[i.vt > 0.009 ? i.k : kM].custo += i.c; usado += i.c; }); P[kM].custo += v.custo - usado;
+  }
+  const a = P.assist; a.fat += osP.recebido; a.liquido += osP.liquido; a.custo += osP.custo; a.qtd += osP.n;
+  const r = n => Math.round(n * 100) / 100, tot = L.reduce((s, v) => s + v.total, 0) + osP.recebido;
+  return PARTES.map(([k]) => { const x = P[k], lucro = x.liquido - x.custo; return { ...x, fat: r(x.fat), liquido: r(x.liquido), custo: r(x.custo), lucro: r(lucro), margem: x.liquido > 0 ? r(lucro / x.liquido * 100) : null, parte: tot > 0 ? r(x.fat / tot * 100) : 0 }; });
+}
 // Retorno (como a planilha RETORNO): cada venda com bruto, formas, parcelas, taxa da maquininha, líquido, retorno em conta, custo e lucro.
 // Mesma conta do lucro das vendas (lucroVenda); aqui só abre as partes.
 function detVenda(v, pgs) {
@@ -113,13 +135,14 @@ const consultas = {
     const F = require("./_financas"), osP = await F.osPeriodo(q, de, ate), osM = await F.osPeriodo(q, ini, hoje);
     const tk = { ticket: r.vendas ? r.fat / r.vendas : 0, lucroMedio: r.vendas ? r.lucro / r.vendas : 0 }; // ticket e lucro médio continuam só das vendas
     r.fat += osP.recebido; r.lucro += osP.lucro; r.custo += osP.custo; m.fat += osM.recebido; m.lucro += osM.lucro;
+    const IT = L.length ? await q("select venda_id_mf id, tipo, estado, produto, coalesce(quantidade,0)::float8 q, coalesce(valor_total,0)::float8 vt, coalesce(custo,0)::float8 c from public.venda_itens where loja_id=$1 and venda_id_mf = any($2::bigint[])", [LOJA, L.map(v => v.id)]) : [], partes = divide(L, IT, osP);
     const manut = { recebido: Math.round(osP.recebido * 100) / 100, lucro: Math.round(osP.lucro * 100) / 100, n: osP.n };
     const dia = +hoje.slice(8, 10), dm = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7), 0)).getUTCDate(), pj = x => x / Math.max(1, dia) * dm;
     const chartDe = de === ate ? ini : de, chartAte = de === ate ? hoje : ate, CH = de === ate ? M : L, porDia = {}; CH.forEach(v => { const x = porDia[v.dia] || (porDia[v.dia] = { d: v.dia, v: 0, n: 0 }); x.v += v.total; x.n++; });
     for (const [d0, o] of Object.entries((de === ate ? osM : osP).porDia)) { const x = porDia[d0] || (porDia[d0] = { d: d0, v: 0, n: 0 }); x.v += o.v; }
     const os = await q("select coalesce(situacao,'Sem situação') s, count(*)::int n from public.ordens_servico o where o.loja_id=$1 and not exists (select 1 from public.os_extra xx where xx.id_mf=o.id_mf and xx.dados->>'excluida'='true') and left(dados->>'dataCriacao',10) between $2 and $3 group by 1 order by 2 desc", [LOJA, chartDe, chartAte]);
     const fora = (await q("select count(*)::int n, coalesce(sum(total),0)::float8 soma from public.vendas where loja_id=$1 and status='concluido' and data::date between $2::date and $3::date and id_mf = any($4::bigint[])", [LOJA, de, ate, [...CX_IGN]]))[0];
-    return { de, ate, fora, ...r, manut, ...tk, liquido: r.custo + r.lucro, pct: r.custo + r.lucro > 0 ? r.lucro / (r.custo + r.lucro) * 100 : 0, proj: { fat: pj(m.fat), lucro: pj(m.lucro), vendas: pj(m.vendas), qtd: pj(m.qtd) }, grafico: { de: chartDe, ate: chartAte, dias: Object.values(porDia) }, os, ultimas: L.slice(0, 30).map(v => ({ id: v.id, data: v.data, vendedor: v.vendedor, cliente: v.cliente, resumo: v.resumo, produtos: v.produtos, desconto: v.desconto, total: v.total, lucro: v.lucro, semPag: v.semPag })) };
+    return { de, ate, fora, ...r, manut, partes, ...tk, liquido: r.custo + r.lucro, pct: r.custo + r.lucro > 0 ? r.lucro / (r.custo + r.lucro) * 100 : 0, proj: { fat: pj(m.fat), lucro: pj(m.lucro), vendas: pj(m.vendas), qtd: pj(m.qtd) }, grafico: { de: chartDe, ate: chartAte, dias: Object.values(porDia) }, os, ultimas: L.slice(0, 30).map(v => ({ id: v.id, data: v.data, vendedor: v.vendedor, cliente: v.cliente, resumo: v.resumo, produtos: v.produtos, desconto: v.desconto, total: v.total, lucro: v.lucro, semPag: v.semPag })) };
   },
   async grafico(q, b) {
     const de = dataOk(b.de), ate = dataOk(b.ate); if (!de || !ate) throw new Error("Período inválido");

@@ -141,6 +141,7 @@ VIEWS.hoje=()=>{if(mpEhVendApp())return vendHoje();const e=ESCALA[wd];const proc
   const mm=metaMes(TODAY.slice(0,7));const ms=S.vendas?M(rowsBetween(monthStart(TODAY),TODAY)):null;
   const cx=S.vendas?cxHoje():null;
   return`${opCard(ms,mm)}
+  ${fdCard(monthStart(TODAY),TODAY,mesNome(TODAY)+", até hoje")}
   ${vendFinCard()}
   <div class="atalhos">${atalhosHoje(cx).concat(atalhosExtra()).filter(([k])=>k!=="caixa"&&k!=="estudos").map(([k,n,s])=>`<a class="atalho" href="#${k}">${ico(k)}<span><b>${n}</b></span></a>`).join("")}</div>
   ${cx&&cx.n?`<a class="card" href="#caixa" style="display:block;text-decoration:none;color:inherit"><div class="row sp"><h3>Caixa de hoje</h3><span class="small muted">ver Caixa ›</span></div><div class="row" style="gap:18px;flex-wrap:wrap"><span>PIX/dinheiro <b class="c-good">${kbrl(cx.hora)}</b></span><span>Cartão <b>${kbrl(cx.cartao)}</b></span><span>Troca <b class="${cx.troca?"c-warn":""}">${kbrl(cx.troca)}</b></span></div></a>`:""}
@@ -300,6 +301,7 @@ VIEWS.metas=()=>{if(!S.vendas)return srcErr(S.vendasErr)+loadingCard();
    ${kpi("Taxa de cartão",kbrl(mt.taxa),`${pct(mt.pago?mt.taxa/mt.pago:0)} do valor pago pelo cliente`)}
    ${cur?kpi("Últimos 7 dias",kbrl(l7.fat),`${l7.vendas} vendas · semana anterior ${kbrl(p7.fat)} ${delta(l7.fat,p7.fat)}`):kpi("Canceladas",mt.canV,mt.canV?kbrl(mt.canFat)+" em vendas desfeitas":"nenhuma",mt.canV?"warn":"")}
   </div>
+  ${fdCard(ini,fim,mesNome(ini)+(cur?", até hoje":""))}
   <div class="card"><div class="row sp"><h3>Acessórios <small>${mesNome(ini)}${cur?", até hoje":""}</small></h3><span class="small">${delta(am.fat,ap.fat)||""}</span></div>
    <div class="grid g3 kpi3">${kpi("Faturado",kbrl(am.fat),`${pct(mt.fat?am.fat/mt.fat:0,0)} do faturamento da loja`)}${kpi("Lucro",kbrl(am.luc),"margem "+pct(am.marg,0))}${kpi("Unidades",num(am.q),`${nomeAnt.slice(0,3)}: ${num(ap.q)} un. · ${kbrl(ap.fat)}`)}</div>
    <h3 style="margin-top:12px">Mês a mês</h3>
