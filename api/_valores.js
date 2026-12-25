@@ -2,13 +2,27 @@
 // Base = planilha "VALORES" do Google (mesmas colunas: data de atualização, modelo, tipo, GB, estado, custo, margem, à vista, parcelado, 12x).
 // Por cima: a LISTA DO TETE no grupo "Geral Miami Place" (seminovos e lacrados). Quando ele manda, o custo do modelo vira o da lista,
 // com a data de hoje, e à vista / parcelado / 12x são recalculados com a MESMA margem da linha da planilha.
-// Todo dia (seg-sáb) às 10h o WhatsApp da loja pede a lista no grupo; sem resposta, cobra de novo às 11h30 e às 14h. Chegou → avisa o Paulo no app.
+// Todo dia (seg-sáb) às 10h o WhatsApp da loja pede a lista no grupo; sem resposta, cobra a cada 1h30 até ela chegar (última 18h30),
+// sempre com texto diferente (25/12/2026, Paulo). Não cobra no Natal nem em 1º de janeiro. Chegou → avisa o Paulo no app.
 const PLANILHA = "https://docs.google.com/spreadsheets/d/15owgGkR886xeBX4oi-gWQrhcdg-3vUz109s1PFPeGa4/export?format=csv&gid=437099498";
 const GRUPO = "120363405254128660@g.us", TETE = "Tete Prado";
-const COBRA = [[10, 0], [11, 30], [14, 0]];
-const MSG_COBRA = ["Bom dia, Tete! 🙏 Pode mandar a lista de hoje de *seminovos* e de *lacrados*, por favor?",
-  "Tete, conseguiu ver a lista de hoje? Precisamos dos valores de *seminovo* e *lacrado* para passar aos clientes 🙏",
-  "Tete, ainda estamos sem a lista de hoje (*seminovo* e *lacrado*). Consegue mandar quando puder? Obrigado! 🙏"];
+const COBRA = [[10, 0], [11, 30], [14, 0], [15, 30], [17, 0], [18, 30]];
+const FECHADO = ["12-25", "01-01"]; // mês-dia em que a loja não abre
+// uma linha por horário; o texto do horário troca a cada dia. {q} = o que ainda falta
+const MSG_COBRA = [
+  ["Bom dia, Tete! 🙏 Pode mandar a lista de hoje de {q}, por favor?", "Bom dia, Tete! Tudo certo? Quando puder, manda pra gente os valores de hoje de {q} 🙏", "Tete, bom dia! Já tem a lista de {q} de hoje?"],
+  ["Tete, conseguiu ver a lista de hoje? Precisamos dos valores de {q} para passar aos clientes 🙏", "Oi, Tete! Passando pra lembrar da lista de {q} de hoje 🙏", "Tete, já temos cliente perguntando preço. Consegue mandar a lista de {q}?"],
+  ["Boa tarde, Tete! Ainda estamos sem a lista de {q}. Consegue mandar quando puder? 🙏", "Tete, boa tarde! Falta só a lista de {q} pra gente atualizar os preços de hoje.", "Boa tarde, Tete! Conseguiu separar os valores de {q}?"],
+  ["Tete, a lista de {q} ainda não chegou aqui. Dá pra mandar agora à tarde? 🙏", "Oi, Tete! Seguimos no aguardo dos valores de {q} pra fechar com os clientes de hoje.", "Tete, consegue dar uma olhada na lista de {q} pra gente?"],
+  ["Tete, estamos passando preço sem a lista de hoje. Manda a de {q} assim que der, por favor 🙏", "Tete, ainda dá tempo de pegar os clientes do fim da tarde. Consegue mandar a lista de {q}?", "Oi, Tete! Alguma previsão da lista de {q}?"],
+  ["Tete, última lembrança de hoje: faltou a lista de {q}. Se conseguir mandar ainda hoje, ajuda muito 🙏", "Tete, fechando o dia por aqui e ainda sem a lista de {q}. Consegue mandar hoje à noite?", "Boa noite, Tete! Se der, manda ainda hoje a lista de {q} 🙏"]];
+// decide a cobrança do momento: { i, texto } ou null
+function cobranca(a, temSemi, temLacr, cob) {
+  if (a.dow === "Sun" || FECHADO.includes(a.dia.slice(5)) || (temSemi && temLacr)) return null;
+  const min = a.h * 60 + a.m, i = COBRA.findIndex(([h, m], j) => min >= h * 60 + m && min < h * 60 + m + 50 && !cob.includes(j)); if (i < 0) return null;
+  const q = !temSemi && !temLacr ? "*seminovos* e de *lacrados*" : !temSemi ? "*seminovos*" : "*lacrados*", V = MSG_COBRA[i];
+  return { i, texto: V[Math.floor(Date.parse(a.dia) / 864e5) % V.length].replace("{q}", q) };
+}
 
 const agoraBR = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(new Date()).map(x => [x.type, x.value])); return { dia: `${p.year}-${p.month}-${p.day}`, h: +p.hour, m: +p.minute, dow: p.weekday }; };
 const dinheiro = s => { const t = String(s || "").replace(/[^0-9,.-]/g, ""); if (!t) return 0; return +(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0; };
@@ -145,13 +159,10 @@ async function mandaGrupo(db, texto) {
 // relógio (a cada ~2 min): puxa lista nova; nos horários, cobra se ainda não veio a de hoje
 async function tick(db) {
   const out = {}; try { out.tete = await puxaTete(db); } catch (e) { out.erroTete = e.message; }
-  const a = agoraBR(); if (a.dow === "Sun") return out;
+  const a = agoraBR();
   const ult = JSON.parse((await db.hget("valores:tete", "ultimas").catch(() => null)) || "{}"), temSemi = ult.SEMINOVO && ult.SEMINOVO.dia === a.dia, temLacr = ult.LACRADO && ult.LACRADO.dia === a.dia;
-  if (temSemi && temLacr) return out;
-  const cob = JSON.parse((await db.hget("valores:cobranca", a.dia).catch(() => null)) || "[]"), min = a.h * 60 + a.m;
-  const i = COBRA.findIndex(([h, m], j) => min >= h * 60 + m && min < h * 60 + m + 50 && !cob.includes(j)); if (i < 0) return out;
-  const falta = !temSemi && !temLacr ? "" : !temSemi ? "\n(a de *lacrados* já chegou, falta a de *seminovos*)" : "\n(a de *seminovos* já chegou, falta a de *lacrados*)";
-  try { await mandaGrupo(db, MSG_COBRA[i] + falta); cob.push(i); await db.hset("valores:cobranca", a.dia, JSON.stringify(cob)); out.cobrou = i + 1; } catch (e) { out.erroCobranca = e.message; }
+  const cob = JSON.parse((await db.hget("valores:cobranca", a.dia).catch(() => null)) || "[]"), c = cobranca(a, temSemi, temLacr, cob); if (!c) return out;
+  try { await mandaGrupo(db, c.texto); cob.push(c.i); await db.hset("valores:cobranca", a.dia, JSON.stringify(cob)); out.cobrou = c.i + 1; } catch (e) { out.erroCobranca = e.message; }
   return out;
 }
-module.exports = { tabela, salva, garanteTab, tick, puxaTete, leLista, lePlanilha, chave, modeloDe, gbDe, precos, GRUPO };
+module.exports = { tabela, salva, garanteTab, tick, cobranca, puxaTete, leLista, lePlanilha, chave, modeloDe, gbDe, precos, GRUPO };
