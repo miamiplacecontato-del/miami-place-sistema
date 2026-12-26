@@ -229,6 +229,8 @@ async function anda(k, db, e, a, cfgW, ate) {
           if (!teste) await dorme(1500 + Math.floor(Math.random() * 2500)); // entre um envio e outro: intervalo aleatório (1,5 a 4 s), como gente — anti-banimento
         }
         if (falhou) { L("erro", falhou); if (o.errorNextBlockId) { id = o.errorNextBlockId; continue; } return await fecha("erro", { bloco: id }); }
+        // 26/12/2026: grava na hora que este bloco já foi enviado; se o processo morrer, a volta continua do próximo e não repete a mensagem
+        if (!botoes) await k.query("update public.diana_exec set bloco=$2, dados=$3, log=(log || $4::jsonb), atualizado_em=now() where id=$1 and status='rodando'", [e.id, o.nextBlockId || null, JSON.stringify(e.dados || {}), JSON.stringify(log.splice(0))]);
         if (botoes) { L("espera", "esperando a resposta do cliente"); return await fecha("resposta", { bloco: id, aguarda: { botoes: botoes.map(x => ({ t: x.text, to: x.nextBlockId || null })), senao: o.nextBlockId || null, desde: Date.now(),
           // 15/12/2026 (funil de Natal): "se não responder em X horas, segue para outro bloco" — mensagem com noReplyNextBlockId + noReplyHours
           ...(o.noReplyNextBlockId ? { semResp: o.noReplyNextBlockId, prazo: Date.now() + Math.max(1, +o.noReplyHours || 24) * 36e5 } : {}) } }); }
@@ -313,7 +315,7 @@ async function anda(k, db, e, a, cfgW, ate) {
 async function tick(maxMs) {
   const db = store(); if (!db || !process.env.SUPABASE_DB_URL) return { ok: false, motivo: "sem banco" };
   const agora = Date.now(), tr = +(await db.hget("diana:tick", "em")) || 0;
-  if (agora - tr < 290000 && !(await db.hget("diana:tick", "livre"))) return { ok: true, ocupado: true };
+  if (agora - tr < Math.max(120000, (maxMs || 240000) + 50000) && !(await db.hget("diana:tick", "livre"))) return { ok: true, ocupado: true };
   await db.hset("diana:tick", "em", String(agora)); await db.hdel("diana:tick", "livre");
   const ate = agora + (maxMs || 240000); let feitas = 0, resta = 0;
   try {

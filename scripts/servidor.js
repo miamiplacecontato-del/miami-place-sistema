@@ -167,7 +167,9 @@ function trabalhador() {
         if (req.body && req.body.op === "relogio") {
           const h = String(req.headers.authorization || ""), t = h.startsWith("Bearer ") ? h.slice(7) : "", A = process.env.API_TOKEN, C = process.env.CRON_SECRET;
           if (!t || !((A && t === A) || (C && t === C))) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end('{"error":{"code":"unauthorized","message":"Faça login."}}'); }
-          process.send({ tipo: "filho", nome: "relogio", caminho: "/api/ads", metodo: "POST", corpo: req.body });
+          // 26/12/2026: a fila da DIANA roda num processo só dela (junto com as outras tarefas ele estourava a memória e morria entre o texto e o áudio)
+          process.send({ tipo: "filho", nome: "diana", caminho: "/api/crm", metodo: "POST", corpo: { op: "diana", acao: "tick", maxMs: 75000 } });
+          process.send({ tipo: "filho", nome: "relogio", caminho: "/api/ads", metodo: "POST", corpo: { ...req.body, semDiana: true } });
           res.writeHead(200, { "Content-Type": "application/json" }); return res.end('{"ok":true,"emSegundoPlano":true}');
         }
       }

@@ -737,7 +737,7 @@ module.exports = async (req, res) => {
           (async () => { try { if (await vez("conectores", 100000)) R.conectores = await require("./_conectores").tick(db); } catch (e) { R.conectores = { erro: e.message }; } })(),
           (async () => { try { if (await vez("negocios", 100000)) R.negocios = await require("./_negocios").tick(db); } catch (e) { R.negocios = { erro: e.message }; } })(),
           (async () => { try { if (await vez("dcespelho", 100000)) R.dcespelho = await require("./_dcespelho").tick(db, 50000); } catch (e) { R.dcespelho = { erro: e.message }; } })(),
-          (async () => { try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),
+          (async () => { if (b.semDiana) return; try { R.diana = await require("./_dianaexec").tick(60000); } catch (e) { R.diana = { erro: e.message }; } })(),
           (async () => { try { if (await vez("tendencias", 600000)) R.tendencias = await require("./_tendencias").tick(db); } catch (e) { R.tendencias = { erro: e.message }; } })(),
           (async () => { try { if (await vez("chegada", 590000)) R.chegada = await require("./_chegada").tick(db); } catch (e) { R.chegada = { erro: e.message }; } })(),
           (async () => { try { if (await vez("analise", 110000)) R.analise = await require("./_analise").aquece(db, { max: 3, maxMs: 60000 }); } catch (e) { R.analise = { erro: e.message }; } })(),
