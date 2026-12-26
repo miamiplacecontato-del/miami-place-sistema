@@ -59,24 +59,33 @@ async function lePlanilha(db, forca) {
   } catch (e) { if (c) return { ...c, erro: e.message }; throw e; }
 }
 
+// preço escrito de qualquer jeito: "14.500", "8900", "R$4.590,00", "R$10,650,00" (vírgula no milhar), "R$ 8,050,0" → número
+function valorLista(t) {
+  t = String(t || "").replace(/[.,]+$/, ""); const m = t.match(/^(\d{1,3}(?:[.,]\d{3})+)(?:[.,]\d{1,2})?$/); if (m) return +m[1].replace(/[.,]/g, "");
+  const n = t.match(/^(\d{3,6})(?:[.,]\d{1,2})?$/); return n ? +n[1] : 0;
+}
 // ---- lista do Tete (texto do WhatsApp) → [{modelo, gb, estado, custo}] ----
 function leLista(txt) {
   const T = String(txt || ""), semi = /SEMI ?NOVO/i.test(T.slice(0, 200)), lacr = /Atualiza[çc][ãa]o IPhone|NOVOS LACRADOS|LACRAD/i.test(T.slice(0, 200));
-  if (!semi && !lacr) return null;
+  // 26/12/2026: lista de lacrados SEM título (só modelos e preços). Só vale se nada no texto indicar usado e todos os modelos forem do 16 pra cima
+  const semTitulo = !semi && !lacr;
+  if (semTitulo && (!/iphone/i.test(T) || /SEMI|USAD|VITRINE|OPEN BOX|AS{1,2} ?IS\b|GRADE|BATERIA|BATTERIA|🔋|GARANTIA/i.test(T))) return null;
   const estado = semi ? "SEMINOVO" : "LACRADO", out = [], linhas = T.split(/\n/);
   let atual = null;
   const fecha = () => { if (atual && atual.precos.length) out.push({ modelo: atual.modelo, gb: atual.gb, estado, custo: Math.min(...atual.precos), aberto: atual.aberto }); atual = null; };
   for (const l0 of linhas) {
     // 24/12/2026: lista da loja Rosa ("🟪*18 PRO MAX 256GB LL/A*" + "🟪PRETO💰8900💰", ❌ = sem estoque): tira o código da região e o "com chip" do nome
-    const l = l0.replace(/[*_`~]/g, "").replace(/\b(LL|AH|HN)(\s*\/\s*A)?\b|\bCOM CHIP\b/g, " ").trim(); if (!l) continue;
+    const l = l0.replace(/[*_`~]/g, "").replace(/\b(LLA|LL|AH|HN)(\s*\/\s*A)?\b|\bCOM CHIP\b/g, " ").replace(/(\d)\s*(TERA\s*(GB)?|TGB)(?![a-z])/gi, "$1TB ").replace(/^(\W*)PHONE\b/i, "$1IPHONE").trim(); if (!l) continue;
     const ehModelo = /iphone/i.test(l) && /\d/.test(l) && !/R\s?\$|\s-\s*\d{3,}/.test(l) || /^\W*(1[1-9]|2\d)\s*(e|pro|plus|max|air|mini)?\b.*(\b\d+\s*(gb|g|tb|t)\b|\b(128|256|512)\b)/i.test(l) && !/\s-\s*\d{3,}|💰/.test(l);
-    if (ehModelo) { fecha(); const gb = gbDe(l), mod = modeloDe(l); if (gb && mod && /^\d|duo|air/.test(mod)) atual = { modelo: mod, gb, precos: [], aberto: /open box|vitrine|asis|as is/i.test(l) }; continue; }
+    if (ehModelo) { fecha(); const gb = gbDe(l), mod = modeloDe(l.replace(/\bAB\b|\bAS{1,2} ?IS\b/g, " ")); if (gb && mod && /^\d|duo|air/.test(mod)) atual = { modelo: mod, gb, precos: [], aberto: /open box|vitrine|as{1,2}is|as is/i.test(l) }; continue; }
     if (!atual) continue;
+    if (/^\W*AS{1,2} ?IS\b/i.test(l) && !atual.precos.length) { atual.aberto = true; continue; } // "ASSIS 100%" na linha de baixo do modelo
     if (/mac ?book|ipad|watch|airpods|fonte|cabo/i.test(l)) { fecha(); continue; }
-    const m = l.match(/💰\s*([\d.]{3,7})/) || l.match(/R\W{0,3}\$?\W{0,2}([\d.]{3,7})(?:,\d{2})?/i) || l.match(/[-–]\s*([\d.]{3,7})\s*$/);
-    if (m) { const v = dinheiro(/^\d{1,3}(\.\d{3})+$/.test(m[1]) ? m[1].replace(/\./g, "") : m[1]); /* "14.500" = 14500 */ if (v >= 300 && v <= 60000) atual.precos.push(v); }
+    const m = l.match(/💰\s*(\d[\d.,]{2,})/) || l.match(/R\W{0,3}\$?\W{0,2}(\d[\d.,]{2,})/i) || l.match(/[-–]\s*(\d[\d.,]{2,})\s*$/);
+    if (m) { const v = valorLista(m[1]); if (v >= 300 && v <= 60000) atual.precos.push(v); }
   }
-  fecha(); return out.filter(x => !x.aberto).length ? { estado, itens: out.filter(x => !x.aberto) } : null;
+  fecha(); const itens = out.filter(x => !x.aberto); if (!itens.length || semTitulo && itens.some(x => (parseInt(x.modelo, 10) || 0) < 16)) return null;
+  return { estado, itens };
 }
 
 async function pg() { const { Client } = require("pg"); const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); return k; }
@@ -110,7 +119,8 @@ async function puxaTete(db, { dias = 3, avisa = true } = {}) {
   const pend = R.filter(r => !feitas.has(r.id)); if (!pend.length) return { lidas: R.length, novas };
   const T = await garanteTab(db); let mud = 0, add = 0;
   for (const r of pend) {
-    feitas.add(r.id); const L = leLista(r.texto); if (!L) continue;
+    feitas.add(r.id); const L = leLista(r.texto);
+    if (!L) { if (/iphone/i.test(r.texto) && /R\s?\$|💰/.test(r.texto)) await db.hset("valores:tete", "naoLida", JSON.stringify({ dia: r.dia, hora: r.hora })); continue; }
     for (const x of L.itens) {
       const ch = chave(x.modelo, x.gb, x.estado), q = r.dia + " " + r.hora;
       const linhas = T.itens.filter(i => chave(i.modelo, i.gb, i.estado) === ch);
@@ -156,13 +166,24 @@ async function mandaGrupo(db, texto) {
   const r = await fetch(`${w.url}/api/sendText`, { method: "POST", signal: AbortSignal.timeout(20000), headers: { "X-Api-Key": w.key, "Content-Type": "application/json" }, body: JSON.stringify({ session: w.sessao, chatId: GRUPO, text: texto }) });
   if (!r.ok) throw new Error("WhatsApp " + r.status + " " + (await r.text().catch(() => "")).slice(0, 120)); return true;
 }
+// 26/12/2026 (Paulo): não cobrar se o Tete já respondeu que hoje não tem lista, ou se mandou uma lista que o sistema não conseguiu ler (aí avisa só o Paulo)
+const dizSemLista = t => { t = String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); return t.length < 90 && !/\bainda\b|daqui a pouco|ja mando|vou mandar|mais tarde/.test(t) && /\b(nao tem|nao tenho|nao vai ter|sem) (a )?(nova )?lista|\b(mesma|pode usar|usa|usar) (a )?(lista|antiga|de ontem)|^antiga\W*$/.test(t); };
+async function motivoNaoCobrar(db, dia) {
+  const nl = JSON.parse((await db.hget("valores:tete", "naoLida").catch(() => null)) || "null"); if (nl && nl.dia === dia) return "naoLida";
+  const k = await pg(); let R; try { R = (await k.query(`select texto from public.wa_mensagens where chat=$1 and contato=$2 and length(coalesce(texto,'')) between 1 and 90 and (criado_em at time zone 'America/Sao_Paulo')::date = $3::date`, [GRUPO, TETE, dia])).rows; } finally { await k.end().catch(() => {}); }
+  return R.some(r => dizSemLista(r.texto)) ? "semLista" : "";
+}
 // relógio (a cada ~2 min): puxa lista nova; nos horários, cobra se ainda não veio a de hoje
 async function tick(db) {
   const out = {}; try { out.tete = await puxaTete(db); } catch (e) { out.erroTete = e.message; }
   const a = agoraBR();
   const ult = JSON.parse((await db.hget("valores:tete", "ultimas").catch(() => null)) || "{}"), temSemi = ult.SEMINOVO && ult.SEMINOVO.dia === a.dia, temLacr = ult.LACRADO && ult.LACRADO.dia === a.dia;
   const cob = JSON.parse((await db.hget("valores:cobranca", a.dia).catch(() => null)) || "[]"), c = cobranca(a, temSemi, temLacr, cob); if (!c) return out;
+  let mot; try { mot = await motivoNaoCobrar(db, a.dia); } catch (e) { out.erroCobranca = e.message; return out; } // na dúvida, não manda; tenta na próxima volta
+  if (mot) { await db.hset("valores:cobranca", a.dia, JSON.stringify(COBRA.map((_, i) => i))); out.semCobrar = mot;
+    if (mot === "naoLida") { try { await require("./push").alerta(db, "📋 Não consegui ler uma lista do Tete", "Parei de cobrar no grupo hoje. Confira os preços em VALORES IPHONE."); } catch (_) {} }
+    return out; }
   try { await mandaGrupo(db, c.texto); cob.push(c.i); await db.hset("valores:cobranca", a.dia, JSON.stringify(cob)); out.cobrou = c.i + 1; } catch (e) { out.erroCobranca = e.message; }
   return out;
 }
-module.exports = { tabela, salva, garanteTab, tick, cobranca, puxaTete, leLista, lePlanilha, chave, modeloDe, gbDe, precos, GRUPO };
+module.exports = { tabela, salva, garanteTab, tick, cobranca, dizSemLista, puxaTete, leLista, lePlanilha, chave, modeloDe, gbDe, precos, GRUPO };

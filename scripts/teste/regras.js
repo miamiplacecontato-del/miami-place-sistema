@@ -66,6 +66,10 @@ const TEXTO = [
     for (const f of ["api/_analise.js", "api/_mkt.js", "src/17j-diana-marketing.js", "src/19-acesso-site-os.js", "src/22b-pre-resposta.js"])
       if (/(3|6|12) ?meses de garantia da loja/i.test(ler(f))) return false; return true; }],
 ];
+// 26/12/2026: lista do Tete sem a palavra "lacrado" e com preço "R$10,650,00" não era lida, e o grupo era cobrado o dia todo
+TEXTO.push(["lista do Tete: lacrados sem título e preço com vírgula no milhar", () => { const L = require("../../api/_valores").leLista("🔥 IPHONE 18 PRO MAX— 512GB\n🖤 Black —R$10,650,00\n🔥 IPHONE 18 PRO— 256GB\n🍷 Burgundy — R$ 8,050,0"); return L.estado === "LACRADO" && L.itens.length === 2 && L.itens[0].custo === 10650 && L.itens[1].custo === 8050; }],
+  ["lista do Tete: usado sem título não vira lacrado", () => require("../../api/_valores").leLista("IPHONE 16 PRO 256GB\nGRADE A+ 🔋90%\nPreto R$4,250,00") === null],
+  ["Tete disse que não tem lista: não cobrar", () => { const d = require("../../api/_valores").dizSemLista; return d("Não tem lista atualizada") && d("Antiga") && !d("não tem lista ainda, já mando"); }]);
 for (const [nome, ok] of TEXTO) { let v = false; try { v = ok(); } catch (_) {} if (!v) { falhas++; console.error("✗ " + nome); } else console.log("✓ " + nome); }
 
 if (falhas) { console.error("\n" + falhas + " regra(s) da loja quebrada(s) — NÃO publicar."); process.exit(1); }
