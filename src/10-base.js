@@ -10,6 +10,8 @@ if(!MP_SITE){const VELHO=/Mercado Fone/gi,NOVO="Miami Phone",troca=t=>t.replace(
   const al=window.alert.bind(window),cf=window.confirm.bind(window),pr=window.prompt.bind(window);window.alert=m=>al(troca(String(m)));window.confirm=m=>cf(troca(String(m)));window.prompt=(m,d)=>pr(troca(String(m)),d)}
 if(MP_SITE){document.documentElement.classList.add("mpsite");document.title="Miami Phone";{const f=document.createElement("link");f.rel="stylesheet";f.href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";document.head.appendChild(f);const g=document.createElement("link");g.rel="stylesheet";g.href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";document.head.appendChild(g)}const si=window.setInterval.bind(window);window.siVivo=si;window.setInterval=(f,ms,...a)=>ms>=5000?0:si(f,ms,...a)}
 // relógio que SEMPRE roda (o site corta os relógios ≥5 s para economizar; o atendimento ao vivo e a atualização do app precisam deles)
+// 27/12/2026: o Windows às vezes não diz o tipo do arquivo (.MOV do iPhone vinha vazio e virava "foto") → olha também o final do nome
+function arqTipo(f){const t=String(f&&f.type||""),n=String(f&&f.name||"");return/^video\//.test(t)||!/^(image|audio)\//.test(t)&&/\.(mov|mp4|m4v|webm|3gp|avi|mkv|hevc)$/i.test(n)?"video":/^audio\//.test(t)||!/^image\//.test(t)&&/\.(mp3|m4a|ogg|oga|opus|wav|aac)$/i.test(n)?"audio":"foto"}
 if(!window.siVivo)window.siVivo=window.setInterval.bind(window);
 // 12/12 (Lia): no celular, se o app vai para segundo plano no meio de uma busca, ela pode nunca terminar e a lista de conversas para de atualizar.
 // Toda leitura (GET) das conversas desiste em 20 s; assim o relógio solta a trava e tenta de novo.

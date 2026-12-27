@@ -452,6 +452,7 @@ module.exports = async (req, res) => {
       if (acao === "remover") { await db.hdel("diana:autos", String(b.id || "")); await db.hdel("diana:disparos", String(b.id || "")); return send(res, 200, { ok: true }); }
       if (acao === "log") { const raw = await db.hget("diana:disparos", String(b.id || "")); return send(res, 200, raw ? JSON.parse(raw) : { n: 0, ultimo: null, itens: [] }); }
       // motor novo (blocos do DataCrazy): fila de execuções no banco
+      if (acao === "prepara") return send(res, 200, await require("./_responde").prepara(db, b.ids)); // 27/12: respostas prontas (chamado pelo servidor)
       if (/^(tick|exec_manual|execs|exec_parar|etiqueta|contato_ver|gancho_url|sellflux_url|regras_ver|regras_salva)$/.test(acao)) {
         const X = require("./_dianaexec");
         try {

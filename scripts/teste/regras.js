@@ -76,6 +76,10 @@ TEXTO.push(["iPhone 16 normal continua lacrado: IA não pode dizer que saiu de l
     && !f("O 16 Pro Max não é mais fabricado lacrado") && !f("O 15 Pro não existe mais lacrado, mas tenho o 17 Pro") && !f("Tenho o iPhone 16 lacrado em 12x") && /CONTINUAM EXISTINDO LACRADOS: iPhone 16/.test(P.texto()); }]);
 TEXTO.push(["lista do Tete lida pela metade é avisada", () => { const f = require("../../api/_valores").leLista, b = "SEMINOVOS\n📌 IPHONE 16 PRO 256GB\nPreto R$4,250,00\n";
   return f(b + "Azul R$4,250,00\n".repeat(6)).parcial === false && f(b + "MACBOOK AIR\n" + "Azul R$4,250,00\n".repeat(6)).parcial === true; }]);
+// 27/12/2026: IA mandou 12x de R$ 824,92 (tabela velha) e a calculadora dava R$ 856,48
+TEXTO.push(["preço da IA = calculadora (VALORES IPHONE + taxa de 12x)", () => { const P = require("../../api/_precos"), n = Date.parse("2026-12-27T12:00:00Z"), b = { tipo: "IPHONE", estado: "LACRADO", gb: "256GB", data: "2026-12-24" };
+  const L = P.deValores([{ ...b, modelo: "iPhone 17 Pro 256GB", avista: 9250 }, { ...b, modelo: "iPhone 17 Pro USA 256GB", avista: 9000 }, { ...b, modelo: "iPhone 16 Pro 256GB", avista: 7880 }, { ...b, modelo: "iPhone 18 Pro 256 GB", avista: 10060, data: "2026-10-01" }], "", n);
+  return L.length === 1 && L[0].modelo === "iPhone 17 Pro" && P.parcela(L[0].preco) === 856.48 && /"12":10,/.test(ler("src/10-base.js")); }]);
 for (const [nome, ok] of TEXTO) { let v = false; try { v = ok(); } catch (_) {} if (!v) { falhas++; console.error("✗ " + nome); } else console.log("✓ " + nome); }
 
 if (falhas) { console.error("\n" + falhas + " regra(s) da loja quebrada(s) — NÃO publicar."); process.exit(1); }

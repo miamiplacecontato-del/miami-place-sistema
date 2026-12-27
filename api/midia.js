@@ -114,14 +114,11 @@ async function libVideo(req, res) {
   try {
     const k = await require("./_mensagens").conecta();
     try {
-      const R = (await k.query("select i, dados from public.midia_partes where up=$1 order by i", [b.up])).rows;
-      await k.query("delete from public.midia_partes where up=$1 or em < now() - interval '2 hours'", [b.up]).catch(() => {});
-      if (!R.length || (+b.partes && R.length !== +b.partes) || R.some((r, n) => r.i !== n)) throw new Error("o vídeo não chegou inteiro, suba de novo");
-      fs.writeFileSync(ent, Buffer.concat(R.map(r => r.dados)));
+      await juntaPartes(k, b, ent, "o vídeo não chegou inteiro, suba de novo");
     } finally { await k.end().catch(() => {}); }
     const tam = fs.statSync(ent).size, jaServe = tam <= LIMITE_WPP && /^video\/mp4$/i.test(String(b.mime || ""));
     if (!jaServe) await diminui(ent, sai);
-    const buf = fs.readFileSync(jaServe ? ent : sai), arq = crypto.randomBytes(12).toString("hex"), nome = String(b.nome || "Vídeo").slice(0, 80);
+    const buf = fs.readFileSync(jaServe ? await arruma(ent, sai) : sai), arq = crypto.randomBytes(12).toString("hex"), nome = String(b.nome || "Vídeo").slice(0, 80);
     const k2 = await require("./_mensagens").conecta();
     try { await libTabela(k2); await k2.query("insert into public.midia_lib_arq (id, mime, nome, dados) values ($1,'video/mp4',$2,$3)", [arq, nome, buf]); } finally { await k2.end().catch(() => {}); }
     const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: "/api/midia?op=libarq&id=" + arq, arq, tipo: "video", mime: "video/mp4", nome, por: String(b.por || "").slice(0, 40), em: new Date().toISOString() };
@@ -155,9 +152,21 @@ async function libServe(req, res, id) {
     res.setHeader("Content-Length", buf.length); return res.end(buf);
   } finally { await k.end().catch(() => {}); }
 }
+// 27/12/2026: vídeo em 4K do iPhone (70 MB) — juntar tudo na memória e converter aqui passava do limite do servidor (só a conversão usa ~308 MB)
+async function juntaPartes(k, b, ent, msg) {
+  try {
+    const I = (await k.query("select i from public.midia_partes where up=$1 order by i", [b.up])).rows;
+    if (!I.length || (+b.partes && I.length !== +b.partes) || I.some((r, n) => r.i !== n)) throw new Error(msg);
+    fs.writeFileSync(ent, ""); for (const { i } of I) fs.appendFileSync(ent, (await k.query("select dados from public.midia_partes where up=$1 and i=$2", [b.up, i])).rows[0].dados);
+  } finally { await k.query("delete from public.midia_partes where up=$1 or em < now() - interval '2 hours'", [b.up]).catch(() => {}); }
+}
+const dadosVideo = ent => new Promise(ok => execFile(ffmpeg(), ["-hide_banner", "-i", ent], { timeout: 20000, maxBuffer: 1024 * 1024 }, (e, out, err) => { const t = String(err || ""), d = /Duration: (\d+):(\d+):([\d.]+)/.exec(t), v = /Video:[^\n]*?\b(\d{2,5})x(\d{2,5})\b/.exec(t);
+  ok({ dur: d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 60, lado: v ? Math.max(+v[1], +v[2]) : 0 }); }));
+// já é mp4 e cabe: só reorganiza o arquivo (sem converter, quase sem memória) para tocar em qualquer celular
+async function arruma(ent, sai) { try { await roda(["-hide_banner", "-loglevel", "error", "-y", "-i", ent, "-c", "copy", "-movflags", "+faststart", sai]); return sai; } catch (_) { return ent; } }
 async function diminui(ent, sai) {
-  let dur = 60;
-  try { await roda(["-hide_banner", "-i", ent]); } catch (e) { const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(e.message); if (m) dur = +m[1] * 3600 + +m[2] * 60 + +m[3]; }
+  const { dur, lado } = await dadosVideo(ent);
+  if (lado > 2000) throw new Error("vídeo em 4K é pesado demais para o servidor. Atualize o app e envie pelo Chrome do computador, ou grave em 1080p");
   if (dur > 600) throw new Error("vídeo longo demais (máx. 10 minutos)");
   const kbps = Math.max(250, Math.min(2500, Math.floor((LIMITE_WPP * 8 / 1024) / Math.max(1, dur) * 0.92) - 96));
   await roda(["-hide_banner", "-loglevel", "error", "-y", "-i", ent, "-vf", "scale='min(720,iw)':-2", "-c:v", "libx264", "-preset", "veryfast",
@@ -172,14 +181,11 @@ async function videoPartes(req, res, b, db) {
   try {
     const k = await require("./_mensagens").conecta();
     try {
-      const R = (await k.query("select i, dados from public.midia_partes where up=$1 order by i", [b.up])).rows;
-      await k.query("delete from public.midia_partes where up=$1 or em < now() - interval '2 hours'", [b.up]).catch(() => {});
-      if (!R.length || (+b.partes && R.length !== +b.partes) || R.some((r, n) => r.i !== n)) throw new Error("o vídeo não chegou inteiro ao servidor, mande de novo");
-      fs.writeFileSync(ent, Buffer.concat(R.map(r => r.dados)));
+      await juntaPartes(k, b, ent, "o vídeo não chegou inteiro ao servidor, mande de novo");
     } finally { await k.end().catch(() => {}); }
     const tam = fs.statSync(ent).size, jaServe = tam <= LIMITE_WPP && /^video\/mp4$/i.test(String(b.mime || ""));
     if (!jaServe) await diminui(ent, sai);
-    const arq = jaServe ? ent : sai, nome = "video-" + new Date().toISOString().slice(0, 19).replace(/\D/g, "") + ".mp4";
+    const arq = jaServe ? await arruma(ent, sai) : sai, nome = "video-" + new Date().toISOString().slice(0, 19).replace(/\D/g, "") + ".mp4";
     const c = JSON.parse((await db.hget("waha:cfg", "dados").catch(() => null)) || "null") || {};
     const r = await require("./_dianamotor").waMidia(c, chat, nome, String(b.legenda || ""), { mime: "video/mp4", nome, data: fs.readFileSync(arq).toString("base64") });
     return r.ok ? send(res, 200, { ok: true, via: r.via, mb: Math.round(fs.statSync(arq).size / 1048576 * 10) / 10 }) : send(res, 502, { error: { code: "waha", message: "WhatsApp da DIANA não enviou: " + r.erro } });

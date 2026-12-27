@@ -37,6 +37,7 @@ function iaAutoVer(C,ch){if(!C||!ch||!ch.msgs||!ch.msgs.length||/^g:/.test(Strin
   const id=String(C.id),q=u.createdAt;const sug=(S.iaSug||{})[C.id];
   if(sug&&sug.ultima_msg&&Date.parse(sug.ultima_msg)>=Date.parse(q)-1500)return; // já é a resposta para essa mensagem
   if(S.iaAuto[id]&&S.iaAuto[id].q===q)return;clearTimeout((S.iaAuto[id]||{}).tm);
+  if(sug&&u.received)iaBusca(C,true); // 27/12: sugestão guardada na tela é velha → pega a que o servidor já preparou
   S.iaAuto[id]={q,tm:setTimeout(()=>iaAutoRoda(C,q),espera)};iaAutoBotao(true)}
 async function iaAutoRoda(C,q){const id=String(C.id);if(!S.crmChat||String(S.crmChat.id)!==id){iaAutoBotao(false);return}
   try{const r=await fetch("/api/ads?op=ia_auto",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,nome:C.nome||"",tel:C.tel||"",ate:q})});const j=await r.json().catch(()=>({}));

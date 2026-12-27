@@ -93,6 +93,9 @@ function gerente() {
     if (feitas.size > 500) feitas.clear();
   }, 20000);
 
+  // ✨ 27/12/2026: resposta pronta — cliente mandou mensagem, a IA já lê e deixa a sugestão escrita (não envia nada)
+  setInterval(() => { require(path.join(ROOT, "api", "_responde.js")).tickGerente(ids => !FILHOS.has("respostas") && rodaFilho("respostas", "/api/crm", "POST", { op: "diana", acao: "prepara", ids })).catch(e => console.error("[respostas]", e.message)); }, 20000);
+
   // 21/12/2026: puxa o Mercado Fone a cada 10 min sozinho (das 8h à meia-noite de Brasília), sem depender do site aberto
   setInterval(() => { const h = (new Date().getUTCHours() + 21) % 24; if (h < 8) return; rodaFilho("syncmf", "/api/crm?op=cron&sync=1&se=540", "GET", null); }, 10 * 60 * 1000);
 

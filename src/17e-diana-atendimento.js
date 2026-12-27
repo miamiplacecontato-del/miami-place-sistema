@@ -158,7 +158,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest)return;const t=
  const id=t.dataset.dtxt,ta=document.getElementById("dMsg"),txt=ta?ta.value.trim():"";if(!txt)return toast("Escreva a mensagem");if(t.disabled)return;t.disabled=true;
  try{if(/^w:/.test(String(id))&&typeof wEnvia==="function")await wEnvia(id,txt);else await rcPost({op:"recupera_envia",id,texto:txt});ta.value="";toast("✓ Mandada no WhatsApp");danReleConv(id)}catch(err){toast("Não foi: "+err.message)}t.disabled=false},true);
 document.addEventListener("change",e=>{if(!e.target||e.target.id!=="dFoto")return;const fi=e.target,f=fi.files&&fi.files[0];fi.value="";if(!f)return;const id=(S.crmChat||{}).id;
- if(/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f);if(id)danReleConv(id),setTimeout(()=>danReleConv(id),20000)});
+ if(arqTipo(f)==="video")videoEscolhido(f);else fotoEscolhida(f);if(id)danReleConv(id),setTimeout(()=>danReleConv(id),20000)});
 document.addEventListener("keydown",e=>{if(e.target&&e.target.id==="dMsg"&&e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();const b=document.querySelector("[data-dtxt]");if(b)b.click()}});
 
 // ---------- COPILOTO também na janela da conversa (Atendimento / Análise): resposta pronta da IA, "Usar" põe na caixa, "Nova" faz a IA reler agora ----------

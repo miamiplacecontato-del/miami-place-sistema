@@ -217,7 +217,7 @@ async function videoManda(file,legenda){const C=S.crmChat;if(!C)return;
   const cb=$("#chatBox");if(cb){cb.insertAdjacentHTML("beforeend",envioHTML(e));cb.scrollTop=cb.scrollHeight}
   const tira=ms=>setTimeout(()=>{S.envios=S.envios.filter(x=>x!==e);chatPinta()||render()},ms);
   // WhatsApp da DIANA: manda em pedaços de 4 MB para o nosso servidor (o Vercel Blob foi suspenso em 28/11/2026)
-  if(String(C.id).startsWith("w:")){try{const T=4*1024*1024,n=Math.ceil(file.size/T),up=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  if(String(C.id).startsWith("w:")){try{file=await videoLeve(file,t=>{e.fase=t;envioAtualiza(e)});const T=4*1024*1024,n=Math.ceil(file.size/T),up=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
       if(!n)throw new Error("vídeo vazio");if(file.size>300*1024*1024)throw new Error("vídeo grande demais (máx. 300 MB)");
       for(let i=0;i<n;i++){let ok=false,err="";for(let t=0;t<3&&!ok;t++){try{const r=await fetch("/api/midia?op=parte&up="+up+"&i="+i,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream"},body:file.slice(i*T,(i+1)*T)});if(r.ok)ok=true;else{const j=await r.json().catch(()=>({}));err=(j.error&&j.error.message)||"HTTP "+r.status;if(r.status===413||r.status===400)break}}catch(x){err=x.message}}
         if(!ok)throw new Error(err||"falhou o envio");e.fase="Enviando "+Math.round((i+1)/n*100)+"%";envioAtualiza(e)}
@@ -247,7 +247,7 @@ function chatMidiaBind(){const box=$(".crmenvia");if(!box)return;const ta=$("#ch
     const D=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");if(D&&!ta._cresce){ta._cresce=1;Object.defineProperty(ta,"value",{configurable:true,get(){return D.get.call(this)},set(v){D.set.call(this,v);requestAnimationFrame(troca)}})}}
   const mic=$("#chatMic");if(mic)mic.onclick=()=>grav?gravPara(false):gravInicia();
   const lx=$("#gravCancela");if(lx)lx.onclick=()=>gravPara(true);
-  const cam=$("#chatCam");if(cam&&fi){cam.onclick=()=>fi.click();fi.onchange=()=>{const f=fi.files&&fi.files[0];fi.value="";if(f&&/^video\//.test(f.type))videoEscolhido(f);else fotoEscolhida(f)}}
+  const cam=$("#chatCam");if(cam&&fi){cam.onclick=()=>fi.click();fi.onchange=()=>{const f=fi.files&&fi.files[0];fi.value="";if(f&&arqTipo(f)==="video")videoEscolhido(f);else fotoEscolhida(f)}}
   if(grav)box.classList.add("gravando")}
 // atalhos do celular (igual ao WhatsApp: só os ícones, um toque cada). Mesmos botões do computador, sem o texto.
 function c3Mini(C){return c3Barra(C).replace(/<span[^>]*>[^<]*<\/span>/,"").replace('<div class="c3barra">','<div class="c3barra"><button type="button" class="ghost sm" data-crm="chatficha">👤 Ficha do Lead</button><button type="button" class="ghost sm" data-precos>📦 Estoque</button>')}
@@ -283,7 +283,11 @@ function convItem(c){if(c.diana&&!c.grupo&&!c.foto){const F=S.dc.fotos||(S.dc.fo
   return`<button class="convitem" data-chat="${esc(c.id)}" data-lead="${esc(c.leadId||"")}" data-tel="${esc(c.contactId||"")}" data-nome="${esc(nome)}" data-quem="${esc(quem)}" data-foto="${esc(c.foto||"")}">${avatar(nome,c.foto,"sm")}
    <span class="convtx"><span class="convl1"><b>${esc(nome)}</b><small class="${nl?"c-good":"muted"}">${horaCurta(c.lastMessageDate)}</small></span>
    <span class="convl2"><span class="crmprev">${c.lastFromClient?"":"✓ "}${esc(String(c.lastMessageBody||"🎤 áudio / anexo").slice(0,90))}</span>${nl?`<span class="wabadge">${nl}</span>`:""}</span>
-   ${(()=>{const o=c.grupo?null:convOrigem(c);return o?`<span class="convorg${o.g?" g":""}" title="${esc(o.n)}${o.d?" · desde "+esc(o.d):""}">📣 ${esc(o.n.replace(" (o Meta não informou qual)","").slice(0,48))}</span>`:""})()}${c3Chip(c)}<small class="muted">${esc(quem||"sem vendedor")}${nl?` · <span class="${min>15?"c-bad":""}">esperando há ${t}</span>`:""}</small></span></button>`}
+   ${(()=>{const o=c.grupo?null:convOrigem(c);return o?`<span class="convorg${o.g?" g":""}" title="${esc(o.n)}${o.d?" · desde "+esc(o.d):""}">📣 ${esc(o.n.replace(" (o Meta não informou qual)","").slice(0,48))}</span>`:""})()}${c3Chip(c)}<small class="muted">${esc(quem||"sem vendedor")}${nl?` · <span class="${min>15?"c-bad":""}">esperando há ${t}</span>`:""}${convPronta(c)?' · <span style="color:#A78BFA;font-weight:700">✨ resposta pronta</span>':""}</small></span></button>`}
+// 27/12 (Paulo): a IA já leu a última mensagem do cliente e deixou a resposta escrita
+function convPronta(c){return !!(c&&c.lastFromClient&&!c.grupo&&c.prontaEm&&Date.parse(c.prontaEm)>=Date.parse(c.lastMessageDate)-2000)}
+// a mensagem chega antes da resposta: enquanto houver cliente recente sem o ✨, a lista é relida a cada 30 s
+siVivo(()=>{if(document.hidden||S.dc&&S.dc._conv||!document.getElementById("convLista"))return;const L=S.dc&&S.dc.conv&&S.dc.conv.lista||[];if(L.some(c=>c.lastFromClient&&!c.grupo&&/^w:/.test(c.id)&&!convPronta(c)&&Date.now()-Date.parse(c.lastMessageDate)<6e5))dcConv(true)},30000);
 // FOTO DE PERFIL do WhatsApp (14/12): pede em lote ao servidor (guardadas 2 dias) e redesenha a lista
 const _fotoFila=new Set();let _fotoT=0;
 function convFotoPede(id){if(S.dc.fotos[id]!==undefined)return;_fotoFila.add(id);clearTimeout(_fotoT);_fotoT=setTimeout(async()=>{const ids=[..._fotoFila].slice(0,40);_fotoFila.clear();ids.forEach(i=>S.dc.fotos[i]="");try{const r=await dcDireto("op=wfotos&chats="+encodeURIComponent(ids.join(",")));Object.assign(S.dc.fotos,r.fotos||{});if(Object.keys(r.fotos||{}).length)convAtualizaLista()||render()}catch(_){}},300)}

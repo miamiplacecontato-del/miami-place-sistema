@@ -343,7 +343,7 @@ async function estoqueTexto(k) {
   // à vista (só se o cliente pedir) = total do cartão menos METADE da taxa (o cliente ganha um bom desconto e a loja ainda ganha mais que no cartão)
   const fx = n => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); EST_ROWS = [];
   const nz = v => String(v || "").toLowerCase().replace(/iphone|\s+/g, ""), TAB = require("./_precos").TABELA || [];
-  const orc = L.filter(x => +x.preco > 0).map(x => { const lac = /novo/i.test(x.estado) && !/semi/i.test(x.estado), et = TAB.find(r => nz(r.modelo) === nz(x.modelo) && nz(r.memoria) === nz(x.memoria) && (r.estado === "lacrado") === lac), tot = et ? et.preco : Math.round(x.preco / 0.9 * 100) / 100, base = et && et.preco <= x.preco ? tot * 0.9 : x.preco, par = Math.round(tot / 12 * 100) / 100, av = Math.floor((tot - (tot - base) / 2) / 10) * 10, mod = x.modelo.replace(/^Iphone/, "iPhone");
+  const orc = L.filter(x => +x.preco > 0).map(x => { const lac = /novo/i.test(x.estado) && !/semi/i.test(x.estado), et = !require("./_precos").DE_VALORES && TAB.find(r => nz(r.modelo) === nz(x.modelo) && nz(r.memoria) === nz(x.memoria) && (r.estado === "lacrado") === lac), tot = et ? et.preco : Math.round(x.preco / 0.9 * 100) / 100, base = et && et.preco <= x.preco ? tot * 0.9 : x.preco, par = Math.round(tot / 12 * 100) / 100, av = Math.floor((tot - (tot - base) / 2) / 10) * 10, mod = x.modelo.replace(/^Iphone/, "iPhone");
     EST_ROWS.push({ modelo: mod, v: new Set([Math.round(par * 100), Math.round(av * 100)]) });
     return `- ${mod} ${x.memoria} ${/novo/i.test(x.estado) && !/semi/i.test(x.estado) ? "lacrado" : "seminovo"}${x.cores ? " (" + x.cores.toLowerCase() + ")" : ""}: 12x de R$ ${fx(par)} sem juros · à vista SÓ SE O CLIENTE PEDIR: R$ ${fx(av)}`; });
   const t2 = t + (orc.length ? "\n\nORÇAMENTO DOS APARELHOS DO ESTOQUE (use ESTES valores para aparelho que está no estoque):\n" + orc.join("\n") : "");
@@ -366,7 +366,7 @@ async function estoqueTabela(k) {
   const linhas = L.map(x => { const lac = /novo/i.test(x.estado) && !/semi/i.test(x.estado), mod = x.modelo.replace(/^Iphone/, "iPhone");
     const base = { modelo: mod, memoria: x.memoria, estado: lac ? "lacrado" : "seminovo", q: x.q, cores: (x.cores || "").toLowerCase(), bat: x.bat || "", ordem: +(String(mod).match(/(\d+)/) || [0, 0])[1] };
     if (!(+x.preco > 0) || !String(x.estado || "").trim()) return { ...base, semPreco: true };
-    const et = TAB.find(r => nz(r.modelo) === nz(x.modelo) && nz(r.memoria) === nz(x.memoria) && (r.estado === "lacrado") === lac), tot = et ? et.preco : Math.round(x.preco / 0.9 * 100) / 100,
+    const et = !require("./_precos").DE_VALORES && TAB.find(r => nz(r.modelo) === nz(x.modelo) && nz(r.memoria) === nz(x.memoria) && (r.estado === "lacrado") === lac), tot = et ? et.preco : Math.round(x.preco / 0.9 * 100) / 100,
       bs = et && et.preco <= x.preco ? tot * 0.9 : x.preco;
     return { ...base, etiqueta: tot, parcela: Math.round(tot / 12 * 100) / 100, avista: Math.floor((tot - (tot - bs) / 2) / 10) * 10 }; });
   linhas.sort((a, b) => b.ordem - a.ordem || String(a.modelo).localeCompare(b.modelo) || (parseInt(a.memoria) || 0) - (parseInt(b.memoria) || 0) || (a.estado === "lacrado" ? -1 : 1));

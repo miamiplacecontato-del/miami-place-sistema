@@ -642,6 +642,8 @@ module.exports = async (req, res) => {
   // Trava: no máximo 1 releitura por conversa a cada 20 s e 12 por minuto no total (poupa a cota da IA).
   if (req.method === "POST" && /op=ia_auto/.test(req.url)) { const b2 = await readBody(req).catch(() => ({})), id = String(b2.id || "").slice(0, 80), db2 = store();
     if (!id || /^g:/.test(id)) return send(res, 400, { error: { code: "valor", message: "conversa inválida" } });
+    // 27/12: a resposta para esta mensagem já foi preparada pelo servidor → entrega na hora, sem gastar outra leitura
+    if (b2.ate) { try { const p = await require("./_analise").sugestao(id); if (p.tem && Date.parse(p.ultima_msg) >= Date.parse(b2.ate) - 1500) return send(res, 200, p); } catch (_) {} }
     const min = Math.floor(Date.now() / 60000), cnt = String((await db2.hget("ia:auto", "_n").catch(() => "")) || "").split(":"), n = +cnt[0] === min ? +cnt[1] || 0 : 0;
     const ult = +((await db2.hget("ia:auto", id).catch(() => 0)) || 0);
     if (n >= 12 || Date.now() - ult < 8000) return send(res, 200, { pulou: true });
