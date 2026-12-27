@@ -326,8 +326,8 @@ const valDia=d=>d?d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4):"";
 function valRes(q,max){valCarrega();const T=S.valTab;if(!T||!q)return"";
   const L=T.itens.map((x,i)=>({x,i})).filter(({x})=>calcBate(valNome(x)+" "+x.gb+" "+(x.estado==="SEMINOVO"?"seminovo semi sn":"lacrado novo")+" "+x.tipo,q)).slice(0,max);
   return L.map(({x,i})=>`<button type="button" data-calcval="${i}" class="calcvalit">${esc(valNome(x))} <i class="calcvaltag ${x.estado==="SEMINOVO"?"semi":"lacr"}">${x.estado==="SEMINOVO"?"seminovo":"lacrado"}</i><small>${brl(x.avista)} à vista · custo ${valDia(x.data)||"sem data"}${x.fonte==="Tete"?" (Tete)":""}</small></button>`).join("")}
-function valAviso(v){const velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:00-03:00"))/864e5>3;
-  return`<div class="calcvalav${velho?" velho":""}">💰 <b>Custo atualizado em ${valDia(v.data)||"—"}</b>${v.fonte==="Tete"?" · lista do Tete"+(v.hora?" às "+v.hora:""):" · planilha de valores"}${velho?" — <b>confira com o Tete, está com mais de 3 dias</b>":""}<br><span>À vista ${brl(v.avista)} · parcelado ${brl(v.parcelado)}${v.x12?" · 12x de "+brl(v.x12,2):""}</span></div>`}
+function valAviso(v){const tot12=v.avista/(1-taxas()["12"]/100),velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:00-03:00"))/864e5>3;
+  return`<div class="calcvalav${velho?" velho":""}">💰 <b>Custo atualizado em ${valDia(v.data)||"—"}</b>${v.fonte==="Tete"?" · lista do Tete"+(v.hora?" às "+v.hora:""):" · planilha de valores"}${velho?" — <b>confira com o Tete, está com mais de 3 dias</b>":""}<br><span>À vista ${brl(v.avista,2)} · 12x de ${brl(tot12/12,2)} (total ${brl(tot12,2)})</span></div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcval]");if(!b||!S.valTab)return;e.preventDefault();e.stopPropagation();
   const x=S.valTab.itens[+b.dataset.calcval];if(!x)return;const C=S.calc;C.item="";C.nome=valNome(x);C.preco=x.avista;C.custo=x.custo;C.estado=x.estado==="SEMINOVO"?"SEMINOVO":"NOVO";
   C.val={data:x.data,hora:x.hora,fonte:x.fonte,avista:x.avista,parcelado:x.parcelado,x12:x.x12};S.calcB={est:"",orc:""};renderNow()},true);

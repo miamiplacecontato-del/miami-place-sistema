@@ -26,7 +26,9 @@ function limpa(b) {
 async function lista(q) {
   const ativos = q ? q : null; const k = ativos ? null : await conecta();
   try { const run = ativos || ((s, p) => k.query(s, p).then(r => r.rows));
-    return { itens: await run("select id, natureza, tipo, sku, codigo_barras, serial, imei, to_char(entrada,'YYYY-MM-DD') entrada, nome, categoria, subcategoria, marca, modelo, cor, estado, bateria, ram, quantidade, qtd_minima, custo::float8 custo, venda::float8 venda, venda2::float8 venda2, venda3::float8 venda3, garantia_dias, fornecedor, disponibilidade, observacao, tags from public.pecas where ativo order by id desc limit 2000", []) };
+    return { itens: await run("select id, natureza, tipo, sku, codigo_barras, serial, imei, to_char(entrada,'YYYY-MM-DD') entrada, nome, categoria, subcategoria, marca, modelo, cor, estado, bateria, ram, quantidade, qtd_minima, custo::float8 custo, venda::float8 venda, venda2::float8 venda2, venda3::float8 venda3, garantia_dias, fornecedor, disponibilidade, observacao, tags from public.pecas where ativo order by id desc limit 2000", []),
+      // 27/12/2026: peças cadastradas no estoque geral (Mercado Fone). Só para mostrar na tela: vão separadas para a OS não confundir os códigos
+      mf: await run("select id_mf id, tipo, sku, codigo_barras, serial, modelo nome, modelo, cor, estado, bateria, quantidade, coalesce(quantidade_minima,0) qtd_minima, coalesce(custo,0)::float8 custo, coalesce(venda,0)::float8 venda, disponibilidade, fornecedor from public.produtos where loja_id=1 and tipo ~* '^(pe[çc]a|tela|bateria)' order by id_mf desc limit 1000", []) };
   } finally { if (k) await k.end(); }
 }
 async function movimentos(id) { const k = await conecta(); try { return { itens: (await k.query("select qtd, saldo, motivo, ref, to_char(em,'YYYY-MM-DD\"T\"HH24:MI') em from public.pecas_mov where peca_id=$1 order by id desc limit 100", [+id])).rows }; } finally { await k.end(); } }

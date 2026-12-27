@@ -57,25 +57,26 @@ async function garanteTabsConv(k) {
     global._convTabsOk = true;
   } catch (_) {}
 }
-async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false, novo = false, de = "", ate = "" } = {}) {
+async function wConvs(k, { espera = false, busca = "", dig = "", take = 50, skip = 0, eu = "", pos = false, novo = false, de = "", ate = "", tag = "" } = {}) {
   if (pos) return wPosCompra(k, { busca, dig, take, skip, eu, de, ate });
   await garanteTabsConv(k);
   const R = (await k.query(`with u as (select distinct on (chat) chat, texto, tipo, de_mim, criado_em from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net|g\\.us)$' order by chat, criado_em desc),
             n as (select distinct on (chat) chat, contato from public.wa_mensagens where not de_mim and coalesce(contato,'') <> '' order by chat, criado_em desc),
             t as (select distinct on (chat) chat, telefone from public.wa_mensagens where coalesce(telefone,'') <> '' order by chat, criado_em desc),
             pos as (select distinct right(a.tel, 8) r from public.conv_analise a where $8::boolean and a.dados->>'fase' in ('comprou','pos_venda') and coalesce(a.tel,'') <> '')
-            select u.*, n.contato, t.telefone, v.vendedor, ce.cnome, ia.pronta_em, li.em lida_em, fz.em fz_em from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join public.conv_lida li on li.chat = u.chat left join public.conv_finalizada fz on fz.chat = u.chat left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true left join lateral (select a.ultima_msg pronta_em from public.conv_analise a where a.conv_id = 'w:' || u.chat and a.erro is null and coalesce(a.dados->>'mensagem_sugerida','') <> '' limit 1) ia on not u.de_mim
+            select u.*, n.contato, t.telefone, v.vendedor, ce.cnome, ia.pronta_em, tg.tags, li.em lida_em, fz.em fz_em from u left join n using (chat) left join t using (chat) left join public.conv_vendedor v using (chat) left join public.conv_lida li on li.chat = u.chat left join public.conv_finalizada fz on fz.chat = u.chat left join lateral (select x.nome cnome from public.crm_contato_extra x where x.tel8 = right(coalesce(t.telefone,''), 8) and coalesce(x.nome,'') <> '' limit 1) ce on true left join lateral (select a.ultima_msg pronta_em from public.conv_analise a where a.conv_id = 'w:' || u.chat and a.erro is null and coalesce(a.dados->>'mensagem_sugerida','') <> '' limit 1) ia on not u.de_mim left join (select right(d.tel,8) t8, jsonb_agg(distinct z.tag) tags from public.diana_contato d, jsonb_array_elements_text(case when jsonb_typeof(d.tags)='array' then d.tags else '[]'::jsonb end) z(tag) where length(d.tel) >= 8 group by 1) tg on tg.t8 = right(coalesce(t.telefone,''), 8)
             where ($1::boolean is false or (not u.de_mim and u.chat not like '%@g.us')) and ($2 = '' or n.contato ilike '%' || $2 || '%' or ce.cnome ilike '%' || $2 || '%' or ($3 <> '' and t.telefone like '%' || $3 || '%'))
             and ($2 <> '' or $3 <> '' or fz.em is null or fz.em < u.criado_em)
             and ($6 = '' or coalesce(trim(v.vendedor),'') = '' or lower(trim(v.vendedor)) = 'miami place' or exists (select 1 from unnest(string_to_array(lower(v.vendedor), ',')) x where split_part(trim(x), ' ', 1) in ($6, $7)))
             and ($8::boolean is false or right(coalesce(t.telefone,''), 8) in (select r from pos))
             and ($9::boolean is false or (u.chat not like '%@g.us' and not exists (select 1 from public.wa_mensagens m where m.chat = u.chat and m.de_mim)))
-            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos, !!novo])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
+            and ($10 = '' or exists (select 1 from jsonb_array_elements_text(tg.tags) y(tag) where lower(y.tag) = lower($10)))
+            order by u.criado_em desc limit $4 offset $5`, [espera, busca, dig.length >= 4 ? dig : "", take, skip, String(eu || "").trim().toLowerCase().split(" ")[0], "", !!pos, !!novo, String(tag || "").slice(0, 40)])).rows; // $7 vazio: os do Paulo não aparecem mais para o vendedor (07/12)
   const G = R.some(r => /@g\.us$/.test(r.chat)) ? await nomesGrupos() : {}, NL = {};
   const ind = R.filter(r => !/@g\.us$/.test(r.chat) && !r.de_mim).map(r => r.chat);
   if (ind.length) for (const x of (await k.query("select m.chat, count(*)::int n from public.wa_mensagens m where m.chat = any($1) and not m.de_mim and m.criado_em > coalesce((select max(l.criado_em) from public.wa_mensagens l where l.chat = m.chat and l.de_mim), '-infinity') group by m.chat", [ind]).catch(() => ({ rows: [] }))).rows) NL[x.chat] = x.n;
   return R.map(r => { const eg = /@g\.us$/.test(r.chat), nome = eg ? "👥 " + (G[r.chat] || "Grupo") : r.cnome || r.contato || (r.telefone ? "+" + r.telefone : "Cliente"); return { id: "w:" + r.chat, name: nome, contactName: nome, contactId: eg ? "" : r.telefone || "", tel: eg ? "" : r.telefone || "", isGroup: eg, grupo: eg, diana: true,
-            prontaEm: r.pronta_em && !eg ? new Date(r.pronta_em).toISOString() : null, waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo === "audio" ? "🎤 Mensagem de voz" + (r.segundos ? " (" + Math.floor(r.segundos / 60) + ":" + String(r.segundos % 60).padStart(2, "0") + ")" : "") : r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), naoLidas: NL[r.chat] || 0, leadId: null, lidaEm: r.lida_em ? new Date(r.lida_em).toISOString() : null, finalizada: !!(r.fz_em && +new Date(r.fz_em) >= +new Date(r.criado_em)) }; });
+            tags: eg ? [] : r.tags || [], prontaEm: r.pronta_em && !eg ? new Date(r.pronta_em).toISOString() : null, waiting: !r.de_mim && !eg, lastFromClient: !r.de_mim && !eg, attendants: r.vendedor ? String(r.vendedor).split(/,\s*/).filter(Boolean).map(name => ({ name })) : [], foto: "", lastMessageDate: new Date(r.criado_em).toISOString(), lastMessageBody: r.tipo === "audio" ? "🎤 Mensagem de voz" + (r.segundos ? " (" + Math.floor(r.segundos / 60) + ":" + String(r.segundos % 60).padStart(2, "0") + ")" : "") : r.tipo && r.tipo !== "texto" ? (PREV[r.tipo] || "📎 Anexo") + (r.texto ? " " + r.texto : "") : (r.texto || ""), naoLidas: NL[r.chat] || 0, leadId: null, lidaEm: r.lida_em ? new Date(r.lida_em).toISOString() : null, finalizada: !!(r.fz_em && +new Date(r.fz_em) >= +new Date(r.criado_em)) }; });
 }
 // nomes dos grupos do WhatsApp (ex.: "VIP Miami Place 💎"), guardados 10 min
 async function nomesGrupos() {
@@ -333,6 +334,18 @@ module.exports = async (req, res) => {
         return send(res, 200, { etapas: ETAPAS, cards, dias });
       } finally { await k.end().catch(() => {}); }
     }
+    // 27/12/2026: tags do CRM (não disparam automação). Esconder/trocar cor = só gerente
+    if (/^tags(_poe|_salva)?$/.test(q.get("op") || "")) {
+      const G = require("./_tags"), op = q.get("op"), L = require("./_lib"), k = await require("./_mensagens").conecta();
+      try {
+        if (op === "tags") return send(res, 200, q.get("tel") ? { tags: await G.doCliente(k, q.get("tel")) } : { cat: await G.catalogo(k) });
+        if (req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+        const b = await readBody(req).catch(() => ({})); b.por = await L.nomeAssinatura(req).catch(() => null);
+        if (op === "tags_salva" && euCrm) return send(res, 403, { error: { code: "acesso", message: "Só a gerência muda a cor ou esconde tags" } });
+        return send(res, 200, op === "tags_poe" ? await G.poe(k, b) : await G.salva(k, b));
+      } catch (e) { if (e.status === 400) return send(res, 400, { error: { code: "tag", message: e.message } }); throw e; }
+      finally { await k.end().catch(() => {}); }
+    }
     if (q.get("op") === "contato" || q.get("op") === "contato_salva") {
       const k = await require("./_mensagens").conecta();
       try {
@@ -403,7 +416,7 @@ module.exports = async (req, res) => {
         if (q.get("op") === "wconvs") {
           const espera = q.get("status") === "waiting", busca = String(q.get("q") || "").trim(), dig = busca.replace(/\D/g, "");
           const take = Math.min(100, +q.get("take") || 50), skip = Math.max(0, +q.get("skip") || 0);
-          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm, pos: q.get("status") === "pos", novo: q.get("status") === "novo", de: q.get("de") || "", ate: q.get("ate") || "" });
+          const data = await wConvs(k, { espera, busca, dig, take, skip, eu: euCrm, pos: q.get("status") === "pos", novo: q.get("status") === "novo", de: q.get("de") || "", ate: q.get("ate") || "", tag: q.get("tag") || "" });
           const tot = +(await k.query("select count(distinct chat) n from public.wa_mensagens where chat ~ '@(c\\.us|lid|s\\.whatsapp\\.net)$'")).rows[0].n;
           return send(res, 200, { data, count: tot });
         }
