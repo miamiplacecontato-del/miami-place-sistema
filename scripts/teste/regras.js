@@ -70,6 +70,12 @@ const TEXTO = [
 TEXTO.push(["lista do Tete: lacrados sem título e preço com vírgula no milhar", () => { const L = require("../../api/_valores").leLista("🔥 IPHONE 18 PRO MAX— 512GB\n🖤 Black —R$10,650,00\n🔥 IPHONE 18 PRO— 256GB\n🍷 Burgundy — R$ 8,050,0"); return L.estado === "LACRADO" && L.itens.length === 2 && L.itens[0].custo === 10650 && L.itens[1].custo === 8050; }],
   ["lista do Tete: usado sem título não vira lacrado", () => require("../../api/_valores").leLista("IPHONE 16 PRO 256GB\nGRADE A+ 🔋90%\nPreto R$4,250,00") === null],
   ["Tete disse que não tem lista: não cobrar", () => { const d = require("../../api/_valores").dizSemLista; return d("Não tem lista atualizada") && d("Antiga") && !d("não tem lista ainda, já mando"); }]);
+// 27/12/2026: o Copiloto disse que o iPhone 16 normal não é mais fabricado
+TEXTO.push(["iPhone 16 normal continua lacrado: IA não pode dizer que saiu de linha", () => { const P = require("../../api/_precos"), f = P.foraDeLinhaErrado;
+  return f("O iPhone 16 não é mais fabricado pela Apple") && f("A Apple parou de fabricar o 16 lacrado, tenho seminovo") && f("O 17 saiu de linha")
+    && !f("O 16 Pro Max não é mais fabricado lacrado") && !f("O 15 Pro não existe mais lacrado, mas tenho o 17 Pro") && !f("Tenho o iPhone 16 lacrado em 12x") && /CONTINUAM EXISTINDO LACRADOS: iPhone 16/.test(P.texto()); }]);
+TEXTO.push(["lista do Tete lida pela metade é avisada", () => { const f = require("../../api/_valores").leLista, b = "SEMINOVOS\n📌 IPHONE 16 PRO 256GB\nPreto R$4,250,00\n";
+  return f(b + "Azul R$4,250,00\n".repeat(6)).parcial === false && f(b + "MACBOOK AIR\n" + "Azul R$4,250,00\n".repeat(6)).parcial === true; }]);
 for (const [nome, ok] of TEXTO) { let v = false; try { v = ok(); } catch (_) {} if (!v) { falhas++; console.error("✗ " + nome); } else console.log("✓ " + nome); }
 
 if (falhas) { console.error("\n" + falhas + " regra(s) da loja quebrada(s) — NÃO publicar."); process.exit(1); }

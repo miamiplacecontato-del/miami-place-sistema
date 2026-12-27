@@ -72,7 +72,7 @@ function leLista(txt) {
   if (semTitulo && (!/iphone/i.test(T) || /SEMI|USAD|VITRINE|OPEN BOX|AS{1,2} ?IS\b|GRADE|BATERIA|BATTERIA|🔋|GARANTIA/i.test(T))) return null;
   const estado = semi ? "SEMINOVO" : "LACRADO", out = [], linhas = T.split(/\n/);
   let atual = null;
-  const fecha = () => { if (atual && atual.precos.length) out.push({ modelo: atual.modelo, gb: atual.gb, estado, custo: Math.min(...atual.precos), aberto: atual.aberto }); atual = null; };
+  const fecha = () => { if (atual && atual.precos.length) out.push({ modelo: atual.modelo, gb: atual.gb, estado, custo: Math.min(...atual.precos), n: atual.precos.length, aberto: atual.aberto }); atual = null; };
   for (const l0 of linhas) {
     // 24/12/2026: lista da loja Rosa ("🟪*18 PRO MAX 256GB LL/A*" + "🟪PRETO💰8900💰", ❌ = sem estoque): tira o código da região e o "com chip" do nome
     const l = l0.replace(/[*_`~]/g, "").replace(/\b(LLA|LL|AH|HN)(\s*\/\s*A)?\b|\bCOM CHIP\b/g, " ").replace(/(\d)\s*(TERA\s*(GB)?|TGB)(?![a-z])/gi, "$1TB ").replace(/^(\W*)PHONE\b/i, "$1IPHONE").trim(); if (!l) continue;
@@ -85,8 +85,12 @@ function leLista(txt) {
     if (m) { const v = valorLista(m[1]); if (v >= 300 && v <= 60000) atual.precos.push(v); }
   }
   fecha(); const itens = out.filter(x => !x.aberto); if (!itens.length || semTitulo && itens.some(x => (parseInt(x.modelo, 10) || 0) < 16)) return null;
-  return { estado, itens };
+  // 27/12/2026: quantas linhas de preço o texto tem e quantas foram entendidas (se leu menos da metade, avisa o Paulo)
+  const temPreco = linhas.filter(l => /(💰|R\s?\$)\W{0,3}\d[\d.,]{2,}/i.test(l)).length, lidos = out.reduce((s, x) => s + x.n, 0);
+  return { estado, itens, parcial: temPreco >= 6 && lidos < temPreco * 0.5 };
 }
+// muda sozinho quando o leitor é corrigido: aí as listas dos últimos 3 dias são lidas de novo (a de 26/12 ficou marcada como lida sem ter sido entendida)
+const LEITOR = require("crypto").createHash("md5").update([leLista, modeloDe, gbDe, valorLista].map(String).join("|")).digest("hex").slice(0, 12);
 
 async function pg() { const { Client } = require("pg"); const k = new Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } }); await k.connect(); return k; }
 
@@ -115,24 +119,28 @@ async function puxaTete(db, { dias = 3, avisa = true } = {}) {
       from public.wa_mensagens where chat=$1 and contato=$2 and length(coalesce(texto,''))>150 and criado_em > now() - ($3 || ' days')::interval order by criado_em`, [GRUPO, TETE, String(dias)])).rows; }
   finally { await k.end().catch(() => {}); }
   const feitas = new Set(JSON.parse((await db.hget("valores:tete", "feitas").catch(() => null)) || "[]"));
+  if (R.length && (await db.hget("valores:tete", "leitor")) !== LEITOR) { R.forEach(r => feitas.delete(r.id)); await db.hset("valores:tete", "leitor", LEITOR); }
+  const ruim = async (r, tit) => { await db.hset("valores:tete", "naoLida", JSON.stringify({ dia: r.dia, hora: r.hora }));
+    if (avisa && r.dia === agoraBR().dia) { try { await require("./push").alerta(db, tit, "Chegou às " + r.hora + ". Confira os preços em VALORES IPHONE e me avise para corrigir a leitura."); } catch (_) {} } };
   const ult = JSON.parse((await db.hget("valores:tete", "ultimas").catch(() => null)) || "{}"), novas = [];
   const pend = R.filter(r => !feitas.has(r.id)); if (!pend.length) return { lidas: R.length, novas };
   const T = await garanteTab(db); let mud = 0, add = 0;
   for (const r of pend) {
     feitas.add(r.id); const L = leLista(r.texto);
-    if (!L) { if (/iphone/i.test(r.texto) && /R\s?\$|💰/.test(r.texto)) await db.hset("valores:tete", "naoLida", JSON.stringify({ dia: r.dia, hora: r.hora })); continue; }
+    if (!L) { if (/iphone/i.test(r.texto) && /R\s?\$|💰/.test(r.texto)) await ruim(r, "📋 Não consegui ler uma lista do Tete"); continue; }
+    if (L.parcial) await ruim(r, "📋 Li só uma parte da lista do Tete");
     for (const x of L.itens) {
       const ch = chave(x.modelo, x.gb, x.estado), q = r.dia + " " + r.hora;
-      const linhas = T.itens.filter(i => chave(i.modelo, i.gb, i.estado) === ch);
+      const linhas = T.itens.filter(i => chave(i.modelo, i.gb, i.estado) === ch && !/\bas{1,2} ?is\b|open box|vitrine/i.test(i.modelo)); // linha ASIS/open box tem preço próprio
       if (!linhas.length) { const tipo = x.estado === "SEMINOVO" ? "IPHONE SN" : "IPHONE";
         T.itens.push({ ...comPreco({ id: novoId(), modelo: nomeBonito(x.modelo, x.gb, x.estado), tipo, gb: x.gb.toUpperCase(), estado: x.estado, obs: "", mercado: 0 }, x.custo, margemTipo(T, tipo, x.estado)), data: r.dia, hora: r.hora, fonte: "Tete", novoTete: true }); add++; continue; }
       for (const i of linhas) { if (quando(i) >= q) continue; const n = comPreco(i, x.custo, i.margem || margemTipo(T, i.tipo, i.estado)); Object.assign(i, n, { data: r.dia, hora: r.hora, fonte: "Tete" }); mud++; }
     }
-    ult[L.estado] = { dia: r.dia, hora: r.hora, n: L.itens.length }; novas.push({ estado: L.estado, n: L.itens.length, dia: r.dia, hora: r.hora });
+    const u0 = ult[L.estado]; if (!u0 || u0.dia + u0.hora <= r.dia + r.hora) ult[L.estado] = { dia: r.dia, hora: r.hora, n: L.itens.length }; novas.push({ estado: L.estado, n: L.itens.length, dia: r.dia, hora: r.hora });
   }
   if (mud || add) await gravaTab(db, T);
   await db.hset("valores:tete", "feitas", JSON.stringify([...feitas].slice(-400))); await db.hset("valores:tete", "ultimas", JSON.stringify(ult));
-  if (novas.length && avisa) {
+  if (novas.length && avisa && (mud || add)) {
     try { await require("./push").alerta(db, "📋 Lista do Tete chegou", novas.map(n => (n.estado === "SEMINOVO" ? "Seminovos" : "Lacrados") + " às " + n.hora + " (" + n.n + " modelos)").join(" · ") + " — " + mud + " preços atualizados" + (add ? ", " + add + " modelos novos" : "") + " em VALORES IPHONE."); } catch (_) {}
   }
   return { lidas: R.length, novas, mud, add };
@@ -181,7 +189,6 @@ async function tick(db) {
   const cob = JSON.parse((await db.hget("valores:cobranca", a.dia).catch(() => null)) || "[]"), c = cobranca(a, temSemi, temLacr, cob); if (!c) return out;
   let mot; try { mot = await motivoNaoCobrar(db, a.dia); } catch (e) { out.erroCobranca = e.message; return out; } // na dúvida, não manda; tenta na próxima volta
   if (mot) { await db.hset("valores:cobranca", a.dia, JSON.stringify(COBRA.map((_, i) => i))); out.semCobrar = mot;
-    if (mot === "naoLida") { try { await require("./push").alerta(db, "📋 Não consegui ler uma lista do Tete", "Parei de cobrar no grupo hoje. Confira os preços em VALORES IPHONE."); } catch (_) {} }
     return out; }
   try { await mandaGrupo(db, c.texto); cob.push(c.i); await db.hset("valores:cobranca", a.dia, JSON.stringify(cob)); out.cobrou = c.i + 1; } catch (e) { out.erroCobranca = e.message; }
   return out;

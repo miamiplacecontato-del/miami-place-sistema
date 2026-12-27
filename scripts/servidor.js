@@ -186,6 +186,8 @@ function trabalhador() {
   const srv = http.createServer((req, res) => atende(req, res).catch(e => { console.error(e); try { res.writeHead(500); res.end("erro"); } catch {} }));
   srv.requestTimeout = 300000; srv.headersTimeout = 305000; srv.keepAliveTimeout = 5000;
   srv.listen(PORT);
+  // ⏰ 26/12/2026: mensagens agendadas pelos vendedores — confere a cada 30 s (leve: 1 conexão rápida no banco)
+  setInterval(() => { require(path.join(ROOT, "api", "_agenda.js")).tickProducao().then(r => { if (r && (r.enviadas || r.erros)) console.log("[agenda]", JSON.stringify(r)); }).catch(e => console.error("[agenda]", e.message)); }, 30000);
   // avisa o gerente quanto está usando (vale também fora do Linux) e marca pedidos pesados abertos
   setInterval(() => { try { process.send({ tipo: "mem", mb: MB() }); } catch {} }, 5000);
   let avisado = 0;

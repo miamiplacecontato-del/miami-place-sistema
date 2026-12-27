@@ -525,6 +525,9 @@ async function analisaUma(db, cv, F, o = {}) {
         const fala = /\d{2}\s*e?\b|pro|max|plus/i.test(s.replace(/R\$\s*[\d.,]+|\d+x/gi, "")) ? s : pediu; return rows.some(r => casa(r, fala)) || er.some(r => casa(r, fala)); }); dados.preco_travado = 0;
       if (dados.mensagem_sugerida && !ok(dados.mensagem_sugerida)) { dados.preco_travado++; dados.mensagem_sugerida = ""; }
       dados.respostas_alternativas = (dados.respostas_alternativas || []).filter(s => ok(s) || !++dados.preco_travado);
+      // 27/12: sugestão que diz "não é mais fabricado" de modelo que ainda existe lacrado (ex.: iPhone 16 normal) não aparece para o vendedor
+      if (P.foraDeLinhaErrado(dados.mensagem_sugerida)) dados.mensagem_sugerida = "";
+      dados.respostas_alternativas = dados.respostas_alternativas.filter(s => !P.foraDeLinhaErrado(s));
       if (!dados.mensagem_sugerida && dados.respostas_alternativas.length) dados.mensagem_sugerida = dados.respostas_alternativas.shift();
       // PREÇO CEDO (Paulo, 07/12): a loja ainda não passou valor e (o cliente não pediu preço OU a loja fez menos de 2 perguntas) → sugestão com R$ vai para o fim da fila
       const cliTxt = linhas.filter(l => /\] CLIENTE:/.test(l)).join(" "), pergLoja = linhas.filter(l => /\] LOJA:/.test(l) && /\?/.test(l)).length;

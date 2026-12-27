@@ -64,4 +64,4 @@ async function tick(db, agora = Date.now()) {
   return out;
 }
 
-module.exports = { esperandoWaha, tick, inscritos };
+module.exports = { esperandoWaha, tick, inscritos, manda };

@@ -26,7 +26,7 @@ function cfPinta(){const w=document.getElementById("cfWin");if(!w)return;const a
   {const mx=innerWidth-w.offsetWidth-8;if(w.offsetLeft>mx)w.style.left=Math.max(8,mx)+"px"}
   if(idF){const i=document.getElementById(idF);if(i&&w.contains(i)){i.focus();try{if(pos!=null)i.setSelectionRange(pos,pos)}catch(_){}}}w.querySelectorAll("[data-cfaba]").forEach(b=>b.classList.toggle("on",b.dataset.cfaba===S.cf.aba));
   if(foco){const i=w.querySelector('[data-cf="'+foco+'"]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}}
-function cfAbre(){let w=document.getElementById("cfWin");if(w){w.remove();return}
+function cfAbre(){let w=document.getElementById("cfWin");if(w){const oculta=w.style.display==="none";w.remove();if(!oculta)return}
   w=document.createElement("div");w.id="cfWin";let pos={};try{pos=JSON.parse(localStorage.getItem("gs_cfpos")||"{}")}catch(_){}
   w.style.left=Math.min(Math.max(8,pos.x??innerWidth-372),innerWidth-120)+"px";w.style.top=Math.min(Math.max(8,pos.y??90),innerHeight-80)+"px";
   w.innerHTML=`<div class="cfhead"><b>🧮 Calculadora</b><span class="cfabas"><button type="button" data-cfaba="completa">Completa</button><button type="button" data-cfaba="venda">Rápida</button><button type="button" data-cfaba="basica">Básica</button></span><button type="button" class="cfx" data-cfpino title="Encaixar na coluna Detalhes / soltar janela">📌</button><button type="button" class="cfx" data-cffecha aria-label="Fechar">✕</button></div><div class="cfcorpo"></div>`;
@@ -138,7 +138,11 @@ document.addEventListener("click",async e=>{const t=e.target;if(!t.closest||!t.c
 
 // 22/12/2026 (Paulo): a calculadora abre ENCAIXADA na coluna da direita (Detalhes) da conversa, como era antes; 📌 solta/encaixa.
 function cfDock(){const w=document.getElementById("cfWin");if(!w)return;const r=document.querySelector(".c3r");
-  if(!w.classList.contains("cfdock")||!r||r.offsetWidth<200){w.classList.remove("cfencaixada");return}
+  // 27/12/2026: aberta na conversa, ela some ao ir para outra aba (Follow-up, Pipeline…) e volta, com os valores, ao voltar para a conversa
+  if(w.classList.contains("cfdock")&&w.dataset.daconversa&&!r){w.style.setProperty("display","none","important");return}
+  w.style.removeProperty("display");
+  if(!w.classList.contains("cfdock")||!r||r.offsetWidth<200){if(w.classList.contains("cfencaixada")){w.classList.remove("cfencaixada");["left","top","width","height"].forEach(k=>w.style.removeProperty(k));w.style.left=Math.max(8,innerWidth-w.offsetWidth-12)+"px";w.style.top="90px"}return}
+  w.dataset.daconversa="1";
   const b=r.getBoundingClientRect();w.classList.add("cfencaixada");w.style.setProperty("left",b.left+"px","important");w.style.setProperty("top",Math.max(0,b.top)+"px","important");
   w.style.setProperty("width",b.width+"px","important");w.style.setProperty("height",Math.min(innerHeight-Math.max(0,b.top),b.height)+"px","important")}
 setInterval(cfDock,500);addEventListener("resize",cfDock);

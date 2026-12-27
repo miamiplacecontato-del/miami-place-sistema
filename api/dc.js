@@ -381,6 +381,21 @@ module.exports = async (req, res) => {
       }
       return send(res, 200, { fotos: out });
     }
+    // ⏰ mensagem agendada (26/12/2026): quem escreve é a pessoa; quem dispara na hora é o scripts/servidor.js
+    if (/^agenda_(lista|salva|cancela|volta)$/.test(q.get("op") || "")) {
+      const A = require("./_agenda"), op = q.get("op"), L = require("./_lib"), escreve = op !== "agenda_lista";
+      if (escreve && req.method !== "POST") return send(res, 405, { error: { code: "metodo", message: "use POST" } });
+      const chat = String(q.get("chat") || "").replace(/^[wg]:/, "");
+      if ((chat || op === "agenda_salva") && !/^[\w.-]+@(c\.us|lid|s\.whatsapp\.net|g\.us)$/.test(chat)) return send(res, 400, { error: { code: "chat", message: "Conversa inválida" } });
+      const b = escreve ? await readBody(req).catch(() => ({})) : {}, por = op === "agenda_salva" || euCrm ? await L.nomeAssinatura(req).catch(() => null) : null, eu = euCrm ? por || euCrm : null;
+      if (op === "agenda_salva" && String(b.texto || "").trim() && !b.id) b.texto = await require("./_mensagens").melhoraTexto(String(b.texto).trim()); // mesma correção do envio normal, já mostrada ao vendedor
+      const k = await require("./_mensagens").conecta();
+      try {
+        if (op === "agenda_lista") return send(res, 200, { itens: await A.lista(k, { chat, eu }) });
+        if (op === "agenda_salva") return send(res, 200, { item: await A.salva(k, { id: b.id, chat, nome: b.nome, texto: b.texto, quando: b.quando, se_responder: b.se_responder, por, eu }) });
+        return send(res, 200, await A[op === "agenda_volta" ? "volta" : "cancela"](k, { id: b.id, eu }));
+      } catch (e) { if (e.code === "valor") return send(res, 400, { error: { code: "valor", message: e.message } }); throw e; } finally { await k.end().catch(() => {}); }
+    }
     if (q.get("op") === "wconvs" || q.get("op") === "wmsgs" || q.get("op") === "wsend") {
       const M = require("./_mensagens"), k = await M.conecta();
       try {
