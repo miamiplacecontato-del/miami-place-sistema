@@ -326,11 +326,13 @@ const valDia=d=>d?d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4):"";
 function valRes(q,max){valCarrega();const T=S.valTab;if(!T||!q)return"";
   const L=T.itens.map((x,i)=>({x,i})).filter(({x})=>calcBate(valNome(x)+" "+x.gb+" "+(x.estado==="SEMINOVO"?"seminovo semi sn":"lacrado novo")+" "+x.tipo,q)).slice(0,max);
   return L.map(({x,i})=>`<button type="button" data-calcval="${i}" class="calcvalit">${esc(valNome(x))} <i class="calcvaltag ${x.estado==="SEMINOVO"?"semi":"lacr"}">${x.estado==="SEMINOVO"?"seminovo":"lacrado"}</i><small>${brl(x.avista)} à vista · custo ${valDia(x.data)||"sem data"}${x.fonte==="Tete"?" (Tete)":""}</small></button>`).join("")}
-function valAviso(v){const tot12=v.avista/(1-taxas()["12"]/100),velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:00-03:00"))/864e5>3;
-  return`<div class="calcvalav${velho?" velho":""}">💰 <b>Custo atualizado em ${valDia(v.data)||"—"}</b>${v.fonte==="Tete"?" · lista do Tete"+(v.hora?" às "+v.hora:""):" · planilha de valores"}${velho?" — <b>confira com o Tete, está com mais de 3 dias</b>":""}<br><span>À vista ${brl(v.avista,2)} · 12x de ${brl(tot12/12,2)} (total ${brl(tot12,2)})</span></div>`}
+// 28/12/2026: o Tete respondeu "usar antiga" hoje e o preço veio da última lista dele → vale como confirmado
+function valConf(v){const T=S.valTab||{},r=(T.respostas||{})[v.estado],u=(T.ultimas||{})[v.estado];return!!(r&&u&&r.dia===TODAY&&r.tipo==="usar_antiga"&&v.fonte==="Tete"&&v.data===u.dia&&u.dia!==TODAY)}
+function valAviso(v){const tot12=v.avista/(1-taxas()["12"]/100),velho=v.data&&(Date.now()-Date.parse(v.data+"T12:00:00-03:00"))/864e5>3&&!valConf(v);
+  return`<div class="calcvalav${velho?" velho":""}">💰 <b>Custo atualizado em ${valDia(v.data)||"—"}</b>${v.fonte==="Tete"?" · lista do Tete"+(v.hora?" às "+v.hora:""):" · planilha de valores"}${velho?" — <b>confira com o Tete, está com mais de 3 dias</b>":valConf(v)?" — ✅ <b>confirmado hoje no grupo: pode usar a lista antiga</b>":""}<br><span>À vista ${brl(v.avista,2)} · 12x de ${brl(tot12/12,2)} (total ${brl(tot12,2)})</span></div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-calcval]");if(!b||!S.valTab)return;e.preventDefault();e.stopPropagation();
   const x=S.valTab.itens[+b.dataset.calcval];if(!x)return;const C=S.calc;C.item="";C.nome=valNome(x);C.preco=x.avista;C.custo=x.custo;C.estado=x.estado==="SEMINOVO"?"SEMINOVO":"NOVO";
-  C.val={data:x.data,hora:x.hora,fonte:x.fonte,avista:x.avista,parcelado:x.parcelado,x12:x.x12};S.calcB={est:"",orc:""};renderNow()},true);
+  C.val={estado:x.estado,data:x.data,hora:x.hora,fonte:x.fonte,avista:x.avista,parcelado:x.parcelado,x12:x.x12};S.calcB={est:"",orc:""};renderNow()},true);
 
 // 22/12/2026 (Paulo): desconto em R$ ou em % do valor total ("10%" → 10% do preço). Botões "5% / 10% / 15% no Pix" já põem a forma em à vista.
 function calcDescVal(d,total){const t=String(d==null?"":d).trim();if(!t)return 0;const n=parseFloat(t.replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",","."))||0;

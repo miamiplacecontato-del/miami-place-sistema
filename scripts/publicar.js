@@ -22,7 +22,7 @@ const nova = "v" + (atual + 1);
   run("node scripts/montar.js"); run("node scripts/montar.js --conferir");
   // 3) commit + tag
   run("git add api src public scripts vercel.json package.json");
-  const corpo = `${nova}: ${msg}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`;
+  const corpo = `${nova}: ${msg}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`;
   spawnSync("git", ["commit", "-q", "-m", corpo], { cwd: APP, stdio: "inherit" }); run(`git tag ${nova}`);
   // 4) deploy
   // desde 19/12/2026 roda no Render: o push na main do GitHub publica sozinho (leva ~2-4 min)
