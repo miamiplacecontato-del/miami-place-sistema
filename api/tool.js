@@ -840,7 +840,8 @@ async function osSalvar(res, b) {
     const ex = b.extra || {}, id0 = +b.id || 0, antes = id0 ? await sv.osExtraLe(id0) : {};
     // estoque das peças: diferença entre o que estava e o que ficou; OS cancelada devolve tudo
     const conta = (L, sit, pc) => { const o = {}; if (+sit !== 2) (L || []).filter(p => pc ? p.origem === "peca" : p.origem !== "peca" && p.origem !== "avulsa" && +p.produtoId > 0).forEach(p => { const k = pc ? p.pecaId : p.produtoId; o[k] = (o[k] || 0) + (+p.q || 1); }); return o; }, dif = (x, y) => { const r = {}; for (const p of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = (y[p] || 0) - (x[p] || 0); if (d) r[p] = d; } return r; };
-    const delta = dif(conta(antes.pecas, antes.situacaoId, false), conta(ex.pecas, b.situacaoId, false)), pcSv = o => [...(o.pecas || []), ...(o.servicos || []).filter(s => +s.pecaId > 0).map(s => ({ origem: "peca", pecaId: s.pecaId, q: 1 }))], deltaPc = dif(conta(pcSv(antes), antes.situacaoId, true), conta(pcSv(ex), b.situacaoId, true)); // 22/12: peça escolhida no serviço também dá baixa
+    const gerSv = o => [...(o.pecas || []), ...(o.servicos || []).filter(s => +s.produtoId > 0 && !(+s.pecaId > 0)).map(s => ({ origem: "loja", produtoId: s.produtoId, q: 1 }))]; // 28/12: peça do estoque geral escolhida no serviço
+    const delta = dif(conta(gerSv(antes), antes.situacaoId, false), conta(gerSv(ex), b.situacaoId, false)), pcSv = o => [...(o.pecas || []), ...(o.servicos || []).filter(s => +s.pecaId > 0).map(s => ({ origem: "peca", pecaId: s.pecaId, q: 1 }))], deltaPc = dif(conta(pcSv(antes), antes.situacaoId, true), conta(pcSv(ex), b.situacaoId, true)); // 22/12: peça escolhida no serviço também dá baixa
     if (Object.keys(deltaPc).length) await require("./_pecas").confere(deltaPc);
     const est = Object.keys(delta).length ? await estLista() : [];
     for (const [p, d] of Object.entries(delta)) { const x = est.find(z => +z.id === +p && !z.excluido); if (d > 0 && (!x || (+x.quantidade || 0) < d)) throw new McpError("valor", "Sem estoque suficiente: " + ((x && (x.descricao || x.aparelhoDescricao)) || "produto " + p) + " (tem " + (x ? +x.quantidade || 0 : 0) + ")"); }
@@ -860,6 +861,7 @@ async function osSalvar(res, b) {
     const falta = []; for (const [p, d] of Object.entries(delta)) { const x = est.find(z => +z.id === +p); if (!x) { falta.push("produto " + p); continue; } try { await ajusta(ct, { ...x, excluido: false, quantidade: (+x.quantidade || 0) - d }); } catch (e) { falta.push(x.descricao || x.aparelhoDescricao || "produto " + p); } }
     if (falta.length) aviso += "Acerte o estoque no Mercado Fone: " + falta.join(", ") + ". ";
     if (Object.keys(deltaPc).length) { try { await require("./_pecas").baixa(deltaPc, "OS " + id); } catch (e) { aviso += "O estoque de peças não baixou: " + String(e.message).slice(0, 80) + ". "; } }
+    if (Object.keys(delta).length) depois(require("./_mfsync").espelhaEstoque());
     send(res, 200, { ok: true, id: +id, aviso: aviso.trim() });
   } catch (e) { mcpErro(res, e); }
 }
