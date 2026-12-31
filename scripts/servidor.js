@@ -143,6 +143,29 @@ function trabalhador() {
     }
     return u;
   }
+  // 31/12/2026: ECONOMIA DE TRÁFEGO — o Render grátis dá 5 GB/mês e suspendeu tudo em 30/12. Antes a tela (2,5 MB) ia inteira e sem
+  // comprimir a cada abertura. Agora: telas e respostas em texto vão comprimidas (gzip) e, se o aparelho já tem a versão atual, vai só um 304.
+  const zlib = require("zlib"), crypto = require("crypto"), TEXTO = /^(text\/|application\/(json|manifest\+json|javascript)|image\/svg)/, GUARDA = new Map();
+  const aceitaGzip = req => /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
+  function arquivoPronto(p) { // {etag, gz}: calculado uma vez por arquivo (muda se o arquivo mudar)
+    const st = fs.statSync(p), ch = st.size + ":" + st.mtimeMs, g = GUARDA.get(p); if (g && g.ch === ch) return g;
+    const b = fs.readFileSync(p), n = { ch, etag: 'W/"' + crypto.createHash("sha1").update(b).digest("base64url") + '"', gz: TEXTO.test(TYPES[path.extname(p).toLowerCase()] || "") && b.length > 1024 ? zlib.gzipSync(b, { level: 9 }) : null };
+    GUARDA.set(p, n); return n;
+  }
+  function comprimeResposta(req, res) { // respostas prontas da /api (JSON/HTML), sem mexer em mídia, pedaços (Range) nem envio aos poucos
+    const fim = res.end;
+    res.end = function (corpo, ...resto) {
+      res.end = fim;
+      const txt = typeof corpo === "string" || Buffer.isBuffer(corpo);
+      if (!txt || typeof resto[0] === "string" || res.headersSent || res.statusCode !== 200 || req.method === "HEAD" || !aceitaGzip(req) || res.getHeader("Content-Encoding") || !TEXTO.test(String(res.getHeader("Content-Type") || "")) || Buffer.byteLength(corpo) < 1024) return fim.call(res, corpo, ...resto);
+      zlib.gzip(corpo, { level: 6 }, (e, z) => {
+        if (res.destroyed) return;
+        if (!e) { res.setHeader("Content-Encoding", "gzip"); res.setHeader("Vary", "Accept-Encoding"); res.setHeader("Content-Length", z.length); }
+        fim.call(res, e ? corpo : z, ...resto);
+      });
+      return res;
+    };
+  }
   const ABERTAS = new Map(); let abertaN = 0;
   async function atende(req, res) {
     req._hdr = {};
@@ -154,6 +177,7 @@ function trabalhador() {
     req.url = u.pathname + u.search;
     for (const [k, v] of Object.entries(req._hdr)) res.setHeader(k, v);
     if (u.pathname.startsWith("/api/")) {
+      comprimeResposta(req, res);
       // 22/12/2026: a atualização com o Mercado Fone pedida pelo site/app (GET /api/crm?op=cron&sync=1) roda na tarefa separada do gerente.
       // Antes rodava aqui dentro: o trabalhador pulava de ~100 para 300+ MB e o Render (512 MB) derrubava tudo (502). O pedido espera o fim e devolve o resultado.
       if (req.method === "GET" && u.pathname === "/api/crm" && u.searchParams.get("op") === "cron" && u.searchParams.get("sync") === "1" && process.send) {
@@ -183,7 +207,14 @@ function trabalhador() {
     let p = path.normalize(path.join(PUB, decodeURIComponent(u.pathname === "/" ? "/index.html" : u.pathname)));
     if (p.startsWith(PUB) && fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, "index.html");
     if (!p.startsWith(PUB) || !fs.existsSync(p)) { const h = p + ".html"; if (h.startsWith(PUB) && fs.existsSync(h)) p = h; else { res.writeHead(404); return res.end("404"); } }
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(p).toLowerCase()] || "application/octet-stream" });
+    const g = arquivoPronto(p);
+    res.setHeader("ETag", g.etag); if (!res.getHeader("Cache-Control")) res.setHeader("Cache-Control", "no-cache"); // no-cache = pergunta se mudou; se não mudou, 304 (sem baixar)
+    if (g.gz) res.setHeader("Vary", "Accept-Encoding");
+    if (String(req.headers["if-none-match"] || "").split(/\s*,\s*/).some(x => x.replace(/^W\//, "") === g.etag.replace(/^W\//, ""))) { res.writeHead(304); return res.end(); }
+    res.setHeader("Content-Type", TYPES[path.extname(p).toLowerCase()] || "application/octet-stream");
+    if (g.gz && aceitaGzip(req)) { res.writeHead(200, { "Content-Encoding": "gzip", "Content-Length": g.gz.length }); return res.end(req.method === "HEAD" ? undefined : g.gz); }
+    res.writeHead(200);
+    if (req.method === "HEAD") return res.end();
     fs.createReadStream(p).pipe(res);
   }
   const srv = http.createServer((req, res) => atende(req, res).catch(e => { console.error(e); try { res.writeHead(500); res.end("erro"); } catch {} }));
